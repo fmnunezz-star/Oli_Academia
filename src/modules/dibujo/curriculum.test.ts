@@ -35,17 +35,17 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 cl
     expect(ALL_DRAWING_LESSONS).toHaveLength(24);
   });
 
-  it('has unique lesson IDs, 4 illustrated steps per lesson, and every WebP asset present on disk', () => {
+  it('has unique lesson IDs, 10 illustrated steps per lesson, and every WebP asset present on disk', () => {
     const ids = ALL_DRAWING_LESSONS.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
 
     const publicDir = path.resolve(process.cwd(), 'public');
 
     for (const lesson of ALL_DRAWING_LESSONS) {
-      expect(lesson.steps).toHaveLength(4);
+      expect(lesson.steps).toHaveLength(10);
       expect(lesson.stepImages).toBeDefined();
-      expect(lesson.stepImages).toHaveLength(4);
-      expect(lesson.coverImage).toMatch(/^\.\/images\/dibujo\/.+\.webp$/);
+      expect(lesson.stepImages).toHaveLength(10);
+      expect(lesson.coverImage).toMatch(/^\.\/images\/dibujo\/.+-paso-10\.webp$/);
 
       for (const imgPath of lesson.stepImages ?? []) {
         expect(imgPath).toMatch(/^\.\/images\/dibujo\/.+\.webp$/);

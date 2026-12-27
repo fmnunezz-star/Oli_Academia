@@ -530,9 +530,13 @@ export function LessonGuidePlayer({
               </div>
             </div>
 
-            {/* Illustrated Visual Step Strip (for Princess Storybook lessons) */}
+            {/* Illustrated Visual Step Strip (5x2 grid for 10-step lessons) */}
             {lesson.stepImages && lesson.stepImages.length > 0 && (
-              <div className="mt-3 grid grid-cols-4 gap-2">
+              <div
+                className={`mt-3 grid gap-1.5 sm:gap-2 ${
+                  lesson.stepImages.length >= 8 ? 'grid-cols-5' : 'grid-cols-4'
+                }`}
+              >
                 {lesson.stepImages.map((imgSrc, idx) => {
                   const isActive = idx === stepIndex && !peekFinal;
                   const isDone = idx < stepIndex;
@@ -544,7 +548,7 @@ export function LessonGuidePlayer({
                         setPeekFinal(false);
                         goToStep(idx);
                       }}
-                      className={`group relative aspect-[4/3] rounded-xl overflow-hidden border-2 bg-[#fffaf2] transition-all ${
+                      className={`group relative aspect-[4/3] rounded-xl overflow-hidden border-2 bg-[#fffdf8] transition-all ${
                         isActive
                           ? 'border-pink-400 ring-2 ring-pink-400/50 scale-[1.03] shadow-md'
                           : isDone

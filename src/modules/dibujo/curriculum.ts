@@ -29,8 +29,8 @@ export const DRAWING_STYLE_LINES: DrawingStyleLine[] = [
     status: 'active',
     gradient: 'from-pink-500/20 via-fuchsia-500/15 to-amber-300/20',
     accentBorder: 'border-pink-400/55',
-    coverImage: './images/dibujo/anime/rostro-frontal-paso-4.webp',
-    stepLegend: ['1. Guías celestes', '2-3. Boceto y tinta', '4. Color anime']
+    coverImage: './images/dibujo/anime/rostro-frontal-paso-10.webp',
+    stepLegend: ['1–2. Guías celestes', '3–8. Boceto y tinta', '9–10. Color anime']
   },
   {
     id: 'princesas',
@@ -41,8 +41,8 @@ export const DRAWING_STYLE_LINES: DrawingStyleLine[] = [
     status: 'active',
     gradient: 'from-purple-500/20 via-pink-400/15 to-amber-300/20',
     accentBorder: 'border-purple-400/50',
-    coverImage: './images/dibujo/cuentos/princesa-estrellas-paso-4.webp',
-    stepLegend: ['1. Guías', '2-3. Trazos', '4. Color pastel']
+    coverImage: './images/dibujo/cuentos/princesa-estrellas-paso-10.webp',
+    stepLegend: ['1–2. Guías', '3–8. Boceto y trazos', '9–10. Color pastel']
   },
   {
     id: 'realismo',
@@ -69,7 +69,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-pink-400/45',
     badgeTitle: 'Maestra de Rostros Anime',
     badgeEmoji: '🎀',
-    coverImage: './images/dibujo/anime/rostro-frontal-paso-4.webp',
+    coverImage: './images/dibujo/anime/rostro-frontal-paso-10.webp',
     lessons: ANIME_CARAS_LESSONS
   },
   {
@@ -84,7 +84,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-fuchsia-400/45',
     badgeTitle: 'Reina de Expresiones',
     badgeEmoji: '✨',
-    coverImage: './images/dibujo/anime/mirada-estrellitas-paso-4.webp',
+    coverImage: './images/dibujo/anime/mirada-estrellitas-paso-10.webp',
     lessons: ANIME_EXPRESIONES_LESSONS
   },
   {
@@ -99,7 +99,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-violet-400/45',
     badgeTitle: 'Estilista Anime',
     badgeEmoji: '💇‍♀️',
-    coverImage: './images/dibujo/anime/coletas-gemelas-paso-4.webp',
+    coverImage: './images/dibujo/anime/coletas-gemelas-paso-10.webp',
     lessons: ANIME_PELOS_LESSONS
   },
   {
@@ -114,7 +114,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-amber-400/45',
     badgeTitle: 'Directora de Poses',
     badgeEmoji: '💃',
-    coverImage: './images/dibujo/anime/uniforme-paz-paso-4.webp',
+    coverImage: './images/dibujo/anime/uniforme-paz-paso-10.webp',
     lessons: ANIME_CUERPO_LESSONS
   },
   {
@@ -129,7 +129,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-emerald-400/45',
     badgeTitle: 'Amiga de Animales Anime',
     badgeEmoji: '🐾',
-    coverImage: './images/dibujo/anime/gatito-anime-paso-4.webp',
+    coverImage: './images/dibujo/anime/gatito-anime-paso-10.webp',
     lessons: ANIME_ANIMALES_LESSONS
   },
   {
@@ -144,7 +144,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-pink-400/50',
     badgeTitle: 'Princesa Ilustradora',
     badgeEmoji: '👑',
-    coverImage: './images/dibujo/cuentos/princesa-estrellas-paso-4.webp',
+    coverImage: './images/dibujo/cuentos/princesa-estrellas-paso-10.webp',
     lessons: PRINCESS_STORYBOOK_LESSONS
   }
 ];
