@@ -73,6 +73,107 @@ export interface UserSettings {
   metronomeEnabled: boolean;
 }
 
+export type CatId = 'lulu' | 'michi' | 'luna' | 'mochi' | 'nube' | 'chispita' | 'princesa';
+export type AccessoryId =
+  | 'bow'
+  | 'bell'
+  | 'flower'
+  | 'star-glasses'
+  | 'rainbow-scarf'
+  | 'beret'
+  | 'crown'
+  | 'fairy-wings';
+export type AccessorySlot = 'head' | 'face' | 'neck' | 'back';
+export type KeyEffectId = 'sparkles' | 'paws' | 'hearts' | 'bubbles' | 'notes' | 'rainbow';
+export type ThemeId =
+  | 'lila-sueno'
+  | 'frutilla-pastel'
+  | 'menta-durazno'
+  | 'noche-estrellas'
+  | 'arcoiris-michi';
+export type CatMood =
+  | 'idle'
+  | 'listening'
+  | 'happy'
+  | 'streak'
+  | 'encouraging'
+  | 'celebrating'
+  | 'teacher';
+
+export interface AchievementBadge {
+  id: string;
+  emoji: string;
+  title: string;
+  description: string;
+  unlocked: boolean;
+}
+
+export interface DailyGoalState {
+  date: string; // YYYY-MM-DD
+  lessonsCompleted: number;
+  notesHit: number;
+  claimed: boolean;
+  totalCompletedDays: number;
+}
+
+export interface RewardsState {
+  coins: number;
+  totalCoinsEarned: number;
+  unlockedCats: CatId[];
+  equippedCatId: CatId;
+  unlockedAccessories: AccessoryId[];
+  equippedAccessories: AccessoryId[];
+  unlockedEffects: KeyEffectId[];
+  equippedEffectId: KeyEffectId;
+  unlockedThemes: ThemeId[];
+  equippedThemeId: ThemeId;
+  celebratedBadgeIds: string[];
+  dailyGoal: DailyGoalState;
+  retroactiveBonusGranted: boolean;
+  freePlayVisits: number;
+  maxLessonStreak: number;
+}
+
+export interface CoinBreakdownItem {
+  label: string;
+  amount: number;
+}
+
+export interface LessonRewardSummary {
+  stars: 1 | 2 | 3;
+  previousBestStars: number;
+  isNewRecord: boolean;
+  coinsEarned: number;
+  coinBreakdown: CoinBreakdownItem[];
+  dailyGoalJustCompleted: boolean;
+  newlyUnlockedBadges: AchievementBadge[];
+  canAffordNewItem: boolean;
+  milestoneCatUnlocked?: CatId;
+}
+
+export interface GameRewardSummary {
+  score: number;
+  previousBestScore: number;
+  isNewRecord: boolean;
+  coinsEarned: number;
+  coinBreakdown: CoinBreakdownItem[];
+  dailyGoalJustCompleted: boolean;
+  newlyUnlockedBadges: AchievementBadge[];
+  canAffordNewItem: boolean;
+  milestoneCatUnlocked?: CatId;
+}
+
+export interface TheoryRewardSummary {
+  courseId: string;
+  firstTime: boolean;
+  coinsEarned: number;
+  coinBreakdown: CoinBreakdownItem[];
+  dailyGoalJustCompleted: boolean;
+  newlyUnlockedBadges: AchievementBadge[];
+  canAffordNewItem: boolean;
+  milestoneCatUnlocked?: CatId;
+}
+
 export interface UserProfile {
   settings: UserSettings;
   progress: Record<string, LessonProgress>;
@@ -83,6 +184,7 @@ export interface UserProfile {
   lastPracticeDate: string | null; // YYYY-MM-DD
   gameBestScore: number;
   customSongs: Lesson[];
+  rewards?: RewardsState;
 }
 
 export interface PitchDetection {

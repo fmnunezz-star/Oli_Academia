@@ -1,20 +1,44 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Mic, RotateCcw, Sparkles, Trophy, Volume2 } from 'lucide-react';
-import { MicStatus } from '../audio/micListener';
+import { ArrowLeft, Mic, Sparkles, Trophy, Volume2 } from 'lucide-react';
+import { MicStatus, micListener } from '../audio/micListener';
 import { pianoSynth } from '../audio/pianoSynth';
-import { PitchDetection, SongStep, UserSettings } from '../types/music';
+import { pickEncouragePhrase } from '../data/rewardsCatalog';
+import {
+  AccessoryId,
+  CatId,
+  CatMood,
+  GameRewardSummary,
+  KeyEffectId,
+  PitchDetection,
+  SongStep,
+  UserSettings
+} from '../types/music';
 import { getNoteColor, midiToSolfege } from '../music/noteUtils';
+import { CatMascot } from './CatMascot';
+import { CelebrationOverlay } from './CelebrationOverlay';
 import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
 
-interface NoteGameProps {
+export interface NoteGameResult {
+  score: number;
+  accuracy: number;
+  maxStreak: number;
+  notesHit: number;
+  durationSeconds: number;
+}
+
+export interface NoteGameProps {
   settings: UserSettings;
   micStatus: MicStatus;
   livePitch: PitchDetection | null;
   lastTriggeredNote: { midi: number; seq: number } | null;
   bestScore: number;
+  catId?: CatId;
+  accessories?: AccessoryId[];
+  keyEffectId?: KeyEffectId;
   onOpenMicModal: () => void;
-  onFinishGame: (score: number) => void;
+  onOpenRewards?: () => void;
+  onFinish: (result: NoteGameResult) => GameRewardSummary | void;
   onBack: () => void;
 }
 
@@ -32,100 +56,171 @@ export const NoteGame: React.FC<NoteGameProps> = ({
   livePitch,
   lastTriggeredNote,
   bestScore,
+  catId = 'lulu',
+  accessories = [],
+  keyEffectId = 'sparkles',
   onOpenMicModal,
-  onFinishGame,
+  onOpenRewards,
+  onFinish,
   onBack
 }) => {
   const [level, setLevel] = useState<GameLevel>('cinco');
   const [targetMidi, setTargetMidi] = useState<number>(60);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [maxStreak, setMaxStreak] = useState(0);
+  const [wrongAttempts, setWrongAttempts] = useState(0);
+  const [roundMissCount, setRoundMissCount] = useState(0);
   const [round, setRound] = useState(1);
   const [totalRounds] = useState(12);
   const [feedback, setFeedback] = useState<{ text: string; type: 'ok' | 'hint' } | null>(null);
-  const [finished, setFinished] = useState(false);
   const [hitFlash, setHitFlash] = useState<number[]>([]);
-  const lastSeqRef = useRef<number>(-1);
+  const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
+  const [completionState, setCompletionState] = useState<{
+    score: number;
+    stars: 1 | 2 | 3;
+    accuracy: number;
+    maxStreak: number;
+    summary?: GameRewardSummary;
+  } | null>(null);
 
-  const pickNextNote = useCallback(
-    (lvl: GameLevel, avoid?: number) => {
-      const pool = LEVELS[lvl].notes;
-      const filtered = pool.length > 1 && avoid !== undefined ? pool.filter((n) => n !== avoid) : pool;
-      return filtered[Math.floor(Math.random() * filtered.length)];
-    },
-    []
-  );
+  const lastSeqRef = useRef<number>(-1);
+  const startTimeRef = useRef<number>(Date.now());
+  const isAdvancingRef = useRef<boolean>(false);
+
+  const pickNextNote = useCallback((lvl: GameLevel, avoid?: number) => {
+    const pool = LEVELS[lvl].notes;
+    const filtered =
+      pool.length > 1 && avoid !== undefined ? pool.filter((n) => n !== avoid) : pool;
+    return filtered[Math.floor(Math.random() * filtered.length)];
+  }, []);
 
   const restart = useCallback(
     (lvl: GameLevel = level) => {
       setLevel(lvl);
       setScore(0);
       setStreak(0);
+      setMaxStreak(0);
+      setWrongAttempts(0);
+      setRoundMissCount(0);
       setRound(1);
-      setFinished(false);
+      setCompletionState(null);
       setFeedback(null);
+      setHitFlash([]);
+      setSparkleNotes({});
+      isAdvancingRef.current = false;
+      startTimeRef.current = Date.now();
       setTargetMidi(pickNextNote(lvl));
+      micListener.setPaused(false);
     },
     [level, pickNextNote]
   );
 
+  // Pause microphone listening while CelebrationOverlay is playing festive audio
+  useEffect(() => {
+    micListener.setPaused(Boolean(completionState));
+    return () => {
+      micListener.setPaused(false);
+    };
+  }, [completionState]);
+
   const handleInputMidi = useCallback(
     (midi: number) => {
-      if (finished) return;
+      if (completionState || isAdvancingRef.current) return;
       const matches = settings.octaveLenient
         ? midi % 12 === targetMidi % 12
         : midi === targetMidi;
 
       if (matches) {
-        if (settings.enableFeedbackSounds) {
-          pianoSynth.playSuccessSparkle();
-        }
+        isAdvancingRef.current = true;
         const nextStreak = streak + 1;
+        const nextMaxStreak = Math.max(maxStreak, nextStreak);
         const points = 10 + Math.min(15, nextStreak * 2);
         const nextScore = score + points;
+
+        pianoSynth.playSuccessSparkle(nextStreak, settings.enableFeedbackSounds);
+
         setScore(nextScore);
         setStreak(nextStreak);
+        setMaxStreak(nextMaxStreak);
+        setRoundMissCount(0);
         setHitFlash([targetMidi]);
+        setSparkleNotes((prev) => ({ ...prev, [targetMidi]: (prev[targetMidi] ?? 0) + 1 }));
         setFeedback({
           text:
             nextStreak >= 4
-              ? `¡Racha x${nextStreak}! ¡Imparable, ${settings.studentName}! 🔥`
+              ? `¡Racha x${nextStreak}! ¡Imparable, ${settings.studentName}! 🐾✨`
               : `¡Sí! Era ${midiToSolfege(targetMidi)} ✨`,
           type: 'ok'
         });
 
-        setTimeout(() => {
+        window.setTimeout(() => {
           setHitFlash([]);
           if (round >= totalRounds) {
-            setFinished(true);
-            pianoSynth.playCelebrationFanfare();
-            onFinishGame(nextScore);
+            micListener.setPaused(true);
+            const accuracy = Math.max(
+              40,
+              Math.min(100, Math.round((totalRounds / Math.max(1, totalRounds + wrongAttempts)) * 100))
+            );
+            const stars: 1 | 2 | 3 = accuracy >= 90 ? 3 : accuracy >= 70 ? 2 : 1;
+            const durationSeconds = Math.max(
+              5,
+              Math.round((Date.now() - startTimeRef.current) / 1000)
+            );
+            const summary = onFinish({
+              score: nextScore,
+              accuracy,
+              maxStreak: nextMaxStreak,
+              notesHit: totalRounds,
+              durationSeconds
+            });
+            setCompletionState({
+              score: nextScore,
+              stars,
+              accuracy,
+              maxStreak: nextMaxStreak,
+              summary: summary ?? undefined
+            });
           } else {
             setRound((r) => r + 1);
             setTargetMidi((prev) => pickNextNote(level, prev));
+            isAdvancingRef.current = false;
           }
         }, 420);
       } else {
+        const nextMisses = roundMissCount + 1;
+        setWrongAttempts((w) => w + 1);
+        setRoundMissCount(nextMisses);
         setStreak(0);
+        const dirHint =
+          midi < targetMidi
+            ? 'un pasito más a la derecha →'
+            : 'un pasito más a la izquierda ←';
         setFeedback({
-          text: `Tocaste ${midiToSolfege(midi)} · Buscamos ${midiToSolfege(targetMidi)}`,
+          text:
+            nextMisses >= 2
+              ? `${pickEncouragePhrase(settings.studentName, round + nextMisses)} Buscamos ${midiToSolfege(targetMidi)} (${dirHint})`
+              : `Casi 🐱 Tocaste ${midiToSolfege(midi)} · Probá ${midiToSolfege(targetMidi)} (${dirHint})`,
           type: 'hint'
         });
       }
     },
     [
-      finished,
+      completionState,
       level,
-      onFinishGame,
+      maxStreak,
+      onFinish,
       pickNextNote,
       round,
+      roundMissCount,
       score,
       settings.enableFeedbackSounds,
       settings.octaveLenient,
       settings.studentName,
       streak,
       targetMidi,
-      totalRounds
+      totalRounds,
+      wrongAttempts
     ]
   );
 
@@ -150,43 +245,107 @@ export const NoteGame: React.FC<NoteGameProps> = ({
 
   const color = getNoteColor(targetMidi);
 
+  const catMood: CatMood = completionState
+    ? 'celebrating'
+    : feedback?.type === 'hint'
+      ? 'encouraging'
+      : streak >= 3
+        ? 'streak'
+        : feedback?.type === 'ok'
+          ? 'happy'
+          : micStatus === 'listening'
+            ? 'listening'
+            : 'idle';
+
+  const roundProgressPct = Math.round(((Math.min(round, totalRounds) - 1) / totalRounds) * 100);
+
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-white">
+    <div
+      className="min-h-screen flex flex-col bg-michi-pattern"
+      style={{ color: 'var(--text-primary)' }}
+    >
       {/* Top Bar */}
-      <header className="px-4 sm:px-6 py-3 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <header
+        className="px-4 sm:px-6 py-3 border-b backdrop-blur-md flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30"
+        style={{
+          backgroundColor: 'var(--surface-translucent)',
+          borderColor: 'var(--surface-border)'
+        }}
+      >
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-sm flex items-center gap-1.5"
+            className="btn-tactile px-3.5 py-2 rounded-xl border font-display font-bold text-sm flex items-center gap-1.5"
+            style={{
+              backgroundColor: 'var(--surface-muted)',
+              borderColor: 'var(--surface-border)',
+              color: 'var(--text-primary)'
+            }}
           >
             <ArrowLeft className="w-4 h-4" />
             Inicio
           </button>
           <div>
-            <h1 className="font-black text-base sm:text-lg leading-tight">
+            <h1
+              className="font-display font-bold text-base sm:text-lg leading-tight"
+              style={{ color: 'var(--text-primary)' }}
+            >
               🎯 Juego: ¿Dónde está la nota?
             </h1>
-            <p className="text-xs text-slate-400">
-              Ronda {Math.min(round, totalRounds)} de {totalRounds} · Récord: {Math.max(bestScore, score)} pts
-            </p>
+            <div className="flex items-center gap-2 mt-0.5">
+              <div
+                className="w-24 sm:w-32 h-2 rounded-full overflow-hidden border"
+                style={{
+                  backgroundColor: 'var(--surface-muted)',
+                  borderColor: 'var(--surface-border)'
+                }}
+              >
+                <div
+                  className="h-full bg-gradient-to-r from-purple-500 to-pink-500 transition-all duration-300"
+                  style={{ width: `${completionState ? 100 : roundProgressPct}%` }}
+                />
+              </div>
+              <p className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
+                Ronda {Math.min(round, totalRounds)}/{totalRounds} · Récord:{' '}
+                {Math.max(bestScore, score)} pts
+              </p>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          <div className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 font-black text-sm flex items-center gap-1.5">
-            <Trophy className="w-4 h-4" />
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          {streak >= 2 && (
+            <div
+              key={streak}
+              className="animate-pop-bounce px-3 py-1.5 rounded-xl bg-pink-500/15 border border-pink-400/50 text-[var(--accent-secondary)] font-display font-bold text-xs sm:text-sm"
+            >
+              🐾 x{streak}
+            </div>
+          )}
+
+          <div className="px-3.5 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400/50 text-[var(--accent-gold)] font-display font-bold text-sm flex items-center gap-1.5">
+            <Trophy className="w-4 h-4 text-[var(--accent-gold)]" />
             {score} pts
           </div>
 
           <button
             type="button"
             onClick={onOpenMicModal}
-            className={`px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 border ${
+            className={`btn-tactile px-3.5 py-2 rounded-xl font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 border ${
               micStatus === 'listening'
-                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
-                : 'bg-sky-500/20 border-sky-400/50 text-sky-200 animate-pulse-soft'
+                ? 'bg-emerald-500/15 border-emerald-400/60 text-[var(--accent-mint)]'
+                : 'animate-pulse-soft'
             }`}
+            style={
+              micStatus === 'listening'
+                ? undefined
+                : {
+                    backgroundColor: 'var(--pill-bg)',
+                    borderColor: 'var(--pill-border)',
+                    color: 'var(--pill-text)'
+                  }
+            }
           >
             <Mic className="w-4 h-4" />
             {micStatus === 'listening' ? 'Micrófono ON' : 'Activar Mic'}
@@ -196,29 +355,50 @@ export const NoteGame: React.FC<NoteGameProps> = ({
 
       {/* Main Content */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-4 flex flex-col justify-between gap-4">
-        {/* Level Selector */}
+        {/* Level Selector + Listen Hint */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex gap-2">
-            {(Object.keys(LEVELS) as GameLevel[]).map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => restart(k)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
-                  level === k
-                    ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/30'
-                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                }`}
-              >
-                {LEVELS[k].label}
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(LEVELS) as GameLevel[]).map((k) => {
+              const active = level === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => restart(k)}
+                  className={`btn-tactile px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-display font-bold border ${
+                    active ? 'text-white shadow-md' : ''
+                  }`}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--accent-primary)',
+                          borderColor: 'var(--piano-frame-dark)'
+                        }
+                      : {
+                          backgroundColor: 'var(--surface)',
+                          borderColor: 'var(--surface-border)',
+                          color: 'var(--text-secondary)'
+                        }
+                  }
+                >
+                  {LEVELS[k].label}
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
-            onClick={() => pianoSynth.playNote(targetMidi, 0.9, 0.65, true)}
-            className="px-3.5 py-1.5 rounded-xl bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-xs sm:text-sm font-bold flex items-center gap-1.5"
+            onClick={() => {
+              pianoSynth.unlock();
+              pianoSynth.playNote(targetMidi, 0.9, 0.65, true);
+            }}
+            className="btn-tactile px-3.5 py-1.5 rounded-xl border font-display font-bold text-xs sm:text-sm flex items-center gap-1.5"
+            style={{
+              backgroundColor: 'var(--pill-bg)',
+              borderColor: 'var(--pill-border)',
+              color: 'var(--pill-text)'
+            }}
           >
             <Volume2 className="w-4 h-4" />
             Escuchar pista
@@ -226,84 +406,69 @@ export const NoteGame: React.FC<NoteGameProps> = ({
         </div>
 
         {/* Center Challenge Card */}
-        {finished ? (
-          <div className="my-auto bg-gradient-to-br from-indigo-900/80 to-purple-900/70 border border-indigo-400/40 rounded-3xl p-8 text-center space-y-4 animate-pop">
-            <div className="text-5xl">🏆</div>
-            <h2 className="text-3xl font-black text-white">
-              ¡Felicitaciones, {settings.studentName}!
-            </h2>
-            <p className="text-lg text-indigo-200 font-bold">
-              Lograste <span className="text-amber-300 font-black">{score} puntos</span> en{' '}
-              {LEVELS[level].label}
-            </p>
-            <div className="flex justify-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => restart(level)}
-                className="px-6 py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-black flex items-center gap-2 shadow-lg"
+        <div className="space-y-3">
+          <div
+            className="surface-card flex flex-col sm:flex-row items-center justify-between gap-3 border-2 rounded-3xl px-4 sm:px-5 py-3"
+            style={{ borderColor: 'var(--surface-border)' }}
+          >
+            <div className="flex items-center gap-3">
+              <CatMascot
+                catId={catId}
+                accessories={accessories}
+                mood={catMood}
+                size="sm"
+                className="shrink-0"
+              />
+              <div
+                className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-display font-bold text-2xl shadow-md shrink-0"
+                style={{ backgroundColor: color.hex }}
               >
-                <RotateCcw className="w-5 h-5" />
-                Jugar de nuevo
-              </button>
-              <button
-                type="button"
-                onClick={onBack}
-                className="px-6 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold"
-              >
-                Volver a Cursos
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {/* Big visual prompt */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl px-5 py-3">
-              <div className="flex items-center gap-3">
+                {midiToSolfege(targetMidi)}
+              </div>
+              <div>
                 <div
-                  className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-black text-2xl shadow-lg"
-                  style={{ backgroundColor: color.hex }}
+                  className="text-xs uppercase font-extrabold"
+                  style={{ color: 'var(--text-muted)' }}
                 >
-                  {midiToSolfege(targetMidi)}
+                  Tocá esta nota en tu piano:
                 </div>
-                <div>
-                  <div className="text-xs uppercase font-extrabold text-slate-400">
-                    Tocá esta nota en tu piano:
-                  </div>
-                  <div className="text-xl sm:text-2xl font-black text-white">
-                    {midiToSolfege(targetMidi, true)}
-                  </div>
+                <div
+                  className="font-display text-xl sm:text-2xl font-bold"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {midiToSolfege(targetMidi, true)}
                 </div>
               </div>
-
-              {feedback && (
-                <div
-                  className={`px-4 py-2 rounded-xl font-extrabold text-sm flex items-center gap-1.5 ${
-                    feedback.type === 'ok'
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                      : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
-                  }`}
-                >
-                  <Sparkles className="w-4 h-4" />
-                  {feedback.text}
-                </div>
-              )}
             </div>
 
-            <SheetMusicView
-              steps={singleStep}
-              clef="treble"
-              timeSignature={[4, 4]}
-              currentBeat={0}
-              activeStepIndex={0}
-              stepStatuses={{}}
-              showNoteNames={level === 'basico'}
-              showFingerNumbers={false}
-              colorizeNotes={settings.colorizeNotes}
-              heardMidi={livePitch?.midi ?? null}
-              compact
-            />
+            {feedback && (
+              <div
+                className={`px-3.5 py-2 rounded-2xl font-bold text-xs sm:text-sm flex items-center gap-1.5 border ${
+                  feedback.type === 'ok'
+                    ? 'bg-emerald-500/15 text-[var(--accent-mint)] border-emerald-400/50'
+                    : 'bg-amber-400/15 text-[var(--accent-gold)] border-amber-400/50'
+                }`}
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>{feedback.text}</span>
+              </div>
+            )}
           </div>
-        )}
+
+          <SheetMusicView
+            steps={singleStep}
+            clef="treble"
+            timeSignature={[4, 4]}
+            currentBeat={0}
+            activeStepIndex={0}
+            stepStatuses={{}}
+            showNoteNames={level === 'basico'}
+            showFingerNumbers={false}
+            colorizeNotes={settings.colorizeNotes}
+            heardMidi={livePitch?.midi ?? null}
+            compact
+          />
+        </div>
 
         {/* Touch Piano (without highlighting target so Olivia truly guesses!) */}
         <PianoKeyboard
@@ -312,10 +477,13 @@ export const NoteGame: React.FC<NoteGameProps> = ({
           targetNotes={[]}
           heardMidi={livePitch?.midi ?? null}
           hitMidis={hitFlash}
+          keyEffectId={keyEffectId}
+          sparkleNotes={sparkleNotes}
           showNoteNames={level === 'basico'}
           showFingerNumbers={false}
           colorizeNotes={settings.colorizeNotes}
           onKeyPress={(midi) => {
+            pianoSynth.unlock();
             if (settings.enableGuidePianoOnTouch) {
               pianoSynth.playNote(midi, 0.65, 0.6, true);
             }
@@ -323,6 +491,39 @@ export const NoteGame: React.FC<NoteGameProps> = ({
           }}
         />
       </main>
+
+      {/* Choreographed Game Celebration Overlay */}
+      {completionState && (
+        <CelebrationOverlay
+          title={`¡Felicitaciones, ${settings.studentName}!`}
+          subtitle={`¿Dónde está la nota? · ${LEVELS[level].label}`}
+          stars={completionState.stars}
+          score={completionState.score}
+          accuracyPct={completionState.accuracy}
+          maxStreak={completionState.maxStreak}
+          isNewRecord={completionState.summary?.isNewRecord ?? completionState.score > bestScore}
+          coinsEarned={completionState.summary?.coinsEarned ?? 0}
+          coinBreakdown={completionState.summary?.coinBreakdown ?? []}
+          dailyGoalJustCompleted={completionState.summary?.dailyGoalJustCompleted ?? false}
+          newlyUnlockedBadges={completionState.summary?.newlyUnlockedBadges ?? []}
+          milestoneCatUnlocked={completionState.summary?.milestoneCatUnlocked}
+          canAffordNewItem={completionState.summary?.canAffordNewItem ?? false}
+          catId={catId}
+          accessories={accessories}
+          enableFeedbackSounds={settings.enableFeedbackSounds}
+          studentName={settings.studentName}
+          onReplay={() => restart(level)}
+          onOpenRewards={
+            onOpenRewards
+              ? () => {
+                  setCompletionState(null);
+                  onOpenRewards();
+                }
+              : undefined
+          }
+          onExit={onBack}
+        />
+      )}
     </div>
   );
 };

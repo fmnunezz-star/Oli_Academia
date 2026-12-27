@@ -1,4 +1,4 @@
-const CACHE_NAME = 'simply-olivia-v2';
+const CACHE_NAME = 'simply-olivia-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

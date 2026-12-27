@@ -1,11 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { Mic, MicOff, CheckCircle2, Sparkles, Sliders, X, Volume2, AlertTriangle } from 'lucide-react';
+import {
+  Mic,
+  MicOff,
+  CheckCircle2,
+  Sliders,
+  X,
+  Volume2,
+  AlertTriangle,
+  Sparkles
+} from 'lucide-react';
 import { MicStatus } from '../audio/micListener';
-import { PitchDetection, SensitivityPreset, UserSettings } from '../types/music';
+import {
+  AccessoryId,
+  CatId,
+  PitchDetection,
+  SensitivityPreset,
+  UserSettings
+} from '../types/music';
 import { getNoteColor, midiToAmerican, midiToSolfege } from '../music/noteUtils';
 import { pianoSynth } from '../audio/pianoSynth';
+import { CAT_MAP } from '../data/rewardsCatalog';
+import { CatMascot } from './CatMascot';
 
-interface MicCalibrationModalProps {
+export interface MicCalibrationModalProps {
   open: boolean;
   onClose: () => void;
   micStatus: MicStatus;
@@ -17,7 +34,15 @@ interface MicCalibrationModalProps {
   onStopMic: () => void;
   onCalibrateNoise: () => Promise<number>;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
+  catId?: CatId;
+  accessories?: AccessoryId[];
 }
+
+const SENSITIVITY_PRESETS: { id: SensitivityPreset; emoji: string; label: string; desc: string }[] = [
+  { id: 'suave', emoji: '🌙', label: 'Piano Suave', desc: 'Teclado bajito o cuarto tranquilo' },
+  { id: 'normal', emoji: '✨', label: 'Normal', desc: 'Recomendado para la mayoría' },
+  { id: 'ruidoso', emoji: '🔊', label: 'Con Ruido', desc: 'Si hay TV o gente hablando' }
+];
 
 export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
   open,
@@ -30,7 +55,9 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
   onStartMic,
   onStopMic,
   onCalibrateNoise,
-  onUpdateSettings
+  onUpdateSettings,
+  catId = 'lulu',
+  accessories = []
 }) => {
   const [calibrating, setCalibrating] = useState(false);
   const [testedMiddleC, setTestedMiddleC] = useState(false);
@@ -42,7 +69,11 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
   }, [open]);
 
   useEffect(() => {
-    if (open && livePitch && (livePitch.midi === 60 || (settings.octaveLenient && livePitch.midi % 12 === 0))) {
+    if (
+      open &&
+      livePitch &&
+      (livePitch.midi === 60 || (settings.octaveLenient && livePitch.midi % 12 === 0))
+    ) {
       setTestedMiddleC(true);
     }
   }, [open, livePitch, settings.octaveLenient]);
@@ -51,6 +82,8 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
 
   const rmsPct = Math.min(100, Math.round(liveRms * 520));
   const heardColor = livePitch ? getNoteColor(livePitch.midi) : null;
+  const studentLabel = settings.studentName.trim() || 'Oli';
+  const catName = CAT_MAP[catId]?.name ?? 'Lulú';
 
   const handleCalibrate = async () => {
     setCalibrating(true);
@@ -60,17 +93,39 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-sky-600/25 via-indigo-600/25 to-purple-600/25 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300">
+    <div
+      className="fixed inset-0 z-50 bg-[#241344]/55 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="mic-calibration-title"
+    >
+      <div className="w-full max-w-2xl surface-card border-2 rounded-[2rem] overflow-hidden max-h-[92vh] flex flex-col animate-pop-bounce">
+        {/* Pastel Theme-Aware Header */}
+        <div
+          className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[var(--surface-border)]"
+          style={{
+            background:
+              'linear-gradient(135deg, var(--accent-primary-soft) 0%, var(--accent-secondary-soft) 100%)'
+          }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-tactile-lila shrink-0"
+              style={{
+                background:
+                  'linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%)'
+              }}
+            >
               <Mic className="w-6 h-6" />
             </div>
-            <div>
-              <h2 className="text-xl font-black text-white">Micrófono del iPad y Afinador</h2>
-              <p className="text-xs sm:text-sm text-slate-300">
+            <div className="min-w-0">
+              <h2
+                id="mic-calibration-title"
+                className="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)] leading-tight"
+              >
+                Micrófono del iPad y Afinador
+              </h2>
+              <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)]">
                 Apoyá el iPad en el atril del piano para que escuche cada tecla
               </p>
             </div>
@@ -78,35 +133,38 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center"
-            aria-label="Cerrar"
+            className="w-10 h-10 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--surface-border)] text-[var(--text-secondary)] flex items-center justify-center shrink-0 transition-colors"
+            aria-label="Cerrar micrófono"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 space-y-5 overflow-y-auto">
+        {/* Body */}
+        <div className="p-5 sm:p-6 space-y-5 overflow-y-auto">
           {/* Mic status & Primary button */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-800/70 rounded-2xl p-4 border border-slate-700/60">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[var(--surface-muted)] rounded-2xl p-4 border-2 border-[var(--surface-border)]">
+            <div className="flex items-center gap-3 w-full sm:w-auto">
               <span
-                className={`w-3.5 h-3.5 rounded-full ${
+                className={`w-4 h-4 rounded-full shrink-0 border-2 border-white/80 ${
                   micStatus === 'listening'
-                    ? 'bg-emerald-400 shadow-[0_0_12px_#34d399]'
-                    : micStatus === 'denied' || micStatus === 'error' || micStatus === 'unsupported'
+                    ? 'bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.65)] animate-pulse'
+                    : micStatus === 'denied' ||
+                        micStatus === 'error' ||
+                        micStatus === 'unsupported'
                       ? 'bg-rose-500'
-                      : 'bg-slate-500'
+                      : 'bg-purple-300'
                 }`}
               />
               <div>
-                <div className="font-extrabold text-white">
+                <div className="font-extrabold text-[var(--text-primary)] text-sm sm:text-base">
                   {micStatus === 'listening'
                     ? '¡Micrófono escuchando en vivo!'
                     : micStatus === 'starting'
                       ? 'Conectando micrófono...'
                       : 'Micrófono apagado'}
                 </div>
-                <div className="text-xs text-slate-400">
+                <div className="text-xs font-semibold text-[var(--text-secondary)]">
                   {micStatus === 'listening'
                     ? 'Tocá cualquier tecla en el piano para probar.'
                     : 'Tocá el botón para darle permiso al navegador del iPad.'}
@@ -118,9 +176,9 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
               <button
                 type="button"
                 onClick={onStopMic}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold flex items-center justify-center gap-2"
+                className="btn-tactile w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] border border-[var(--surface-border)] text-[var(--text-primary)] font-extrabold text-sm flex items-center justify-center gap-2 shrink-0"
               >
-                <MicOff className="w-4 h-4" />
+                <MicOff className="w-4 h-4 text-[var(--accent-secondary)]" />
                 Pausar
               </button>
             ) : (
@@ -130,7 +188,11 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                   pianoSynth.unlock();
                   onStartMic();
                 }}
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-black shadow-lg shadow-sky-500/30 flex items-center justify-center gap-2"
+                className="btn-tactile w-full sm:w-auto px-6 py-3 rounded-2xl text-white font-display font-bold text-sm sm:text-base shadow-tactile-lila border-[var(--piano-frame-dark)] flex items-center justify-center gap-2 shrink-0"
+                style={{
+                  background:
+                    'linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%)'
+                }}
               >
                 <Mic className="w-5 h-5" />
                 Activar Micrófono
@@ -140,30 +202,34 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
 
           {/* Error / HTTPS notice */}
           {micError && (
-            <div className="p-4 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-sm flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-rose-400" />
+            <div className="p-4 rounded-2xl bg-rose-500/15 border-2 border-rose-400/50 text-[var(--text-primary)] text-sm flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-rose-500" />
               <div>
-                <div className="font-extrabold text-rose-100 mb-1">Atención con el micrófono</div>
-                <p>{micError}</p>
+                <div className="font-extrabold text-[var(--text-primary)] mb-0.5">
+                  Atención con el micrófono
+                </div>
+                <p className="text-xs sm:text-sm font-medium text-[var(--text-secondary)]">
+                  {micError}
+                </p>
               </div>
             </div>
           )}
 
           {/* Live Note Monitor & Signal Meter */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-slate-950/70 rounded-2xl p-4 border border-slate-800 flex flex-col items-center justify-center min-h-[132px]">
-              <span className="text-xs uppercase tracking-wider font-bold text-slate-400 mb-1">
+            <div className="bg-[var(--surface-muted)] rounded-2xl p-4 border-2 border-[var(--surface-border)] flex flex-col items-center justify-center min-h-[136px]">
+              <span className="text-[11px] uppercase tracking-wider font-extrabold text-[var(--text-muted)] mb-1">
                 Nota detectada
               </span>
               {livePitch ? (
                 <div className="text-center animate-pop">
                   <div
-                    className="text-4xl font-black"
-                    style={{ color: heardColor?.hex ?? '#38bdf8' }}
+                    className="font-display text-4xl font-bold drop-shadow-sm"
+                    style={{ color: heardColor?.hex ?? 'var(--accent-primary)' }}
                   >
                     {midiToSolfege(livePitch.midi, true)}
                   </div>
-                  <div className="text-xs text-slate-400 mt-1 font-semibold">
+                  <div className="text-xs text-[var(--text-secondary)] mt-1.5 font-bold">
                     {midiToAmerican(livePitch.midi)} · {livePitch.frequency.toFixed(1)} Hz ·{' '}
                     {Math.abs(livePitch.cents) <= 15
                       ? '✅ Perfecta'
@@ -173,78 +239,108 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="text-slate-500 font-bold text-sm">Esperando sonido del piano...</div>
+                <div className="text-[var(--text-muted)] font-bold text-sm text-center">
+                  🎹 Esperando sonido del piano...
+                </div>
               )}
             </div>
 
-            <div className="bg-slate-950/70 rounded-2xl p-4 border border-slate-800 flex flex-col justify-between">
+            <div className="bg-[var(--surface-muted)] rounded-2xl p-4 border-2 border-[var(--surface-border)] flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between text-xs font-bold text-slate-400 mb-2">
+                <div className="flex items-center justify-between text-xs font-extrabold text-[var(--text-secondary)] mb-2">
                   <span className="flex items-center gap-1.5">
-                    <Volume2 className="w-4 h-4 text-sky-400" />
+                    <Volume2 className="w-4 h-4 text-[var(--accent-primary)]" />
                     Nivel de señal
                   </span>
-                  <span>{rmsPct}%</span>
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--pill-bg)] text-[var(--pill-text)] text-[11px]">
+                    {rmsPct}%
+                  </span>
                 </div>
-                <div className="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden">
+                <div className="w-full h-4 bg-[var(--surface)] border border-[var(--surface-border)] rounded-full overflow-hidden p-0.5">
                   <div
                     className={`h-full transition-all duration-75 rounded-full ${
                       rmsPct > 65
-                        ? 'bg-emerald-400'
+                        ? 'bg-emerald-500'
                         : rmsPct > 18
-                          ? 'bg-sky-400'
-                          : 'bg-slate-500'
+                          ? 'bg-[var(--accent-primary)]'
+                          : 'bg-purple-300'
                     }`}
                     style={{ width: `${rmsPct}%` }}
                   />
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center justify-between gap-2">
+              <div className="mt-4">
                 <button
                   type="button"
                   disabled={calibrating || micStatus !== 'listening'}
                   onClick={handleCalibrate}
-                  className="flex-1 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold text-sky-300 border border-slate-700 flex items-center justify-center gap-1.5"
+                  className="btn-tactile w-full px-3.5 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] disabled:opacity-45 text-xs font-extrabold text-[var(--text-primary)] border border-[var(--surface-border)] flex items-center justify-center gap-1.5"
                 >
-                  <Sliders className="w-3.5 h-3.5" />
+                  <Sliders className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                   {calibrating ? 'Midiendo silencio...' : 'Calibrar ruido ambiente'}
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Quick Interactive Middle C Test */}
+          {/* Quick Interactive Middle C Test accompanied by CatMascot */}
           <div
-            className={`p-4 rounded-2xl border flex items-center justify-between gap-4 transition-colors ${
+            className={`p-4 sm:p-5 rounded-3xl border-2 flex flex-col sm:flex-row items-center justify-between gap-4 transition-all ${
               testedMiddleC
-                ? 'bg-emerald-500/15 border-emerald-400/50'
-                : 'bg-indigo-500/10 border-indigo-400/30'
+                ? 'bg-emerald-500/15 border-emerald-400/70 shadow-tactile-card'
+                : 'bg-[var(--accent-primary-soft)]/65 border-[var(--pill-border)]'
             }`}
           >
-            <div className="flex items-center gap-3">
-              {testedMiddleC ? (
-                <CheckCircle2 className="w-8 h-8 text-emerald-400 shrink-0" />
-              ) : (
-                <Sparkles className="w-8 h-8 text-indigo-300 shrink-0" />
-              )}
-              <div>
-                <div className="font-extrabold text-white text-sm sm:text-base">
-                  {testedMiddleC
-                    ? `¡Genial, ${settings.studentName}! El iPad escuchó el Do Central perfecto`
-                    : 'Prueba rápida: tocá el Do Central (Do4) en tu piano'}
+            <div className="flex items-center gap-3.5 w-full sm:w-auto">
+              <div className="shrink-0 flex flex-col items-center">
+                <CatMascot
+                  catId={catId}
+                  accessories={accessories}
+                  mood={testedMiddleC ? 'celebrating' : 'listening'}
+                  size="md"
+                  label={
+                    testedMiddleC
+                      ? `${catName} celebrando tu Do Central`
+                      : `${catName} escuchando el Do Central`
+                  }
+                />
+              </div>
+
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold mb-1 bg-[var(--surface)] border border-[var(--surface-border)] text-[var(--text-primary)]">
+                  {testedMiddleC ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-mint)]" />
+                      <span>¡Prueba superada!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                      <span>{catName} te escucha</span>
+                    </>
+                  )}
                 </div>
-                <div className="text-xs text-slate-300">
+                <div className="font-display font-bold text-[var(--text-primary)] text-base sm:text-lg leading-snug">
                   {testedMiddleC
-                    ? 'Ya estás lista para empezar tus lecciones.'
-                    : 'Si querés oír cómo suena, tocá "Escuchar Do4".'}
+                    ? `¡Miau-ravilloso, ${studentLabel}! ${catName} escuchó tu Do Central (Do4) perfecto 💜`
+                    : `Prueba rápida: tocá el Do Central (Do4) en tu piano`}
+                </div>
+                <div className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] mt-0.5">
+                  {testedMiddleC
+                    ? '¡Qué lindo suena tu piano! Ya estás lista para empezar tus lecciones.'
+                    : `${catName} tiene las orejitas atentas. Si querés oír cómo suena, tocá "Escuchar Do4".`}
                 </div>
               </div>
             </div>
+
             <button
               type="button"
-              onClick={() => pianoSynth.playNote(60, 0.9, 0.65, true)}
-              className="px-3.5 py-2 rounded-xl bg-indigo-500/30 hover:bg-indigo-500/45 border border-indigo-400/40 text-xs font-extrabold text-white shrink-0"
+              onClick={() => {
+                pianoSynth.unlock();
+                pianoSynth.playNote(60, 0.9, 0.65, true);
+              }}
+              className="btn-tactile w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--pill-bg)] border border-[var(--pill-border)] text-xs sm:text-sm font-extrabold text-[var(--text-primary)] shrink-0 flex items-center justify-center gap-1.5"
             >
               🔊 Escuchar Do4
             </button>
@@ -252,59 +348,82 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
 
           {/* Sensitivity & Kid Options */}
           <div className="space-y-3">
-            <div className="text-xs uppercase tracking-wider font-extrabold text-slate-400">
+            <div className="text-xs uppercase tracking-wider font-extrabold text-[var(--text-secondary)]">
               Sensibilidad del micrófono
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { id: 'suave', label: 'Piano Suave', desc: 'Teclado bajito / cuarto tranquilo' },
-                  { id: 'normal', label: 'Normal', desc: 'Recomendado para la mayoría' },
-                  { id: 'ruidoso', label: 'Con Ruido', desc: 'Si hay TV o gente hablando' }
-                ] as { id: SensitivityPreset; label: string; desc: string }[]
-              ).map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => onUpdateSettings({ sensitivity: preset.id })}
-                  className={`p-3 rounded-2xl border text-left transition-all ${
-                    settings.sensitivity === preset.id
-                      ? 'bg-sky-500/20 border-sky-400 text-white shadow-md'
-                      : 'bg-slate-800/60 border-slate-700/70 text-slate-300 hover:bg-slate-800'
-                  }`}
-                >
-                  <div className="font-extrabold text-sm">{preset.label}</div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">{preset.desc}</div>
-                </button>
-              ))}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {SENSITIVITY_PRESETS.map((preset) => {
+                const selected = settings.sensitivity === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => onUpdateSettings({ sensitivity: preset.id })}
+                    className={`btn-tactile p-3.5 rounded-2xl border-2 text-left transition-all ${
+                      selected
+                        ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary)] text-[var(--text-primary)] shadow-tactile-lila'
+                        : 'bg-[var(--surface-muted)] border-[var(--surface-border)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]/45'
+                    }`}
+                  >
+                    <div className="font-extrabold text-sm text-[var(--text-primary)] flex items-center gap-1.5">
+                      <span aria-hidden="true">{preset.emoji}</span>
+                      <span>{preset.label}</span>
+                    </div>
+                    <div className="text-[11px] font-semibold text-[var(--text-secondary)] mt-1 leading-snug">
+                      {preset.desc}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
 
-            <label className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-800/50 border border-slate-700/60 cursor-pointer">
-              <div>
-                <div className="font-bold text-sm text-white">
-                  Modo flexible de octava (para teclados chiquitos)
+            {/* Accessible Pill Switch for octaveLenient */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.octaveLenient}
+              onClick={() => onUpdateSettings({ octaveLenient: !settings.octaveLenient })}
+              className={`w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border-2 text-left transition-all ${
+                settings.octaveLenient
+                  ? 'bg-[var(--accent-primary-soft)]/55 border-[var(--accent-primary)]/45'
+                  : 'bg-[var(--surface-muted)] border-[var(--surface-border)] hover:border-[var(--accent-primary)]/35'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="font-extrabold text-sm text-[var(--text-primary)] leading-snug">
+                  🎹 Modo flexible de octava (para teclados chiquitos)
                 </div>
-                <div className="text-xs text-slate-400">
+                <div className="text-xs font-medium text-[var(--text-secondary)] mt-0.5">
                   Acepta la nota correcta aunque se toque una octava más arriba o abajo.
                 </div>
               </div>
-              <input
-                type="checkbox"
-                checked={settings.octaveLenient}
-                onChange={(e) => onUpdateSettings({ octaveLenient: e.target.checked })}
-                className="w-5 h-5 accent-sky-500 rounded"
-              />
-            </label>
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border-2 p-0.5 transition-colors duration-200 ${
+                  settings.octaveLenient
+                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)]'
+                    : 'bg-[var(--surface)] border-[var(--surface-border)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
+                    settings.octaveLenient ? 'translate-x-6' : 'translate-x-0'
+                  }`}
+                />
+              </span>
+            </button>
           </div>
         </div>
 
-        <div className="px-6 py-4 bg-slate-950/60 border-t border-slate-800 flex justify-end">
+        {/* Footer */}
+        <div className="px-5 sm:px-6 py-4 bg-[var(--surface-muted)] border-t border-[var(--surface-border)] flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black shadow-lg"
+            className="btn-tactile px-7 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-emerald-700 text-white font-display font-bold text-base shadow-lg"
           >
-            ¡Listo, a tocar!
+            ¡Listo, a tocar! 🎹
           </button>
         </div>
       </div>

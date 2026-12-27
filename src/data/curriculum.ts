@@ -80,7 +80,7 @@ export const COURSES: Course[] = [
     title: 'Nivel 1 · Primeros Pasos',
     subtitle: '¡Hola Piano! Do, Re y Mi',
     badgeEmoji: '🌱',
-    gradient: 'from-sky-500 to-indigo-600',
+    gradient: 'from-purple-500 via-violet-500 to-fuchsia-500',
     description: 'Encontrá el Do central y tocá tus primeras melodías con la mano derecha.',
     lessons: [
       makeLesson({
@@ -226,7 +226,7 @@ export const COURSES: Course[] = [
     title: 'Nivel 2 · Posición de 5 Dedos',
     subtitle: 'De Do a Sol con melodías famosas',
     badgeEmoji: '⭐',
-    gradient: 'from-violet-500 to-fuchsia-600',
+    gradient: 'from-fuchsia-500 via-pink-500 to-rose-400',
     description: 'Usá los cinco dedos de la mano derecha para tocar canciones clásicas e infantiles.',
     lessons: [
       makeLesson({
@@ -419,7 +419,7 @@ export const COURSES: Course[] = [
     title: 'Nivel 3 · Canciones para Celebrar',
     subtitle: 'Ritmos divertidos y notas agudas',
     badgeEmoji: '🎉',
-    gradient: 'from-amber-500 to-rose-500',
+    gradient: 'from-amber-400 via-orange-400 to-pink-500',
     description: 'Canciones súper conocidas para tocarle a mamá, papá y amigos.',
     lessons: [
       makeLesson({
@@ -636,7 +636,7 @@ export const COURSES: Course[] = [
     title: 'Nivel 4 · Mano Izquierda',
     subtitle: 'Descubriendo la Clave de Fa',
     badgeEmoji: '🖐️',
-    gradient: 'from-emerald-500 to-teal-600',
+    gradient: 'from-emerald-400 via-teal-500 to-cyan-500',
     description: 'Entrená la mano izquierda con sonidos graves y profundos en Clave de Fa.',
     lessons: [
       makeLesson({
@@ -755,7 +755,7 @@ export const COURSES: Course[] = [
     title: 'Nivel 5 · Acordes y Dos Manos',
     subtitle: '¡Sonido de piano completo!',
     badgeEmoji: '🎹',
-    gradient: 'from-pink-500 to-purple-600',
+    gradient: 'from-indigo-500 via-purple-500 to-pink-500',
     description: 'Tocá acordes mágicos y combiná mano derecha e izquierda como una pianista de verdad.',
     lessons: [
       makeLesson({
@@ -897,7 +897,7 @@ export const COURSES: Course[] = [
     title: 'Nivel 6 · Teclas Negras y Clásicos de Concierto',
     subtitle: 'Sostenidos, bemoles, Beethoven, Brahms, Bach, Saint-Saëns y Yiruma',
     badgeEmoji: '👑',
-    gradient: 'from-cyan-500 to-blue-700',
+    gradient: 'from-violet-500 via-fuchsia-500 to-amber-400',
     description: 'Dominá las teclas negras (# y b) y tocá obras inolvidables con mucha musicalidad.',
     lessons: [
       makeLesson({

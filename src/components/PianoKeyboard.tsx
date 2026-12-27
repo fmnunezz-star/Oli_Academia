@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { buildKeyboardLayout } from '../music/keyboardLayout';
 import { getNoteColor, midiToOctave, midiToSolfege } from '../music/noteUtils';
-import { SongNote } from '../types/music';
+import { KeyEffectId, SongNote } from '../types/music';
+import { KeySparkles } from './KeySparkles';
 
 interface PianoKeyboardProps {
   minMidi: number;
@@ -14,7 +15,19 @@ interface PianoKeyboardProps {
   colorizeNotes?: boolean;
   onKeyPress?: (midi: number) => void;
   heightClass?: string;
+  keyEffectId?: KeyEffectId;
+  sparkleNotes?: Record<number, number>;
 }
+
+const MiniPawIcon: React.FC<{ className?: string }> = ({ className = 'w-3 h-3' }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+    <ellipse cx="12" cy="15.5" rx="5.2" ry="4.2" />
+    <circle cx="6.8" cy="10.2" r="2.2" />
+    <circle cx="10.3" cy="8" r="2.2" />
+    <circle cx="13.7" cy="8" r="2.2" />
+    <circle cx="17.2" cy="10.2" r="2.2" />
+  </svg>
+);
 
 export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
   minMidi,
@@ -26,7 +39,9 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
   showFingerNumbers = true,
   colorizeNotes = true,
   onKeyPress,
-  heightClass = 'h-40 sm:h-44 lg:h-48'
+  heightClass = 'h-40 sm:h-44 lg:h-48',
+  keyEffectId = 'sparkles',
+  sparkleNotes
 }) => {
   const [pressedMidis, setPressedMidis] = useState<Set<number>>(new Set());
 
@@ -65,163 +80,221 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
 
   return (
     <div
-      className={`relative w-full ${heightClass} no-select bg-slate-900 rounded-b-2xl rounded-t-lg border-t-4 border-slate-700 shadow-2xl overflow-hidden`}
-      style={{ touchAction: 'none' }}
+      className="relative w-full no-select rounded-b-3xl rounded-t-2xl p-1.5 pt-2.5 shadow-tactile-lila overflow-visible"
+      style={{
+        touchAction: 'none',
+        background: 'linear-gradient(180deg, var(--piano-frame) 0%, var(--piano-frame-dark) 100%)'
+      }}
     >
-      {/* White keys */}
-      {whiteKeys.map((k) => {
-        const target = targetMap.get(k.midi);
-        const isHeard = heardMidi === k.midi;
-        const isHit = hitSet.has(k.midi);
-        const isPressed = pressedMidis.has(k.midi);
-        const isMiddleC = k.midi === 60;
-        const noteColor = getNoteColor(k.midi);
+      {/* Subtle cute paw accents on piano top rail */}
+      <div className="pointer-events-none absolute top-0.5 left-3 right-3 flex items-center justify-between text-white/45">
+        <MiniPawIcon className="w-2.5 h-2.5" />
+        <MiniPawIcon className="w-2.5 h-2.5" />
+      </div>
 
-        let bgStyle: React.CSSProperties = {
-          left: `${k.leftPct}%`,
-          width: `${k.widthPct}%`
-        };
+      {/* Decorative pastel piano felt trim right above the keys */}
+      <div
+        className="w-full h-1.5 rounded-t-lg mb-0.5 shadow-inner"
+        style={{ backgroundColor: 'var(--piano-felt)' }}
+      />
 
-        let keyBgClass = 'bg-gradient-to-b from-white via-slate-50 to-slate-100';
-        if (isHit) {
-          keyBgClass = 'bg-gradient-to-b from-emerald-200 to-emerald-400';
-        } else if (target) {
-          bgStyle = {
-            ...bgStyle,
-            background: colorizeNotes
-              ? `linear-gradient(180deg, #ffffff 0%, ${noteColor.light} 48%, ${noteColor.hex} 100%)`
-              : 'linear-gradient(180deg, #ffffff 0%, #bae6fd 45%, #38bdf8 100%)'
+      {/* Keybed */}
+      <div
+        className={`relative w-full ${heightClass} rounded-b-2xl bg-[#f5effc] overflow-visible`}
+      >
+        {/* White keys */}
+        {whiteKeys.map((k) => {
+          const target = targetMap.get(k.midi);
+          const isHeard = heardMidi === k.midi;
+          const isHit = hitSet.has(k.midi);
+          const isPressed = pressedMidis.has(k.midi);
+          const isMiddleC = k.midi === 60;
+          const noteColor = getNoteColor(k.midi);
+          const sparkleTrigger = sparkleNotes?.[k.midi] ?? 0;
+
+          let bgStyle: React.CSSProperties = {
+            left: `${k.leftPct}%`,
+            width: `${k.widthPct}%`,
+            background: 'linear-gradient(180deg, #ffffff 0%, #fffbff 72%, #f4ecfc 100%)'
           };
-        } else if (isHeard) {
-          keyBgClass = 'bg-gradient-to-b from-amber-100 to-amber-300';
-        } else if (isPressed) {
-          keyBgClass = 'bg-gradient-to-b from-sky-100 to-sky-200';
-        }
 
-        return (
-          <button
-            key={k.midi}
-            type="button"
-            aria-label={`Tecla ${midiToSolfege(k.midi, true)}`}
-            onPointerDown={(e) => handleDown(k.midi, e)}
-            onPointerUp={() => handleUp(k.midi)}
-            onPointerLeave={() => handleUp(k.midi)}
-            onPointerCancel={() => handleUp(k.midi)}
-            style={bgStyle}
-            className={`absolute top-0 bottom-0 border-r border-slate-300/90 rounded-b-xl flex flex-col items-center justify-end pb-2 transition-transform duration-75 ${keyBgClass} ${
-              isPressed ? 'translate-y-[2px] shadow-inner' : 'shadow-[inset_0_-4px_6px_rgba(15,23,42,0.08)]'
-            }`}
-          >
-            {/* Target pulsing halo & finger badge */}
-            {target && (
-              <div className="mb-1 flex flex-col items-center animate-pulse-soft">
-                {showFingerNumbers && target.finger && (
-                  <span
-                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full text-white font-black text-sm sm:text-base flex items-center justify-center shadow-lg border-2 border-white"
-                    style={{ backgroundColor: colorizeNotes ? noteColor.hex : '#0284c7' }}
-                  >
-                    {target.finger}
-                  </span>
-                )}
-              </div>
-            )}
+          if (isHit) {
+            bgStyle = {
+              ...bgStyle,
+              background: 'linear-gradient(180deg, #ecfdf5 0%, #a7f3d0 52%, #34d399 100%)'
+            };
+          } else if (target) {
+            bgStyle = {
+              ...bgStyle,
+              background: colorizeNotes
+                ? `linear-gradient(180deg, #ffffff 0%, ${noteColor.light} 46%, ${noteColor.hex} 100%)`
+                : 'linear-gradient(180deg, #ffffff 0%, #e9d5ff 46%, #a855f7 100%)'
+            };
+          } else if (isHeard) {
+            bgStyle = {
+              ...bgStyle,
+              background: 'linear-gradient(180deg, #fffbeb 0%, #fde68a 58%, #fbbf24 100%)'
+            };
+          } else if (isPressed) {
+            bgStyle = {
+              ...bgStyle,
+              background: 'linear-gradient(180deg, #faf5ff 0%, #e9d5ff 100%)'
+            };
+          }
 
-            {/* Live microphone detected indicator */}
-            {isHeard && !target && (
-              <span className="mb-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold shadow">
-                🎙️
-              </span>
-            )}
+          return (
+            <button
+              key={k.midi}
+              type="button"
+              aria-label={`Tecla ${midiToSolfege(k.midi, true)}`}
+              onPointerDown={(e) => handleDown(k.midi, e)}
+              onPointerUp={() => handleUp(k.midi)}
+              onPointerLeave={() => handleUp(k.midi)}
+              onPointerCancel={() => handleUp(k.midi)}
+              style={bgStyle}
+              className={`absolute top-0 bottom-0 border-r border-purple-200/90 rounded-b-2xl flex flex-col items-center justify-end pb-2 transition-transform duration-75 overflow-visible ${
+                isPressed
+                  ? 'translate-y-[3px] shadow-inner'
+                  : 'shadow-[inset_0_-5px_0_rgba(147,51,234,0.12)]'
+              }`}
+            >
+              {/* Key sparkle particles on hit */}
+              {sparkleTrigger > 0 && (
+                <KeySparkles effectId={keyEffectId} triggerKey={sparkleTrigger} />
+              )}
 
-            {/* Middle C marker */}
-            {isMiddleC && (
-              <span
-                className="mb-0.5 px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-600 text-[9px] font-extrabold tracking-tight border border-rose-300"
-                title="Do Central"
-              >
-                Do4
-              </span>
-            )}
+              {/* Target pulsing finger badge */}
+              {target && (
+                <div className="mb-1 flex flex-col items-center animate-pulse-soft">
+                  {showFingerNumbers && target.finger && (
+                    <span
+                      className="w-7 h-7 sm:w-9 sm:h-9 rounded-full text-white font-display font-bold text-sm sm:text-lg flex items-center justify-center shadow-md border-2 border-white"
+                      style={{ backgroundColor: colorizeNotes ? noteColor.hex : '#9333ea' }}
+                    >
+                      {target.finger}
+                    </span>
+                  )}
+                </div>
+              )}
 
-            {/* Note label */}
-            {showNoteNames && (
-              <span
-                className={`text-xs sm:text-sm font-extrabold leading-none ${
-                  target
-                    ? 'text-slate-900'
-                    : isMiddleC
-                      ? 'text-rose-600'
-                      : 'text-slate-500'
-                }`}
-              >
-                {midiToSolfege(k.midi)}
-                {k.midi % 12 === 0 && !isMiddleC && (
-                  <span className="text-[10px] opacity-70">{midiToOctave(k.midi)}</span>
-                )}
-              </span>
-            )}
-          </button>
-        );
-      })}
+              {/* Live microphone detected indicator */}
+              {isHeard && !target && (
+                <span
+                  className="mb-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[10px] font-display font-bold shadow-sm border border-white/80"
+                  title="Nota escuchada por el micrófono"
+                >
+                  ♪
+                </span>
+              )}
 
-      {/* Black keys */}
-      {blackKeys.map((k) => {
-        const target = targetMap.get(k.midi);
-        const isHeard = heardMidi === k.midi;
-        const isHit = hitSet.has(k.midi);
-        const isPressed = pressedMidis.has(k.midi);
-        const noteColor = getNoteColor(k.midi);
+              {/* Middle C paw marker */}
+              {isMiddleC && (
+                <span
+                  className="mb-0.5 px-1.5 py-0.5 rounded-full bg-pink-100 text-pink-700 text-[9px] sm:text-[10px] font-display font-bold tracking-tight border border-pink-300 flex items-center gap-0.5 shadow-sm"
+                  title="Do Central (Do4)"
+                >
+                  <MiniPawIcon className="w-2.5 h-2.5 text-pink-500 shrink-0" />
+                  <span>Do4</span>
+                </span>
+              )}
 
-        let bgStyle: React.CSSProperties = {
-          left: `${k.leftPct}%`,
-          width: `${k.widthPct}%`,
-          height: '60%'
-        };
+              {/* Note label */}
+              {showNoteNames && (
+                <span
+                  className={`font-display text-xs sm:text-sm font-bold leading-none ${
+                    target
+                      ? 'text-[#2b1047]'
+                      : isMiddleC
+                        ? 'text-pink-700'
+                        : 'text-[#6e4f8c]'
+                  }`}
+                >
+                  {midiToSolfege(k.midi)}
+                  {k.midi % 12 === 0 && !isMiddleC && (
+                    <span className="text-[10px] opacity-75">{midiToOctave(k.midi)}</span>
+                  )}
+                </span>
+              )}
+            </button>
+          );
+        })}
 
-        let keyClass = 'bg-gradient-to-b from-slate-800 via-slate-900 to-black text-slate-200';
-        if (isHit) {
-          keyClass = 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-white';
-        } else if (target) {
-          bgStyle = {
-            ...bgStyle,
-            background: colorizeNotes
-              ? `linear-gradient(180deg, ${noteColor.hex} 0%, #1e1b4b 100%)`
-              : 'linear-gradient(180deg, #38bdf8 0%, #0369a1 100%)'
+        {/* Black keys (rich dark plum for sweet high contrast) */}
+        {blackKeys.map((k) => {
+          const target = targetMap.get(k.midi);
+          const isHeard = heardMidi === k.midi;
+          const isHit = hitSet.has(k.midi);
+          const isPressed = pressedMidis.has(k.midi);
+          const noteColor = getNoteColor(k.midi);
+          const sparkleTrigger = sparkleNotes?.[k.midi] ?? 0;
+
+          let bgStyle: React.CSSProperties = {
+            left: `${k.leftPct}%`,
+            width: `${k.widthPct}%`,
+            height: '60%',
+            background: 'linear-gradient(180deg, #4f257a 0%, #3b1d5e 62%, #24103d 100%)'
           };
-          keyClass = 'text-white ring-2 ring-white/80';
-        } else if (isHeard) {
-          keyClass = 'bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950';
-        } else if (isPressed) {
-          keyClass = 'bg-gradient-to-b from-sky-500 to-sky-700 text-white';
-        }
 
-        return (
-          <button
-            key={k.midi}
-            type="button"
-            aria-label={`Tecla ${midiToSolfege(k.midi, true)}`}
-            onPointerDown={(e) => handleDown(k.midi, e)}
-            onPointerUp={() => handleUp(k.midi)}
-            onPointerLeave={() => handleUp(k.midi)}
-            onPointerCancel={() => handleUp(k.midi)}
-            style={bgStyle}
-            className={`absolute top-0 z-20 rounded-b-lg border-x border-b border-slate-950 shadow-xl flex flex-col items-center justify-end pb-1.5 transition-transform duration-75 ${keyClass} ${
-              isPressed ? 'translate-y-[2px]' : ''
-            }`}
-          >
-            {target && showFingerNumbers && target.finger && (
-              <span className="mb-1 w-6 h-6 rounded-full bg-white text-slate-900 font-black text-xs flex items-center justify-center shadow">
-                {target.finger}
-              </span>
-            )}
-            {showNoteNames && (
-              <span className="text-[10px] font-bold leading-none opacity-90">
-                {midiToSolfege(k.midi)}
-              </span>
-            )}
-          </button>
-        );
-      })}
+          let keyClass = 'text-purple-100';
+          if (isHit) {
+            bgStyle = {
+              ...bgStyle,
+              background: 'linear-gradient(180deg, #34d399 0%, #059669 100%)'
+            };
+            keyClass = 'text-white';
+          } else if (target) {
+            bgStyle = {
+              ...bgStyle,
+              background: colorizeNotes
+                ? `linear-gradient(180deg, ${noteColor.hex} 0%, #3b1d5e 100%)`
+                : 'linear-gradient(180deg, #c084fc 0%, #6b21a8 100%)'
+            };
+            keyClass = 'text-white ring-2 ring-white/90';
+          } else if (isHeard) {
+            bgStyle = {
+              ...bgStyle,
+              background: 'linear-gradient(180deg, #fcd34d 0%, #d97706 100%)'
+            };
+            keyClass = 'text-amber-950';
+          } else if (isPressed) {
+            bgStyle = {
+              ...bgStyle,
+              background: 'linear-gradient(180deg, #a855f7 0%, #6b21a8 100%)'
+            };
+            keyClass = 'text-white';
+          }
+
+          return (
+            <button
+              key={k.midi}
+              type="button"
+              aria-label={`Tecla ${midiToSolfege(k.midi, true)}`}
+              onPointerDown={(e) => handleDown(k.midi, e)}
+              onPointerUp={() => handleUp(k.midi)}
+              onPointerLeave={() => handleUp(k.midi)}
+              onPointerCancel={() => handleUp(k.midi)}
+              style={bgStyle}
+              className={`absolute top-0 z-20 rounded-b-xl border-x border-b border-[#24103d] shadow-lg flex flex-col items-center justify-end pb-1.5 transition-transform duration-75 overflow-visible ${keyClass} ${
+                isPressed ? 'translate-y-[2px]' : 'shadow-[inset_0_-3px_0_rgba(255,255,255,0.14)]'
+              }`}
+            >
+              {sparkleTrigger > 0 && (
+                <KeySparkles effectId={keyEffectId} triggerKey={sparkleTrigger} />
+              )}
+              {target && showFingerNumbers && target.finger && (
+                <span className="mb-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white text-[#3b1d5e] font-display font-bold text-xs sm:text-sm flex items-center justify-center shadow">
+                  {target.finger}
+                </span>
+              )}
+              {showNoteNames && (
+                <span className="font-display text-[10px] font-bold leading-none opacity-95">
+                  {midiToSolfege(k.midi)}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 };
