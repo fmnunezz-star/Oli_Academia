@@ -10,10 +10,13 @@ import {
   findHeldWrongMidi,
   getNextSustainedExpiryDelayMs,
   getVisibleSustainedMidis,
+  groupLessonTriggers,
   groupTriggerEvents,
   isWithinRhythmHitWindow,
+  matchChordNotes,
   recordSustainedHits,
   reconcileSustainedHits,
+  retainChordHits,
   shouldSuppressWrongMicTrigger
 } from './lessonNoteLogic';
 
@@ -76,6 +79,89 @@ describe('lessonNoteLogic: trigger queue & React 18 batching safety', () => {
     expect(extractUnprocessedTriggers(packet, 5)).toEqual([]);
     expect(extractUnprocessedTriggers(packet, 8)).toEqual([]);
     expect(extractUnprocessedTriggers(null, -1)).toEqual([]);
+  });
+});
+
+describe('lessonNoteLogic: microphone chords and step boundaries', () => {
+  const firstStrike = {
+    targetMidis: [60, 64],
+    playedMidis: [60],
+    previous: [],
+    activeMidis: [60],
+    octaveLenient: false,
+    source: 'mic' as const,
+    capturedAtMs: 1000
+  };
+
+  it('accepts both keys in one frame, or on different frames despite a short dropout', () => {
+    expect(matchChordNotes({ ...firstStrike, playedMidis: [64, 60] }).complete).toBe(true);
+    const first = matchChordNotes(firstStrike);
+    expect(first.complete).toBe(false);
+    const second = matchChordNotes({
+      ...firstStrike,
+      previous: first.hits,
+      playedMidis: [64],
+      activeMidis: [64],
+      capturedAtMs: 1110
+    });
+    expect(second.complete).toBe(true);
+    expect(second.currentHits.map((hit) => hit.playedMidi)).toEqual([64]);
+  });
+
+  it('keeps a held key only if it was struck on this step, and drops a released partial', () => {
+    const first = matchChordNotes(firstStrike);
+    const later = {
+      ...firstStrike,
+      playedMidis: [64],
+      activeMidis: [60, 64],
+      capturedAtMs: 1800
+    };
+    expect(matchChordNotes(later).complete).toBe(false);
+    expect(matchChordNotes({ ...later, previous: first.hits }).complete).toBe(true);
+    expect(matchChordNotes({ ...later, previous: first.hits, activeMidis: [64] }).complete).toBe(false);
+    expect(retainChordHits(first.hits, [], 1800)).toEqual([]);
+  });
+
+  it('does not score a stale key or refresh it when the player plays a different chord member', () => {
+    const chord = { ...firstStrike, targetMidis: [60, 64, 67] };
+    const first = matchChordNotes(chord);
+    const second = matchChordNotes({
+      ...chord, previous: first.hits, playedMidis: [64], activeMidis: [64], capturedAtMs: 1140
+    });
+    const third = matchChordNotes({
+      ...chord, previous: second.hits, playedMidis: [67], activeMidis: [67], capturedAtMs: 1280
+    });
+    expect(third.complete).toBe(false);
+    expect(third.hits.map((hit) => hit.playedMidi)).toEqual([64, 67]);
+  });
+
+  it('requires two distinct microphone pitches for an octave even with octave tolerance enabled', () => {
+    const octave = { ...firstStrike, targetMidis: [72, 60], octaveLenient: true };
+    const first = matchChordNotes(octave);
+    expect(first.hits.map((hit) => hit.targetMidi)).toEqual([60]);
+    expect(first.complete).toBe(false);
+    expect(matchChordNotes({ ...octave, previous: first.hits, capturedAtMs: 1110 }).complete).toBe(false);
+    expect(matchChordNotes({ ...octave, playedMidis: [60, 72] }).complete).toBe(true);
+    expect(matchChordNotes({ ...octave, playedMidis: [48], targetMidis: [60] }).complete).toBe(true);
+  });
+
+  it('uses capture time to avoid advancing twice when the same attack arrives across renders', () => {
+    const first = { midi: 60, midis: [60], source: 'mic' as const, seq: 1, timestampMs: 1000 };
+    const tail = { ...first, midi: 64, midis: [64], seq: 2, timestampMs: 1070 };
+    const next = { ...first, midi: 67, midis: [67], seq: 3, timestampMs: 1095 };
+    expect(groupLessonTriggers([first], 0)).toHaveLength(1);
+    expect(groupLessonTriggers([tail], first.timestampMs)).toEqual([]);
+    // Although only 25ms apart, a queued new attack must not be grouped with the tail.
+    expect(groupLessonTriggers([tail, next], first.timestampMs).map((g) => g.midis)).toEqual([[67]]);
+    expect(groupLessonTriggers([{ ...tail, source: 'midi' }], first.timestampMs)).toHaveLength(1);
+  });
+
+  it.each(['touch', 'midi', 'keyboard'] as const)('keeps untimed %s chord entry', (source) => {
+    const first = matchChordNotes({ ...firstStrike, source });
+    const second = matchChordNotes({
+      ...firstStrike, source, previous: first.hits, playedMidis: [64], activeMidis: [], capturedAtMs: 4500
+    });
+    expect(second.complete).toBe(true);
   });
 });
 

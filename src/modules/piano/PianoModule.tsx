@@ -127,6 +127,10 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
   const [defaultSongTier, setDefaultSongTier] = useState<SongbookTier>('facil');
   const [songTierOverrides, setSongTierOverrides] = useState<Record<string, SongbookTier>>({});
   const [micModalOpen, setMicModalOpen] = useState(false);
+  const micModalOpenRef = useRef(false);
+  React.useLayoutEffect(() => {
+    micModalOpenRef.current = micModalOpen;
+  }, [micModalOpen]);
   const [midiModalOpen, setMidiModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rewardsOpen, setRewardsOpen] = useState(false);
@@ -212,7 +216,8 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
         setLivePitch(det);
       },
       onNotesTriggered: (midis, source) => {
-        if (midis.length === 0) return;
+        // Keep the tuner live, but never queue its test notes for the screen underneath.
+        if (micModalOpenRef.current || midis.length === 0) return;
         seqRef.current += 1;
         const event: NoteTriggerEvent = {
           midi: midis[0],

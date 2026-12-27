@@ -84,6 +84,8 @@ export interface DetectedNote {
   fundRatio?: number;
   /** Number of clean high-SNR harmonics detected for this note */
   cleanHarmonics?: number;
+  /** Two overlapping harmonic series verified before subtracting the louder key. */
+  verifiedPair?: boolean;
 }
 
 export interface PolyphonicFrameResult {
@@ -111,6 +113,8 @@ export type PolyphonicFrame = PolyphonicFrameResult;
 export interface SpectralEngineOptions {
   minRms?: number;
   maxPolyphony?: number;
+  /** Chord in lesson pitch, used to rank independently audible secondary notes. */
+  expectedMidis?: readonly number[] | null;
   /** Pitch calibration shift in semitones (default 0, e.g. -12 or +12 if a keyboard is shifted) */
   transposeSemitones?: number;
   /** Spectral SNR threshold multiplier (default 1.0; <1 more sensitive, >1 stricter for noisy rooms) */
@@ -118,6 +122,13 @@ export interface SpectralEngineOptions {
 }
 
 const HARMONIC_WEIGHTS = [1.0, 0.88, 0.72, 0.52, 0.38, 0.28, 0.2, 0.14] as const;
+
+// An octave or higher partial can be explained by one key. Never use the
+// looser two-key thresholds when the two fundamentals have that relationship.
+function independentPitches(a: number, b: number): boolean {
+  const ratio = Math.max(a, b) / Math.min(a, b);
+  return Math.abs(ratio - Math.round(ratio)) > ratio * 0.035;
+}
 
 // Block length (in frames @ ~60fps) for stationary AC mains hum minimum-statistics tracking
 const HUM_BLOCK_FRAMES = 28; // ~460ms
@@ -635,6 +646,12 @@ export class PolyphonicPitchEngine {
       return { amp: bestWeightedAmp, snr: bestEffSnr, bin: bestBin, refinedFreq: bestRefinedFreq };
     };
 
+    const extracted: DetectedNote[] = [];
+    let firstScore = 0;
+    const expected = options.expectedMidis;
+    const inChord = (midi: number) =>
+      expected && expected.length > 1 && expected.includes(midi + (options.transposeSemitones ?? 0));
+
     // Helper: score every candidate MIDI 36..96 using local spectral SNR (volume-independent!)
     const scoreCandidates = (spec: Float32Array, storeRawEnergy: boolean) => {
       let topRankScore = 0;
@@ -932,9 +949,30 @@ export class PolyphonicPitchEngine {
           this.noteFundEnergies[idx] = fundExcess;
           this.noteUpperEnergies[idx] = upperExcessSum / normDiv;
         }
-        if (finalValid && rankScore > topRankScore) {
-          topRankScore = rankScore;
-          topIdx = idx;
+        if (finalValid) {
+          // Subtracting a loud key removes shared partials too (e.g. C4 h3
+          // overlaps G4 h2). A quieter key can still have a distinct fundamental
+          // and aligned partials. Judge those on the remaining spectrum, without
+          // reducing the noise or overtone thresholds for single notes.
+          const guided = !storeRawEnergy && inChord(PIANO_MIN_MIDI + idx) && extracted.some(n => inChord(n.midi));
+          let rank = rankScore;
+          if (ampScore < firstScore * 0.24 || guided) {
+            const quietPartner =
+              ampScore >= firstScore * (guided ? 0.045 : 0.07) &&
+              cleanHarmonics >= 2 && maxHarmonicSnr >= 7 * snrScale &&
+              (r1 >= 0.25 || cleanHarmonics >= 3) && spread <= 9 &&
+              (guided || estF < extracted[0].frequency * 2) &&
+              extracted.every(note => independentPitches(estF, note.frequency));
+            if (quietPartner) {
+              // When an overtone competes with a weaker chord tone, prefer
+              // the latter only if its own harmonic series survived subtraction.
+              if (guided) rank *= 2;
+            } else if (ampScore < firstScore * 0.24) continue;
+          }
+          if (rank > topRankScore) {
+            topRankScore = rank;
+            topIdx = idx;
+          }
         }
       }
 
@@ -994,10 +1032,86 @@ export class PolyphonicPitchEngine {
       }
     };
 
+    // For octaves and twelfths the upper key lies on a harmonic of the bass.
+    // Subtracting the bass first can erase the entire second key. Check both
+    // series on the original spectrum, only for a requested two-key interval.
+    const overlappingPartner = (primaryIdx: number): number => {
+      if (!expected || expected.length !== 2 || !inChord(primaryIdx + PIANO_MIN_MIDI)) return -1;
+      const offset = PIANO_MIN_MIDI + (options.transposeSemitones ?? 0);
+      const lo = Math.min(...expected) - offset;
+      const hi = Math.max(...expected) - offset;
+      if (lo < 0 || hi >= NUM_NOTES || hi - lo < 12) return -1;
+      const ratio = noteF0Table[hi] / noteF0Table[lo];
+      const multiple = Math.round(ratio);
+      if (multiple > 6 || Math.abs(ratio - multiple) > ratio * 0.015) return -1;
+      for (const i of [lo, hi]) {
+        if (!this.noteSnrValid[i] || this.noteCleanHarmonics[i] < 3 ||
+            this.notePeakSnr[i] < 8 * snrScale || this.noteHarmSpread[i] > 10) return -1;
+      }
+
+      const bass = this.notePeakFreq[lo];
+      const treble = this.notePeakFreq[hi];
+      const ref = Math.max(this.noteScores[lo], this.noteScores[hi]);
+      // The lower key needs partials the upper one cannot produce.
+      let unshared = 0;
+      for (let h = 1; h <= 7; h++) {
+        if (h % multiple === 0) continue;
+        const peak = sampleHarmonicPeak(sal, bass * h);
+        if (peak.snr >= 4 && peak.amp > ref * 0.035) {
+          unshared += h === 1 && peak.amp > ref * 0.25 ? 2 : 1;
+        }
+      }
+      if (unshared < 2) return -1;
+
+      // A loud second harmonic alone is common on small speakers. Require
+      // additional peaks standing out from the surrounding bass partials.
+      let prominent = 0;
+      let strongest = 0;
+      let strongestOdd = 0;
+      let strongestNonThird = 0;
+      for (let h = 2; h <= 7; h++) {
+        const peak = sampleHarmonicPeak(sal, treble * h);
+        if (peak.snr < 5 || peak.amp < ref * 0.025) continue;
+        const left = sampleHarmonicPeak(sal, bass * (h * multiple - 1)).amp;
+        const right = sampleHarmonicPeak(sal, bass * (h * multiple + 1)).amp;
+        if (peak.amp > (left + right) * 0.75) {
+          strongest = Math.max(strongest, peak.amp);
+          prominent++;
+          if (h % 2 !== 0) strongestOdd = Math.max(strongestOdd, peak.amp);
+          if (h % 3 !== 0) strongestNonThird = Math.max(strongestNonThird, peak.amp);
+        }
+      }
+      // Check for a competing key one octave below the target. Its odd
+      // harmonics fall between treble harmonics and survive in the raw mix.
+      if (multiple > 2 && this.noteScores[hi - 12] > this.noteScores[hi] * 0.75) {
+        const oddBelow = Math.max(
+          sampleHarmonicPeak(sal, treble * 1.5).amp,
+          sampleHarmonicPeak(sal, treble * 2.5).amp
+        );
+        if (oddBelow > strongest || (multiple === 3 && this.noteFundEnergies[hi - 12] > ref * 0.03)) return -1;
+      }
+      // On widely spaced keys, a treble fundamental can stand well above
+      // both adjacent bass partials while its own overtones decay quickly.
+      if (multiple >= 4 && prominent >= 1 && strongest >= ref * 0.04) {
+        const left = sampleHarmonicPeak(sal, bass * (multiple - 1)).amp;
+        const right = sampleHarmonicPeak(sal, bass * (multiple + 1)).amp;
+        if (this.noteFundEnergies[hi] > Math.max(0.18 * ref, 1.4 * (left + right))) {
+          return primaryIdx === lo ? hi : lo;
+        }
+      }
+      // If all prominent peaks are multiples of two or three, the actual
+      // second key can be an octave or a twelfth above the requested one.
+      const strongFundamental = this.noteFundEnergies[hi] >= strongest * 0.65;
+      const minSupport = strongest * (strongFundamental ? 0.07 : 0.16);
+      if (prominent < 2 || strongest < ref * 0.085 || Math.min(strongestOdd, strongestNonThird) < minSupport) {
+        return -1;
+      }
+      return primaryIdx === lo ? hi : lo;
+    };
+
     // 5. Iterative Polyphonic Extraction (up to maxPolyphony simultaneous notes)
-    const extracted: DetectedNote[] = [];
     const extractedSet = new Set<number>();
-    let firstScore = 0;
+    let partnerIdx = -1;
 
     if (belowMinRms) {
       // Populate continuous noteEnergies & noteBgEnergies smoothly across the minRms floor
@@ -1018,13 +1132,15 @@ export class PolyphonicPitchEngine {
     }
 
     for (let p = 0; p < maxPolyphony; p++) {
-      const { topScore, topIdx } = scoreCandidates(residual, p === 0);
+      const usePartner = p === 1 && partnerIdx >= 0;
+      const { topScore, topIdx } = usePartner
+        ? { topScore: this.noteScores[partnerIdx], topIdx: partnerIdx }
+        : scoreCandidates(residual, p === 0);
       if (topIdx === -1 || topScore <= 0) break;
 
       if (p === 0) {
         firstScore = topScore;
-      } else {
-        if (topScore < firstScore * 0.24) break;
+        if (maxPolyphony > 1) partnerIdx = overlappingPartner(topIdx);
       }
 
       const midi = PIANO_MIN_MIDI + topIdx;
@@ -1068,7 +1184,7 @@ export class PolyphonicPitchEngine {
           break;
         }
       }
-      if (isLikelyOvertoneGhost) {
+      if (isLikelyOvertoneGhost && !usePartner) {
         const gb = Math.round(estFreq * invDf);
         for (let b = Math.max(minValidBin, gb - 2); b <= Math.min(maxBin - 1, gb + 2); b++) {
           residual[b] *= 0.1;
@@ -1095,7 +1211,8 @@ export class PolyphonicPitchEngine {
         harmonicSpreadCents: this.noteHarmSpread[topIdx],
         peakSnr,
         fundRatio: candFundRatio,
-        cleanHarmonics: candCleanH
+        cleanHarmonics: candCleanH,
+        verifiedPair: partnerIdx >= 0 && p <= 1
       });
 
       subtractNoteHarmonics(estFreq);
@@ -1318,6 +1435,19 @@ export class PolyphonicPianoTracker {
     const isMonophonicOrOctave =
       frame.notes.length <= 1 ||
       (frame.notes.length === 2 && Math.abs(frame.notes[0].midi - frame.notes[1].midi) === 12);
+
+    // Interference between two nearby keys can move a spectral peak back
+    // and forth by several cents. Require two distinct harmonic series before
+    // permitting this jitter, so a gliding voice still uses the strict lock.
+    const clearPair = frame.notes.length === 2 &&
+      (frame.notes[0].verifiedPair || independentPitches(frame.notes[0].frequency, frame.notes[1].frequency)) &&
+      frame.notes.every(n => {
+        const i = n.midi - PIANO_MIN_MIDI;
+        const harmonics = n.cleanHarmonics ?? 0;
+        return (this.isHeld[i] === 0 || nowMs - this.lastTriggerTime[i] < 100) &&
+          harmonics >= 2 && ((n.fundRatio ?? 0) >= 0.25 || harmonics >= 3) &&
+          (n.peakSnr ?? 0) >= 7 && n.harmonicSpreadCents <= 9;
+      });
 
     let domNearHeldPiano = false;
     const domStepCents =
@@ -1618,8 +1748,12 @@ export class PolyphonicPianoTracker {
       const lowerFifthFresh =
         lowerFifthIdx >= 0 &&
         (this.isHeld[lowerFifthIdx] === 0 || nowMs - this.lastTriggerTime[lowerFifthIdx] < 160);
-      const isSimultaneousStrongPartner =
-        det !== undefined &&
+      // On a repeated chord the old pair may still be ringing. The new
+      // energy rise must still pass the normal per-key reattack checks below.
+      const verifiedAttack = det?.verifiedPair &&
+        ((clearPair && (this.histCount < 6 || rise100 >= 1.4)) || fastRise >= 1.7);
+      const isSimultaneousStrongPartner = verifiedAttack || (
+        det !== undefined && !det.verifiedPair &&
         detFundOk &&
         ((lowerOctDet !== undefined &&
           (lowerOctDet.fundRatio ?? 0) >= 0.42 &&
@@ -1628,7 +1762,7 @@ export class PolyphonicPianoTracker {
           (lowerFifthDet !== undefined &&
             (lowerFifthDet.fundRatio ?? 0) >= 0.42 &&
             lowerFifthFresh &&
-            det.score >= lowerFifthDet.score * 0.38));
+            det.score >= lowerFifthDet.score * 0.38)));
 
       // Long-sustain overtone shadow: if a lower harmonic parent (M-12, M-19, M-24) is held or
       // recently active while `idx` ALREADY carries continuous overtone energy, keep `idx` marked
@@ -2104,8 +2238,11 @@ export class PolyphonicPianoTracker {
           }
 
           const maxSpread = peakSnr < 8 ? 16 : 14;
+          const chordLocked = clearPair &&
+            this.anchorFrames[idx] >= Math.max(3, requiredFrames) &&
+            f2 > 0 && d1Now <= 9 && Math.abs(1200 * Math.log2(fNow / f2)) <= 6;
           const pitchLocked =
-            (strictLocked || zeroMeanLocked) && det.harmonicSpreadCents <= maxSpread;
+            (strictLocked || zeroMeanLocked || chordLocked) && det.harmonicSpreadCents <= maxSpread;
 
           isVisuallyReady = this.isHeld[idx] === 1 || pitchLocked;
           isTriggerReady = pitchLocked;
@@ -2136,6 +2273,7 @@ export class PolyphonicPianoTracker {
           this.lastTriggerTime[upperFifthIdx] > -5000 &&
           (this.isHeld[upperFifthIdx] === 1 || nowMs - this.lastActiveTime[upperFifthIdx] < 600);
         const isSubOctaveGhost =
+          !verifiedAttack &&
           this.isHeld[idx] === 0 &&
           upperOctRecent &&
           (upperOctHeld || fastRise < 2.2) &&

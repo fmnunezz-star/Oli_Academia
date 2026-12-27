@@ -62,11 +62,13 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
 }) => {
   const [calibrating, setCalibrating] = useState(false);
   const [testedMiddleC, setTestedMiddleC] = useState(false);
+  const [testedPair, setTestedPair] = useState(false);
   const [detailPitch, setDetailPitch] = useState<PitchDetection | null>(livePitch);
 
   useEffect(() => {
     if (!open) {
       setTestedMiddleC(false);
+      setTestedPair(false);
       setDetailPitch(null);
       return;
     }
@@ -77,15 +79,15 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
   }, [open, livePitch]);
 
   const activePitch = detailPitch ?? livePitch;
+  const hearingChord = (activePitch?.activeMidis?.length ?? 0) > 1;
 
   useEffect(() => {
-    if (
-      open &&
-      activePitch &&
-      (activePitch.midi === 60 || (settings.octaveLenient && activePitch.midi % 12 === 0))
-    ) {
+    if (!open || !activePitch) return;
+    const notes = activePitch.activeMidis?.length ? activePitch.activeMidis : [activePitch.midi];
+    if (notes.some(m => m === 60 || (settings.octaveLenient && m % 12 === 0))) {
       setTestedMiddleC(true);
     }
+    if (notes.length === 2 && notes.includes(60) && notes.includes(64)) setTestedPair(true);
   }, [open, activePitch, settings.octaveLenient]);
 
   if (!open) return null;
@@ -269,7 +271,7 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="bg-[var(--surface-muted)] rounded-2xl p-4 border-2 border-[var(--surface-border)] flex flex-col items-center justify-center min-h-[136px]">
               <span className="text-[11px] uppercase tracking-wider font-extrabold text-[var(--text-muted)] mb-1">
-                Nota detectada
+                {hearingChord ? 'Notas detectadas' : 'Nota detectada'}
               </span>
               {activePitch ? (
                 <div className="text-center">
@@ -373,7 +375,7 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                   {testedMiddleC ? (
                     <>
                       <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-mint)]" />
-                      <span>¡Prueba superada!</span>
+                      <span>{testedPair ? '¡Prueba superada!' : 'Do central detectado'}</span>
                     </>
                   ) : (
                     <>
@@ -383,16 +385,20 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                   )}
                 </div>
                 <div className="font-display font-bold text-[var(--text-primary)] text-base sm:text-lg leading-snug">
-                  {testedMiddleC
-                    ? `¡Miau-ravilloso, ${studentLabel}! ${catName} escuchó tu Do Central (Do4) perfecto 💜`
-                    : `Tocá el 3° Do desde la izquierda (Do4, justo al medio)`}
+                  {testedPair
+                    ? `¡Bien, ${studentLabel}! Escuché Do4 y Mi4 juntas 🎹`
+                    : testedMiddleC
+                      ? 'Ahora probá con dos teclas.'
+                      : 'Tocá el 3° Do desde la izquierda (Do4, justo al medio)'}
                 </div>
                 <div className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] mt-0.5">
-                  {testedMiddleC
-                    ? '¡Qué lindo suena tu piano! Ya estás lista para empezar tus lecciones.'
-                    : activePitch && activePitch.midi !== 60
-                      ? `Escuché ${midiToSolfege(activePitch.midi, true)}. Si tocaste tu Do del medio y marcó otra nota, tocá "Alinear con mi Do4".`
-                      : `${catName} tiene las orejitas atentas. Si querés oír cómo suena, tocá "Escuchar Do4".`}
+                  {testedPair
+                    ? 'Podés seguir probando acordes acá sin sumar puntos en la lección.'
+                    : testedMiddleC
+                      ? 'Tocá Do4 y Mi4 al mismo tiempo. Dejá una tecla blanca entre las dos.'
+                      : activePitch && !hearingChord && activePitch.midi !== 60
+                        ? `Escuché ${midiToSolfege(activePitch.midi, true)}. Si tocaste tu Do del medio y marcó otra nota, tocá "Alinear con mi Do4".`
+                        : `${catName} tiene las orejitas atentas. Si querés oír cómo suena, tocá "Escuchar Do4".`}
                 </div>
               </div>
             </div>
@@ -409,7 +415,7 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 🔊 Escuchar Do4
               </button>
 
-              {activePitch && activePitch.midi !== 60 && (
+              {activePitch && !hearingChord && activePitch.midi !== 60 && (
                 <button
                   type="button"
                   onClick={() => {

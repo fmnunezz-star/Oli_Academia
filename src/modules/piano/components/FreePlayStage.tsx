@@ -8,19 +8,20 @@ import {
   CatMood,
   KeyEffectId,
   PitchDetection,
-  SongStep,
   UserSettings
 } from '../types/music';
 import { getNoteColor, midiToAmerican, midiToSolfege } from '../music/noteUtils';
 import { CatMascot } from './CatMascot';
 import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
+import { extractUnprocessedTriggers, type TriggeredNotePacket } from './lessonNoteLogic';
+import { appendFreePlayNotes, type FreePlayInput, type FreePlayStep } from './freePlayNotes';
 
 interface FreePlayStageProps {
   settings: UserSettings;
   micStatus: MicStatus;
   livePitch: PitchDetection | null;
-  lastTriggeredNote: { midi: number; midis?: number[]; seq: number } | null;
+  lastTriggeredNote: TriggeredNotePacket | null;
   onOpenMicModal: () => void;
   onBack: () => void;
   catId?: CatId;
@@ -41,18 +42,16 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
   keyEffectId = 'sparkles',
   onPetCat
 }) => {
-  const [playedSteps, setPlayedSteps] = useState<SongStep[]>([]);
-  const [recentMidis, setRecentMidis] = useState<number[]>([]);
+  const [playedSteps, setPlayedSteps] = useState<FreePlayStep[]>([]);
   const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
   const [justPlayed, setJustPlayed] = useState(false);
   const lastSeqRef = useRef(lastTriggeredNote?.seq ?? -1);
   const happyTimerRef = useRef<number | null>(null);
 
-  const pushNotes = (midis: number[]) => {
-    const unique = Array.from(new Set(midis));
-    if (unique.length === 0) return;
+  const pushNotes = (events: FreePlayInput[]) => {
+    if (!events.length) return;
 
-    setRecentMidis(unique);
+    setPlayedSteps((prev) => appendFreePlayNotes(prev, events));
     setJustPlayed(true);
     if (happyTimerRef.current !== null) {
       window.clearTimeout(happyTimerRef.current);
@@ -64,25 +63,10 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
 
     setSparkleNotes((prev) => {
       const next = { ...prev };
-      for (const m of unique) {
-        next[m] = (next[m] ?? 0) + 1;
+      for (const event of events) {
+        for (const m of event.midis) next[m] = (next[m] ?? 0) + 1;
       }
       return next;
-    });
-
-    setPlayedSteps((prev) => {
-      const trimmed = prev.slice(-14);
-      const nextBeat = trimmed.length > 0 ? trimmed[trimmed.length - 1].beat + 1 : 0;
-      return [
-        ...trimmed,
-        {
-          id: `free-${Date.now()}-${Math.random()}`,
-          beat: nextBeat,
-          duration: 1,
-          notes: unique.map((m) => ({ midi: m, hand: m >= 60 ? 'right' : 'left' })),
-          lyric: unique.map((m) => midiToSolfege(m)).join('+')
-        }
-      ];
     });
   };
 
@@ -95,13 +79,10 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!lastTriggeredNote || lastTriggeredNote.seq === lastSeqRef.current) return;
+    if (!lastTriggeredNote || lastTriggeredNote.seq <= lastSeqRef.current) return;
+    const unseen = extractUnprocessedTriggers(lastTriggeredNote, lastSeqRef.current);
     lastSeqRef.current = lastTriggeredNote.seq;
-    const batch =
-      lastTriggeredNote.midis && lastTriggeredNote.midis.length > 0
-        ? lastTriggeredNote.midis
-        : [lastTriggeredNote.midi];
-    pushNotes(batch);
+    pushNotes(unseen);
   }, [lastTriggeredNote]);
 
   const currentBeat =
@@ -112,7 +93,7 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
       ? livePitch.activeMidis
       : livePitch
         ? [livePitch.midi]
-        : recentMidis;
+        : playedSteps[playedSteps.length - 1]?.notes.map((note) => note.midi) ?? [];
   const activeMidi = activeMidis[0] ?? null;
   const activeColor = activeMidi !== null ? getNoteColor(activeMidi) : null;
 
@@ -161,10 +142,7 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => {
-              setPlayedSteps([]);
-              setRecentMidis([]);
-            }}
+            onClick={() => setPlayedSteps([])}
             className="btn-tactile px-3.5 py-2 rounded-2xl text-xs font-display font-bold flex items-center gap-1.5 border"
             style={{
               backgroundColor: 'var(--surface-muted)',
@@ -274,7 +252,7 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
           sparkleNotes={sparkleNotes}
           onKeyPress={(midi) => {
             pianoSynth.playNote(midi, 0.95, 0.78, true);
-            pushNotes([midi]);
+            pushNotes([{ midis: [midi], timestampMs: performance.now() }]);
           }}
         />
       </main>

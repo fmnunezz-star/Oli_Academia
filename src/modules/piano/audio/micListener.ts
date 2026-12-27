@@ -754,6 +754,8 @@ export class PianoMicListener {
       const frame = this.engine.analyzeFrame(this.buffer, this.ctx.sampleRate, {
         minRms,
         maxPolyphony: 4,
+        expectedMidis: this.expectedNotes,
+        transposeSemitones: this.transposeSemitones,
         snrScale
       });
 

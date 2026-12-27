@@ -53,6 +53,78 @@ export const RHYTHM_EARLY_HIT_WINDOW_BEATS = 0.65;
 /** Coalescing window (ms) for grouping simultaneous Web MIDI / chord triggers into one batch. */
 export const SIMULTANEOUS_TRIGGER_GROUP_MS = 30;
 
+/** Different pitches of a single attack can stabilize several analysis frames apart. */
+export const MIC_ATTACK_WINDOW_MS = 80;
+
+/** Allow the two hands to land slightly apart, even if the first pitch briefly drops out. */
+const MIC_CHORD_WINDOW_MS = 180;
+
+export interface ChordHit {
+  targetMidi: number;
+  playedMidi: number;
+  /** Only microphone hits expire. MIDI and screen keys keep their existing step-by-step input. */
+  micAtMs?: number;
+}
+
+/** Active pitches can extend a confirmed hit of this step, never create one. */
+export function retainChordHits(hits: ChordHit[], activeMidis: number[], nowMs: number): ChordHit[] {
+  if (!hits.length) return hits;
+  const kept = hits.filter(
+    (hit) =>
+      hit.micAtMs === undefined ||
+      nowMs - hit.micAtMs <= MIC_CHORD_WINDOW_MS ||
+      activeMidis.includes(hit.playedMidi)
+  );
+  return kept.length === hits.length ? hits : kept;
+}
+
+/** Match exact keys first so octave tolerance can't spend one microphone pitch twice. */
+export function matchChordNotes(params: {
+  targetMidis: number[];
+  playedMidis: number[];
+  previous: ChordHit[];
+  activeMidis: number[];
+  octaveLenient: boolean;
+  source: 'mic' | 'midi' | 'touch' | 'keyboard';
+  capturedAtMs: number;
+}) {
+  const { targetMidis, playedMidis, previous, activeMidis, octaveLenient, source, capturedAtMs } = params;
+  const available = new Map<number, number | undefined>();
+  for (const hit of retainChordHits(previous, activeMidis, capturedAtMs)) {
+    available.set(hit.playedMidi, hit.micAtMs);
+  }
+  for (const midi of playedMidis) {
+    available.set(midi, source === 'mic' ? capturedAtMs : undefined);
+  }
+
+  const hits: ChordHit[] = [];
+  const claim = (targetMidi: number, playedMidi: number) => {
+    const micAtMs = available.get(playedMidi);
+    hits.push({ targetMidi, playedMidi, micAtMs });
+    if (micAtMs !== undefined) available.delete(playedMidi);
+  };
+  const targets = new Set(targetMidis);
+  for (const midi of targets) {
+    if (available.has(midi)) claim(midi, midi);
+  }
+  if (octaveLenient) {
+    for (const target of targets) {
+      if (hits.some((hit) => hit.targetMidi === target)) continue;
+      for (const played of available.keys()) {
+        if (pitchClass(played) === pitchClass(target)) {
+          claim(target, played);
+          break;
+        }
+      }
+    }
+  }
+  return {
+    hits,
+    currentHits: hits.filter((hit) => playedMidis.includes(hit.playedMidi)),
+    complete: hits.length === targets.size
+  };
+}
+
 export function pitchClass(midi: number): number {
   return ((midi % 12) + 12) % 12;
 }
@@ -137,6 +209,21 @@ export function groupTriggerEvents(
     }
   }
   return groups;
+}
+
+/**
+ * Discard the tail of the last successful mic attack before grouping. A late overtone
+ * must neither score the next step nor absorb a new strike queued in the same render.
+ */
+export function groupLessonTriggers(events: NoteTriggerEvent[], lastMicAdvanceMs: number) {
+  const fresh = events.filter(
+    (event) =>
+      event.source === 'midi' ||
+      !lastMicAdvanceMs ||
+      !event.timestampMs ||
+      event.timestampMs - lastMicAdvanceMs > MIC_ATTACK_WINDOW_MS
+  );
+  return groupTriggerEvents(fresh);
 }
 
 /**

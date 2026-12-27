@@ -5,7 +5,7 @@ Una app PWA 100% gratuita, sin anuncios ni suscripciones, diseñada especialment
 ## 🧩 Aulas disponibles
 
 ### 🎹 Piano (*Simply Olivia*)
-- **🎙️ Escucha real por micrófono (optimizada para iPad Safari)**: motor DSP **YIN**, detección de ataque (*onset*) y verificación polifónica de acordes (**Goertzel**).
+- **🎙️ Escucha por micrófono** con análisis de frecuencias (FFT) y detección de pulsaciones. En las lecciones, la partitura ayuda a distinguir los acordes de los armónicos de una sola tecla.
 - **🎼 Partitura interactiva + Notas que caen + Teclado táctil** con modos *Espera*, *Ritmo* y *Demo*.
 - **📚 6 niveles completos** + clases de teoría interactivas + importación de cualquier archivo `.mid` (MIDI).
 - **🎯 Mini-juego "¿Dónde está la nota?"** y **🎹 Piano Libre en Vivo**.
@@ -46,6 +46,8 @@ Para abrir un nuevo módulo (por ejemplo `espacio`):
 3. Listo: aparece en el Hub con su tarjeta, navegación `#/espacio` y carga diferida automática.
 
 ## 📱 Cómo usarlo en el iPad
+
+Para probar el micrófono, abrí el panel del micrófono en Piano y tocá **Do4**. Después tocá **Do4 y Mi4 juntas**, dejando una tecla blanca entre las dos. El panel confirma cuando escucha ambas. Las notas de prueba no suman puntos en la lección.
 
 ### Opción A — Desde GitHub Pages (HTTPS oficial sin PC encendida)
 Cada push a `main` publica automáticamente en GitHub Pages con HTTPS oficial y actualización automática del Service Worker. En Safari del iPad, tocá **Compartir → Agregar a pantalla de inicio** para tener el ícono de **Oli Academia**.

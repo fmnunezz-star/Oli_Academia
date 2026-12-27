@@ -14,6 +14,7 @@ import {
   shouldRunAnalysisFrame
 } from './micListener';
 import { pianoSynth } from './pianoSynth';
+import { midiToFrequency } from '../music/noteUtils';
 
 describe('micListener sensitivity, calibration & Volume-1 guarantees', () => {
   it('exposes ultra-low thermal silence floors and SNR scales per preset', () => {
@@ -331,6 +332,41 @@ describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
     expect(listener.getDiagnostics().usingByteFallback).toBe(true);
 
     listener.stop();
+  });
+
+  it('emits each key of a calibrated lesson chord once through the microphone loop', async () => {
+    const mocks = setupAudioMocks();
+    const listener = new PianoMicListener();
+    const strikes: number[] = [];
+    const onChordCheck = vi.fn();
+    listener.setCallbacks({
+      onChordCheck,
+      onNotesTriggered: midis => strikes.push(...midis)
+    });
+    listener.setTransposeSemitones(12);
+    listener.setExpectedNotes([60, 84]);
+    await listener.start();
+    const analyser = mocks.createdNodes.find(node => node.kind === 'analyser')!;
+    const now = vi.spyOn(performance, 'now');
+    let end = 0;
+    // A quiet upper C shares the fourth harmonic of the lower C.
+    const key = (phase: number) =>
+      Math.sin(phase) + 0.5 * Math.sin(2 * phase) + 0.3 * Math.sin(3 * phase) + 0.16 * Math.sin(4 * phase);
+    const omega = 2 * Math.PI * midiToFrequency(48) / 48000;
+    analyser.getFloatTimeDomainData = buf => {
+      for (let i = 0; i < buf.length; i++) {
+        const sample = end - buf.length + i;
+        const phase = omega * sample;
+        buf[i] = sample < 0 ? 0 : 0.05 * key(phase) + 0.02 * key(4 * phase);
+      }
+    };
+    for (; end <= 14400; end += 800) {
+      now.mockReturnValue(1000 + end / 48);
+      mocks.flushFrame();
+    }
+    listener.stop();
+    expect(strikes.sort((a, b) => a - b)).toEqual([60, 84]);
+    expect(onChordCheck).toHaveBeenCalledWith(true, [60, 84]);
   });
 
   it('runs calibrateNoiseFloor inside the single main rAF loop without competing reads and supports resetAdaptiveFloor()', async () => {
