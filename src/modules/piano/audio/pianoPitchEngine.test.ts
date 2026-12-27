@@ -153,18 +153,13 @@ describe('PolyphonicPitchEngine & Oli 49-key Piano Adaptation', () => {
     expect(triggeredSequence.slice(4).sort((a, b) => a - b)).toEqual([60, 64, 67]);
   });
 
-  it('triggers visual and note onset in <=20ms on C4/E5 even on quiet un-boosted iPad microphones', () => {
+  it('triggers visual and note onset in <=52ms with voice filter ON (and <=20ms when OFF) even on quiet un-boosted iPad microphones', () => {
     const engine = new PolyphonicPitchEngine();
     const tracker = new PolyphonicPianoTracker();
     const sr = 48000;
     const hop = 800; // 16.67ms @ 60fps
 
-    for (const { midi, amp, maxMs } of [
-      { midi: 60, amp: 0.04, maxMs: 20 },
-      { midi: 76, amp: 0.04, maxMs: 20 },
-      { midi: 60, amp: 0.005, maxMs: 25 },
-      { midi: 48, amp: 0.04, maxMs: 36 }
-    ]) {
+    const runLatencyCase = (midi: number, amp: number, rejectVoice: boolean) => {
       tracker.reset();
       const ring = new Float32Array(4096);
       const f = midiToFrequency(midi);
@@ -185,16 +180,226 @@ describe('PolyphonicPitchEngine & Oli 49-key Piano Adaptation', () => {
               0.65 * Math.sin(2 * Math.PI * 3 * f * st));
         }
         const frame = engine.analyzeFrame(ring, sr, { minRms: 0.0022 });
-        const tracked = tracker.update(frame, tMs, { minRms: 0.0022 });
+        const tracked = tracker.update(frame, tMs, { minRms: 0.0022, rejectVoice });
         if (visualMs < 0 && tracked.activeMidis.includes(midi)) visualMs = tMs;
         if (triggerMs < 0 && tracked.triggeredMidis.includes(midi)) triggerMs = tMs;
       }
+      return { visualMs, triggerMs };
+    };
 
-      expect(visualMs, `visual latency MIDI ${midi} amp=${amp}`).toBeGreaterThanOrEqual(0);
-      expect(visualMs, `visual latency MIDI ${midi} amp=${amp}`).toBeLessThanOrEqual(maxMs);
-      expect(triggerMs, `trigger latency MIDI ${midi} amp=${amp}`).toBeGreaterThanOrEqual(0);
-      expect(triggerMs, `trigger latency MIDI ${midi} amp=${amp}`).toBeLessThanOrEqual(maxMs);
+    for (const { midi, amp, maxMs } of [
+      { midi: 60, amp: 0.04, maxMs: 52 },
+      { midi: 76, amp: 0.04, maxMs: 52 },
+      { midi: 60, amp: 0.005, maxMs: 52 },
+      { midi: 48, amp: 0.04, maxMs: 68 }
+    ]) {
+      const { visualMs, triggerMs } = runLatencyCase(midi, amp, true);
+      expect(visualMs, `visual latency (voice filter ON) MIDI ${midi} amp=${amp}`).toBeGreaterThanOrEqual(0);
+      expect(visualMs, `visual latency (voice filter ON) MIDI ${midi} amp=${amp}`).toBeLessThanOrEqual(maxMs);
+      expect(triggerMs, `trigger latency (voice filter ON) MIDI ${midi} amp=${amp}`).toBeGreaterThanOrEqual(0);
+      expect(triggerMs, `trigger latency (voice filter ON) MIDI ${midi} amp=${amp}`).toBeLessThanOrEqual(maxMs);
     }
+
+    // With voice filter explicitly OFF, Frame-1 instant trigger remains <= 20ms
+    const instant = runLatencyCase(60, 0.04, false);
+    expect(instant.visualMs).toBeGreaterThanOrEqual(0);
+    expect(instant.visualMs).toBeLessThanOrEqual(20);
+    expect(instant.triggerMs).toBeGreaterThanOrEqual(0);
+    expect(instant.triggerMs).toBeLessThanOrEqual(20);
+  });
+
+  it('rejects child and adult speaking voices while still detecting real piano keys played simultaneously', () => {
+    const engine = new PolyphonicPitchEngine();
+    const tracker = new PolyphonicPianoTracker();
+    const sr = 48000;
+    const hop = 800;
+
+    // Formant-shaped synthetic human voice (glottal harmonics + vocal tract resonances + pitch contour + breath)
+    const synthSpeechStream = (opts: {
+      durSec: number;
+      padSec?: number;
+      f0At: (t: number) => number;
+      formants?: [number, number, number];
+      amp?: number;
+      breath?: number;
+      jitterCents?: number;
+    }): Float32Array => {
+      const pad = Math.floor(sr * (opts.padSec ?? 0));
+      const total = Math.floor(sr * opts.durSec);
+      const out = new Float32Array(pad + total);
+      const [F1, F2, F3] = opts.formants ?? [720, 1850, 2950];
+      const amp = opts.amp ?? 0.22;
+      const breath = opts.breath ?? 0.018;
+      const jitter = opts.jitterCents ?? 8;
+      let phase = 0;
+      let rng = 98765;
+      const formantGain = (freq: number) => {
+        const g1 = 1 / (1 + Math.pow((freq - F1) / 140, 2));
+        const g2 = 0.75 / (1 + Math.pow((freq - F2) / 210, 2));
+        const g3 = 0.45 / (1 + Math.pow((freq - F3) / 280, 2));
+        return 0.18 + g1 + g2 + g3;
+      };
+
+      for (let i = 0; i < total; i++) {
+        const t = i / sr;
+        const env =
+          Math.min(1, t / 0.035) * Math.min(1, Math.max(0, (opts.durSec - t) / 0.04));
+        const microJitter =
+          Math.sin(2 * Math.PI * 19 * t) * (jitter * 0.55) +
+          Math.sin(2 * Math.PI * 31 * t) * (jitter * 0.45);
+        const f0 = opts.f0At(t) * Math.pow(2, microJitter / 1200);
+        phase += (2 * Math.PI * f0) / sr;
+
+        let s = 0;
+        for (let h = 1; h <= 12; h++) {
+          const fh = f0 * h;
+          if (fh > 4200) break;
+          s += (formantGain(fh) / Math.pow(h, 0.75)) * Math.sin(phase * h);
+        }
+        rng = (rng * 1664525 + 1013904223) >>> 0;
+        const nVal = ((rng / 0xffffffff) * 2 - 1) * breath;
+        out[pad + i] = (s * 0.32 * amp + nVal) * env;
+      }
+      return out;
+    };
+
+    const runStream = (stream: Float32Array) => {
+      tracker.reset();
+      const triggered: number[] = [];
+      const highlighted = new Set<number>();
+      const primaryHighlighted = new Set<number>();
+      for (let pos = 4096; pos <= stream.length; pos += hop) {
+        const frame = engine.analyzeFrame(stream.subarray(pos - 4096, pos), sr, {
+          minRms: 0.0022
+        });
+        const tracked = tracker.update(frame, (pos / sr) * 1000, {
+          minRms: 0.0022,
+          rejectVoice: true
+        });
+        triggered.push(...tracked.triggeredMidis);
+        for (const m of tracked.activeMidis) highlighted.add(m);
+        if (tracked.primary) primaryHighlighted.add(tracked.primary.midi);
+      }
+      return { triggered, highlighted: [...highlighted], primaryHighlighted: [...primaryHighlighted] };
+    };
+
+    // 8 realistic child (Oli) & adult speech cases tested both cold-started and after silence -> ZERO triggers & ZERO highlights!
+    const speechSpecs: Array<{
+      label: string;
+      opts: Omit<Parameters<typeof synthSpeechStream>[0], 'padSec'>;
+    }> = [
+      {
+        label: 'child fast phrase ("Mirá papá")',
+        opts: {
+          durSec: 0.7,
+          f0At: (t) => 270 + 115 * Math.sin(Math.PI * (t / 0.7)) + 25 * Math.sin(2 * Math.PI * 4.5 * t)
+        }
+      },
+      {
+        label: 'child rising question ("¿Cuál era?")',
+        opts: {
+          durSec: 0.6,
+          f0At: (t) => 255 + 150 * (t / 0.6) + 12 * Math.sin(2 * Math.PI * 5.2 * t)
+        }
+      },
+      {
+        label: 'child falling phrase ("Ya está")',
+        opts: {
+          durSec: 0.6,
+          f0At: (t) => 365 - 125 * (t / 0.6) + 10 * Math.sin(2 * Math.PI * 5 * t)
+        }
+      },
+      {
+        label: 'child held breathy vowel ("Eeeeh")',
+        opts: {
+          durSec: 0.65,
+          f0At: (t) => 310 * Math.pow(2, (24 * Math.sin(2 * Math.PI * 5.4 * t)) / 1200),
+          breath: 0.025
+        }
+      },
+      {
+        label: 'child close low-breath vowel right on E4 ("Maaa")',
+        opts: {
+          durSec: 0.65,
+          f0At: (t) => 329.63 * Math.pow(2, (19 * Math.sin(2 * Math.PI * 5.6 * t)) / 1200),
+          amp: 0.3,
+          breath: 0.008
+        }
+      },
+      {
+        label: 'child short monotone word ("Sí")',
+        opts: {
+          durSec: 0.22,
+          f0At: (t) => 293.66 * Math.pow(2, (26 * (t / 0.22)) / 1200),
+          amp: 0.24
+        }
+      },
+      {
+        label: 'child flat humming near C4',
+        opts: {
+          durSec: 0.45,
+          f0At: (t) => 261.63 * Math.pow(2, (14 * Math.sin(2 * Math.PI * 5.5 * t) + 8 * (t / 0.45)) / 1200),
+          amp: 0.25,
+          breath: 0.01
+        }
+      },
+      {
+        label: 'adult dad coaching ("Muy bien Oli")',
+        opts: {
+          durSec: 0.75,
+          f0At: (t) => 142 + 38 * Math.sin(2 * Math.PI * 2.2 * t) + 8 * Math.sin(2 * Math.PI * 5.5 * t),
+          formants: [520, 1350, 2450],
+          amp: 0.26
+        }
+      }
+    ];
+
+    for (const padSec of [0, 0.12]) {
+      for (const sc of speechSpecs) {
+        const res = runStream(synthSpeechStream({ ...sc.opts, padSec }));
+        expect(res.triggered, `${sc.label} (pad=${padSec}) must not trigger keys`).toEqual([]);
+        expect(res.highlighted, `${sc.label} (pad=${padSec}) must not highlight keys`).toEqual([]);
+      }
+    }
+
+    // Talking + striking a real piano C4 (MIDI 60) simultaneously -> detects ONLY C4 (and highlights it!)
+    const talkAndPlay = synthSpeechStream({
+      durSec: 0.9,
+      f0At: (t) => 315 + 75 * Math.sin(2 * Math.PI * 2.1 * t) + 12 * Math.sin(2 * Math.PI * 5.3 * t),
+      amp: 0.16
+    });
+    const c4Start = Math.floor(0.28 * sr);
+    const c4Len = Math.floor(0.45 * sr);
+    const c4Freq = midiToFrequency(60);
+    const pianoHarm = [0.22, 0.72, 0.55, 0.32, 0.18];
+    for (let i = 0; i < c4Len && c4Start + i < talkAndPlay.length; i++) {
+      const t = i / sr;
+      const env = Math.min(1, t / 0.008) * Math.exp(-t * 2.6);
+      let s = 0;
+      for (let k = 0; k < pianoHarm.length; k++) {
+        s += pianoHarm[k] * Math.sin(2 * Math.PI * c4Freq * (k + 1) * t);
+      }
+      talkAndPlay[c4Start + i] += s * 0.22 * env;
+    }
+    const mixedRes = runStream(talkAndPlay);
+    expect(mixedRes.triggered).toEqual([60]);
+    expect(mixedRes.primaryHighlighted).toContain(60);
+
+    // Detuned +35c C4 must trigger ONLY 60 with zero adjacent-semitone 61 ghost
+    const detunedStream = new Float32Array(Math.floor(sr * 0.65));
+    const detF0 = midiToFrequency(60) * Math.pow(2, 35 / 1200);
+    const dStart = Math.floor(0.1 * sr);
+    for (let i = 0; i < Math.floor(0.45 * sr); i++) {
+      const t = i / sr;
+      const env = Math.min(1, t / 0.008) * Math.exp(-t * 2.8);
+      let s = 0;
+      for (let k = 0; k < pianoHarm.length; k++) {
+        s += pianoHarm[k] * Math.sin(2 * Math.PI * detF0 * (k + 1) * t);
+      }
+      detunedStream[dStart + i] = s * 0.22 * env;
+    }
+    const detRes = runStream(detunedStream);
+    expect(detRes.triggered).toEqual([60]);
   });
 
   it('handles odd-harmonic FM/square cheap keyboard tones and ±45c detuning without dead zones', () => {

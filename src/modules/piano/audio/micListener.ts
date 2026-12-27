@@ -73,6 +73,7 @@ export class PianoMicListener {
   private sensitivity: SensitivityPreset = 'normal';
   private noiseFloor = 0.0015;
   private transposeSemitones = 0;
+  private voiceFilter = true;
   private expectedNotes: number[] | null = null;
   private midiAccess: MIDIAccess | null = null;
   private isPaused = false;
@@ -132,6 +133,10 @@ export class PianoMicListener {
     if (Number.isFinite(semitones)) {
       this.transposeSemitones = Math.max(-24, Math.min(24, Math.round(semitones)));
     }
+  }
+
+  public setVoiceFilter(enabled: boolean) {
+    this.voiceFilter = enabled;
   }
 
   public setExpectedNotes(midis: number[] | null) {
@@ -518,7 +523,8 @@ export class PianoMicListener {
         minRms,
         requiredStableFrames: 2,
         repeatRefractoryMs: 165,
-        transposeSemitones: this.transposeSemitones
+        transposeSemitones: this.transposeSemitones,
+        rejectVoice: this.voiceFilter
       });
 
       // Notify optional chord watcher if expecting multi-note chord
