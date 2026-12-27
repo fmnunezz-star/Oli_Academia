@@ -1,100 +1,86 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ALL_DRAWING_LESSONS,
   DRAWING_LEVELS,
+  DRAWING_STYLE_LINES,
   getDrawingLessonById,
   getFollowingLesson,
+  getLessonsForStyleLine,
+  getLevelsForStyleLine,
   getNextDrawingLesson
 } from './curriculum';
 import { DEFAULT_DRAWING_PROFILE } from './storage';
 
-describe('Oli Dibuja paper-drawing curriculum (Cuento de Princesas + 10 anime levels · 46 lessons)', () => {
-  it('defines the featured Cuento de Princesas level plus 10 progressive anime levels (46 lessons total)', () => {
-    expect(DRAWING_LEVELS).toHaveLength(11);
-    expect(ALL_DRAWING_LESSONS).toHaveLength(46);
-    const categories = DRAWING_LEVELS.map((l) => l.category);
-    expect(categories).toEqual([
-      'princesas',
-      'cabezas',
-      'expresiones',
-      'maniqui',
-      'pelos-cortos',
-      'manos',
-      'pelos-largos',
-      'angulos-cuerpo',
-      'poses-base',
-      'poses-accion',
-      'personaje'
+describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 clases + Línea Princesas · 6 clases)', () => {
+  it('defines extensible style lines with Línea Anime active first, Línea Princesas active, and Línea Realismo coming soon', () => {
+    expect(DRAWING_STYLE_LINES.map((l) => l.id)).toEqual(['anime', 'princesas', 'realismo']);
+    expect(DRAWING_STYLE_LINES.find((l) => l.id === 'anime')?.status).toBe('active');
+    expect(DRAWING_STYLE_LINES.find((l) => l.id === 'princesas')?.status).toBe('active');
+    expect(DRAWING_STYLE_LINES.find((l) => l.id === 'realismo')?.status).toBe('coming-soon');
+
+    const animeLevels = getLevelsForStyleLine('anime');
+    expect(animeLevels).toHaveLength(5);
+    expect(animeLevels.map((l) => l.category)).toEqual([
+      'anime-caras',
+      'anime-expresiones',
+      'anime-pelos',
+      'anime-cuerpo',
+      'anime-animales'
     ]);
+    expect(getLessonsForStyleLine('anime')).toHaveLength(18);
+    expect(getLessonsForStyleLine('princesas')).toHaveLength(6);
+    expect(DRAWING_LEVELS).toHaveLength(6);
+    expect(ALL_DRAWING_LESSONS).toHaveLength(24);
   });
 
-  it('has unique lesson IDs, valid viewBoxes, valid stepImages or strokes, valid annotations, and no inverted single-arc circle bugs', () => {
+  it('has unique lesson IDs, 10 illustrated steps per lesson, and every WebP asset present on disk', () => {
     const ids = ALL_DRAWING_LESSONS.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
 
+    const publicDir = path.resolve(process.cwd(), 'public');
+
     for (const lesson of ALL_DRAWING_LESSONS) {
-      if (lesson.viewBox !== undefined) {
-        const parts = lesson.viewBox.trim().split(/[\s,]+/).map(Number);
-        expect(parts).toHaveLength(4);
-        expect(parts.every((n) => Number.isFinite(n))).toBe(true);
-        expect(parts[2]).toBeGreaterThan(0);
-        expect(parts[3]).toBeGreaterThan(0);
-      }
+      expect(lesson.steps).toHaveLength(10);
+      expect(lesson.stepImages).toBeDefined();
+      expect(lesson.stepImages).toHaveLength(10);
+      expect(lesson.coverImage).toMatch(/^\.\/images\/dibujo\/.+-paso-10\.webp$/);
 
-      expect(lesson.steps.length).toBeGreaterThanOrEqual(4);
-      if (lesson.stepImages && lesson.stepImages.length > 0) {
-        expect(lesson.stepImages).toHaveLength(lesson.steps.length);
-        for (const imgPath of lesson.stepImages) {
-          expect(imgPath).toMatch(/^\.\/images\/dibujo\/.+\.webp$/);
-        }
-      } else {
-        expect(lesson.strokes.length).toBeGreaterThanOrEqual(lesson.steps.length);
-        for (const stroke of lesson.strokes) {
-          expect(stroke.step).toBeGreaterThanOrEqual(0);
-          expect(stroke.step).toBeLessThan(lesson.steps.length);
-          expect(stroke.d.trim().length).toBeGreaterThan(0);
-          // Guard against the single-arc ".9" inverted circle bug
-          expect(stroke.d).not.toMatch(/0 1 0 [0-9]+\.9/);
-        }
-      }
-
-      if (lesson.annotations) {
-        for (const ann of lesson.annotations) {
-          expect(ann.step).toBeGreaterThanOrEqual(0);
-          expect(ann.step).toBeLessThan(lesson.steps.length);
-          if (ann.hideFromStep !== undefined) {
-            expect(ann.hideFromStep).toBeGreaterThan(ann.step);
-          }
-          expect(Number.isFinite(ann.targetX)).toBe(true);
-          expect(Number.isFinite(ann.targetY)).toBe(true);
-          expect(Number.isFinite(ann.labelX)).toBe(true);
-          expect(Number.isFinite(ann.labelY)).toBe(true);
-          expect(ann.text.trim().length).toBeGreaterThan(0);
-        }
+      for (const imgPath of lesson.stepImages ?? []) {
+        expect(imgPath).toMatch(/^\.\/images\/dibujo\/.+\.webp$/);
+        const absFile = path.join(publicDir, imgPath.replace(/^\.\//, ''));
+        expect(fs.existsSync(absFile), `Missing image asset: ${absFile}`).toBe(true);
       }
     }
   });
 
-  it('resolves next and following lessons starting with Cuento de Princesas', () => {
-    const first = getNextDrawingLesson(DEFAULT_DRAWING_PROFILE);
-    expect(first.id).toBe('cuentos-princesa-estrellas');
+  it('resolves next and following lessons scoped to each style line starting with Línea Anime', () => {
+    const firstAnime = getNextDrawingLesson(DEFAULT_DRAWING_PROFILE);
+    expect(firstAnime.id).toBe('anime-rostro-frontal');
 
-    const second = getFollowingLesson(first.id);
-    expect(second?.id).toBe('cuentos-gatito-corona');
+    const secondAnime = getFollowingLesson(firstAnime.id);
+    expect(secondAnime?.id).toBe('anime-ojos-brillantes');
 
-    const afterFirstDone = getNextDrawingLesson({
-      ...DEFAULT_DRAWING_PROFILE,
-      progress: {
-        [first.id]: {
-          lessonId: first.id,
-          stars: 3,
-          completions: 1,
-          lastPracticedAt: new Date().toISOString()
+    const afterFirstDone = getNextDrawingLesson(
+      {
+        ...DEFAULT_DRAWING_PROFILE,
+        progress: {
+          [firstAnime.id]: {
+            lessonId: firstAnime.id,
+            stars: 3,
+            completions: 1,
+            lastPracticedAt: new Date().toISOString()
+          }
         }
-      }
-    });
-    expect(afterFirstDone.id).toBe('cuentos-gatito-corona');
-    expect(getDrawingLessonById('n1-cabeza-frontal')?.title).toBeTruthy();
-    expect(getDrawingLessonById('n10-hoja-personaje-anime')?.difficulty).toBe('Maestría');
+      },
+      'anime'
+    );
+    expect(afterFirstDone.id).toBe('anime-ojos-brillantes');
+
+    const firstPrincess = getNextDrawingLesson(DEFAULT_DRAWING_PROFILE, 'princesas');
+    expect(firstPrincess.id).toBe('cuentos-princesa-estrellas');
+    expect(getFollowingLesson('anime-chica-con-perrito')).toBeNull();
+    expect(getDrawingLessonById('anime-coletas-gemelas')?.title).toBeTruthy();
   });
 });

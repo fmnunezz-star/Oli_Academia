@@ -2,18 +2,29 @@ export type StrokeKind = 'guide' | 'ink' | 'detail' | 'shade' | 'highlight';
 
 export type PencilAction = 'suave' | 'normal' | 'firme' | 'goma' | 'color';
 
+export type DrawingStyleLineId = 'anime' | 'princesas' | 'realismo';
+
 export type DrawingCategory =
-  | 'princesas'
-  | 'cabezas'
-  | 'expresiones'
-  | 'maniqui'
-  | 'pelos-cortos'
-  | 'manos'
-  | 'pelos-largos'
-  | 'angulos-cuerpo'
-  | 'poses-base'
-  | 'poses-accion'
-  | 'personaje';
+  | 'anime-caras'
+  | 'anime-expresiones'
+  | 'anime-pelos'
+  | 'anime-cuerpo'
+  | 'anime-animales'
+  | 'princesas';
+
+export interface DrawingStyleLine {
+  id: DrawingStyleLineId;
+  title: string;
+  shortTitle: string;
+  subtitle: string;
+  emoji: string;
+  status: 'active' | 'coming-soon';
+  gradient: string;
+  accentBorder: string;
+  coverImage?: string;
+  /** Compact 3-part step legend shown above the paper sheet for illustrated lessons */
+  stepLegend?: [string, string, string];
+}
 
 export interface DrawingAnnotation {
   /** Which 0-based step introduces this proportion/construction callout */
@@ -87,6 +98,7 @@ export interface DrawingLesson {
 
 export interface DrawingLevel {
   id: string;
+  styleLine: DrawingStyleLineId;
   number: number;
   title: string;
   subtitle: string;

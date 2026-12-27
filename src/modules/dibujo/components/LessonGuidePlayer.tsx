@@ -32,6 +32,8 @@ import { DrawingStageSvg, parseViewBox } from './DrawingStageSvg';
 export interface LessonGuidePlayerProps {
   lesson: DrawingLesson;
   levelNumber: number;
+  sectionLabel?: string;
+  stepLegend?: [string, string, string];
   studentName: string;
   initialMirror: boolean;
   hasNextLesson: boolean;
@@ -53,18 +55,18 @@ const ACTION_BADGE: Record<
   { label: string; emoji: string; className: string }
 > = {
   suave: {
-    label: 'HB · Suave',
+    label: 'Lápiz suave (HB)',
     emoji: '🩵',
     className: 'bg-sky-500/15 border-sky-400/50'
   },
   normal: {
-    label: '2B · Normal',
+    label: 'Boceto lápiz (2B)',
     emoji: '✏️',
     className: 'bg-fuchsia-500/15 border-fuchsia-400/50'
   },
   firme: {
-    label: '4B/6B · Oscuro',
-    emoji: '🖤',
+    label: 'Tinta negra · Firme',
+    emoji: '🖋️',
     className: 'bg-purple-500/20 border-purple-400/55'
   },
   goma: {
@@ -73,7 +75,7 @@ const ACTION_BADGE: Record<
     className: 'bg-emerald-500/15 border-emerald-400/50'
   },
   color: {
-    label: 'Colores pastel',
+    label: 'Color final',
     emoji: '🎨',
     className: 'bg-amber-400/20 border-amber-400/55'
   }
@@ -141,6 +143,8 @@ function renderConfettiShape(shape: ConfettiShape, color: string, size: number) 
 export function LessonGuidePlayer({
   lesson,
   levelNumber,
+  sectionLabel,
+  stepLegend = ['1. Guías celestes', '2-3. Boceto y tinta', '4. Color final'],
   studentName,
   initialMirror,
   hasNextLesson,
@@ -377,7 +381,7 @@ export function LessonGuidePlayer({
                 className="text-[11px] font-extrabold uppercase tracking-wider truncate"
                 style={{ color: 'var(--accent-primary)' }}
               >
-                {levelNumber === 0 ? '👑 Cuento de Princesas' : `Nivel ${levelNumber}`}
+                {sectionLabel ?? `Sección ${levelNumber}`}
               </div>
               <h1
                 className="font-display font-bold text-sm sm:text-base truncate leading-tight"
@@ -455,19 +459,19 @@ export function LessonGuidePlayer({
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-full bg-sky-300 inline-block" />
-                    <span>1. Guías</span>
+                    <span className="w-3 h-3 rounded-full bg-sky-400 inline-block" />
+                    <span>{stepLegend[0]}</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-full bg-amber-700/70 inline-block" />
-                    <span>2-3. Trazos</span>
+                    <span className="w-3 h-3 rounded-full bg-slate-700 inline-block ring-1 ring-white/25" />
+                    <span>{stepLegend[1]}</span>
                   </span>
                   <span
                     className="inline-flex items-center gap-1.5"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     <span className="w-3 h-3 rounded-full bg-gradient-to-r from-pink-400 via-purple-400 to-amber-300 inline-block" />
-                    <span>4. Color pastel</span>
+                    <span>{stepLegend[2]}</span>
                   </span>
                 </div>
               ) : (
@@ -526,9 +530,13 @@ export function LessonGuidePlayer({
               </div>
             </div>
 
-            {/* Illustrated Visual Step Strip (for Princess Storybook lessons) */}
+            {/* Illustrated Visual Step Strip (5x2 grid for 10-step lessons) */}
             {lesson.stepImages && lesson.stepImages.length > 0 && (
-              <div className="mt-3 grid grid-cols-4 gap-2">
+              <div
+                className={`mt-3 grid gap-1.5 sm:gap-2 ${
+                  lesson.stepImages.length >= 8 ? 'grid-cols-5' : 'grid-cols-4'
+                }`}
+              >
                 {lesson.stepImages.map((imgSrc, idx) => {
                   const isActive = idx === stepIndex && !peekFinal;
                   const isDone = idx < stepIndex;
@@ -540,7 +548,7 @@ export function LessonGuidePlayer({
                         setPeekFinal(false);
                         goToStep(idx);
                       }}
-                      className={`group relative aspect-[4/3] rounded-xl overflow-hidden border-2 bg-[#fffaf2] transition-all ${
+                      className={`group relative aspect-[4/3] rounded-xl overflow-hidden border-2 bg-[#fffdf8] transition-all ${
                         isActive
                           ? 'border-pink-400 ring-2 ring-pink-400/50 scale-[1.03] shadow-md'
                           : isDone
