@@ -62,6 +62,7 @@ import { RewardsHubModal } from './components/RewardsHubModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SongCoverArt } from './components/SongCoverArt';
 import { TheoryClassModal } from './components/TheoryClassModal';
+import { NoteTriggerEvent, TriggeredNotePacket } from './components/lessonNoteLogic';
 
 type AppScreen = 'home' | 'lesson' | 'game' | 'freeplay';
 type MainMode = 'academia' | 'libre';
@@ -157,13 +158,9 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
   const [micStatus, setMicStatus] = useState<MicStatus>('idle');
   const [micError, setMicError] = useState<string | undefined>(undefined);
   const [livePitch, setLivePitch] = useState<PitchDetection | null>(null);
-  const [lastTriggeredNote, setLastTriggeredNote] = useState<{
-    midi: number;
-    midis: number[];
-    source: 'mic' | 'midi';
-    seq: number;
-  } | null>(null);
+  const [lastTriggeredNote, setLastTriggeredNote] = useState<TriggeredNotePacket | null>(null);
   const seqRef = useRef(0);
+  const recentTriggersRef = useRef<NoteTriggerEvent[]>([]);
   const petToggleRef = useRef(0);
   const petTimerRef = useRef<number | null>(null);
   const userStoppedMicRef = useRef(false);
@@ -217,7 +214,20 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
       onNotesTriggered: (midis, source) => {
         if (midis.length === 0) return;
         seqRef.current += 1;
-        setLastTriggeredNote({ midi: midis[0], midis, source, seq: seqRef.current });
+        const event: NoteTriggerEvent = {
+          midi: midis[0],
+          midis: [...midis],
+          source,
+          seq: seqRef.current,
+          timestampMs: performance.now()
+        };
+        // Rolling ring buffer ensures React 18 state batching never drops simultaneous MIDI chords or rapid triggers
+        const nextEvents = [...recentTriggersRef.current.slice(-15), event];
+        recentTriggersRef.current = nextEvents;
+        setLastTriggeredNote({
+          ...event,
+          events: nextEvents
+        });
       }
     });
 

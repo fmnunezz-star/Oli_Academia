@@ -3,6 +3,7 @@ import { buildKeyboardLayout } from '../music/keyboardLayout';
 import { getNoteColor, midiToOctave, midiToSolfege } from '../music/noteUtils';
 import { KeyEffectId, SongNote } from '../types/music';
 import { KeySparkles } from './KeySparkles';
+import { computeVisualWrongMidis } from './lessonNoteLogic';
 
 interface PianoKeyboardProps {
   minMidi: number;
@@ -16,6 +17,7 @@ interface PianoKeyboardProps {
   spotlightMidis?: number[];
   wrongMidi?: number | null;
   wrongMidis?: number[];
+  octaveLenient?: boolean;
   showNoteNames?: boolean;
   hideBlackKeyNames?: boolean;
   showFingerNumbers?: boolean;
@@ -48,6 +50,7 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = React.memo(({
   spotlightMidis = [],
   wrongMidi = null,
   wrongMidis = [],
+  octaveLenient = false,
   showNoteNames = true,
   hideBlackKeyNames = false,
   showFingerNumbers = true,
@@ -73,7 +76,6 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = React.memo(({
   }, [targetNotes]);
 
   const hitSet = useMemo(() => new Set(hitMidis), [hitMidis]);
-  const sustainedHitSet = useMemo(() => new Set(sustainedHitMidis), [sustainedHitMidis]);
   const demoSet = useMemo(() => new Set(demoMidis), [demoMidis]);
   const spotlightSet = useMemo(() => new Set(spotlightMidis), [spotlightMidis]);
   const heardSet = useMemo(() => {
@@ -82,21 +84,19 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = React.memo(({
     return set;
   }, [heardMidi, heardMidis]);
 
-  const wrongSet = useMemo(() => {
-    const set = new Set<number>(wrongMidis);
-    if (wrongMidi !== null) set.add(wrongMidi);
-    // Simply Piano style: if a target note is expected and Oli is currently holding a DIFFERENT
-    // key on her real piano (and it's not just the finger lingering from the step she just nailed),
-    // immediately show that held key in coral so she can walk her finger!
-    if (targetNotes.length > 0) {
-      for (const m of heardSet) {
-        if (!targetMap.has(m) && !hitSet.has(m) && !sustainedHitSet.has(m)) {
-          set.add(m);
-        }
-      }
-    }
-    return set;
-  }, [wrongMidi, wrongMidis, targetNotes.length, heardSet, targetMap, hitSet, sustainedHitSet]);
+  const wrongSet = useMemo(
+    () =>
+      computeVisualWrongMidis({
+        wrongMidi,
+        wrongMidis,
+        targetMidis: targetNotes.map((n) => n.midi),
+        heardMidis: Array.from(heardSet),
+        hitMidis,
+        sustainedHitMidis,
+        octaveLenient
+      }),
+    [wrongMidi, wrongMidis, targetNotes, heardSet, hitMidis, sustainedHitMidis, octaveLenient]
+  );
 
   // Show edge hint if Oli plays a key on her real piano outside the visible keyboard range
   const allExternalMidis = useMemo(() => {

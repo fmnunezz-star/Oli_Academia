@@ -1,0 +1,497 @@
+export interface NoteTriggerEvent {
+  midi: number;
+  midis: number[];
+  source?: 'mic' | 'midi';
+  seq: number;
+  timestampMs: number;
+}
+
+export interface TriggeredNotePacket {
+  midi: number;
+  midis?: number[];
+  source?: 'mic' | 'midi';
+  seq: number;
+  timestampMs?: number;
+  /** Rolling history of recent triggers so React 18 batching never drops rapid/MIDI chord notes */
+  events?: NoteTriggerEvent[];
+}
+
+export interface TriggerBatchGroup {
+  midis: number[];
+  source?: 'mic' | 'midi';
+  maxSeq: number;
+  timestampMs: number;
+}
+
+export interface SustainedHitEntry {
+  midi: number;
+  /** Expected target MIDI that this hit satisfied (used to detect octave-transposed plays under octaveLenient) */
+  targetMidi: number;
+  /** Timestamp (ms) when this note was accepted as a hit */
+  hitAtMs: number;
+  /** Timestamp (ms) when this MIDI was last seen in livePitch.activeMidis */
+  lastSeenActiveMs: number;
+  /** True for the MIDI actually played by the user; false for target-MIDI display aliases */
+  isPlayedMidi: boolean;
+}
+
+/** Grace period (ms) before purging a sustained hit after it disappears from livePitch.activeMidis. */
+export const SUSTAINED_RELEASE_GRACE_MS = 320;
+
+/**
+ * Window (ms) after hitting a note during which an unrequested octave/twelfth overtone ghost
+ * (`M±12`, `M+19`, `M+24`) is blocked from advancing a step via `octaveLenient`.
+ */
+export const OCTAVE_LENIENT_GHOST_GUARD_MS = 950;
+
+/** Brief grace window (ms) right after advancing a step so key-release artifacts don't flash red. */
+export const POST_ADVANCE_WRONG_GRACE_MS = 140;
+
+/** Early-hit beat tolerance in Rhythm mode (symmetric with the +0.65-beat late miss window). */
+export const RHYTHM_EARLY_HIT_WINDOW_BEATS = 0.65;
+
+/** Coalescing window (ms) for grouping simultaneous Web MIDI / chord triggers into one batch. */
+export const SIMULTANEOUS_TRIGGER_GROUP_MS = 30;
+
+export function pitchClass(midi: number): number {
+  return ((midi % 12) + 12) % 12;
+}
+
+export function matchesExpectedMidi(
+  playedMidi: number,
+  expectedMidi: number,
+  octaveLenient: boolean
+): boolean {
+  return octaveLenient
+    ? pitchClass(playedMidi) === pitchClass(expectedMidi)
+    : playedMidi === expectedMidi;
+}
+
+/**
+ * True when `candidateMidi` is a common piano overtone or sub-octave alias of `heldMidi`
+ * (`+12` 2nd harmonic, `-12` sub-octave, `+19` 3rd harmonic / twelfth, `+24` 4th harmonic).
+ */
+export function isHarmonicAliasOfMidi(candidateMidi: number, heldMidi: number): boolean {
+  const diff = candidateMidi - heldMidi;
+  return diff === 12 || diff === -12 || diff === 19 || diff === 24;
+}
+
+/**
+ * Extract all trigger events newer than `lastProcessedSeq`, preserving order even when
+ * React 18 batches multiple rapid or simultaneous MIDI chord triggers into a single render.
+ */
+export function extractUnprocessedTriggers(
+  packet: TriggeredNotePacket | null | undefined,
+  lastProcessedSeq: number
+): NoteTriggerEvent[] {
+  if (!packet || packet.seq <= lastProcessedSeq) return [];
+  if (packet.events && packet.events.length > 0) {
+    const unseen = packet.events.filter((e) => e.seq > lastProcessedSeq);
+    if (unseen.length > 0) return unseen;
+  }
+  const midis = packet.midis && packet.midis.length > 0 ? packet.midis : [packet.midi];
+  return [
+    {
+      midi: packet.midi,
+      midis,
+      source: packet.source,
+      seq: packet.seq,
+      timestampMs: packet.timestampMs ?? 0
+    }
+  ];
+}
+
+/**
+ * Group consecutive unseen triggers that arrived within `groupWindowMs` (e.g. a USB MIDI chord
+ * sending NoteOn C4, E4, G4 within 2ms) into atomic chord batches, while keeping distinct spaced
+ * strikes separate so they evaluate sequentially against updated step state.
+ */
+export function groupTriggerEvents(
+  events: NoteTriggerEvent[],
+  groupWindowMs = SIMULTANEOUS_TRIGGER_GROUP_MS
+): TriggerBatchGroup[] {
+  if (events.length === 0) return [];
+  const groups: TriggerBatchGroup[] = [];
+  for (const ev of events) {
+    const last = groups[groups.length - 1];
+    const sameSource = last && last.source === ev.source;
+    const withinWindow =
+      last &&
+      ev.timestampMs > 0 &&
+      last.timestampMs > 0 &&
+      Math.abs(ev.timestampMs - last.timestampMs) <= groupWindowMs;
+    if (last && sameSource && withinWindow) {
+      for (const m of ev.midis) {
+        if (!last.midis.includes(m)) {
+          last.midis.push(m);
+        }
+      }
+      last.maxSeq = Math.max(last.maxSeq, ev.seq);
+    } else {
+      groups.push({
+        midis: Array.from(new Set(ev.midis)),
+        source: ev.source,
+        maxSeq: ev.seq,
+        timestampMs: ev.timestampMs
+      });
+    }
+  }
+  return groups;
+}
+
+/**
+ * Merge newly hit MIDIs into the sustained-hit tracker without wiping other still-active held keys
+ * (e.g. a left-hand whole-note bass held across right-hand melody notes).
+ */
+export function recordSustainedHits(
+  prev: SustainedHitEntry[],
+  pairs: Array<{ playedMidi: number; targetMidi: number }>,
+  activeMidis: number[],
+  nowMs: number,
+  releaseGraceMs = SUSTAINED_RELEASE_GRACE_MS,
+  ghostGuardMs = OCTAVE_LENIENT_GHOST_GUARD_MS
+): SustainedHitEntry[] {
+  const reconciled = reconcileSustainedHits(
+    prev,
+    activeMidis,
+    nowMs,
+    releaseGraceMs,
+    ghostGuardMs
+  );
+  const byKey = new Map<string, SustainedHitEntry>();
+  for (const entry of reconciled) {
+    byKey.set(`${entry.midi}:${entry.isPlayedMidi ? 1 : 0}`, entry);
+  }
+
+  for (const { playedMidi, targetMidi } of pairs) {
+    byKey.set(`${playedMidi}:1`, {
+      midi: playedMidi,
+      targetMidi,
+      hitAtMs: nowMs,
+      lastSeenActiveMs: nowMs,
+      isPlayedMidi: true
+    });
+    if (targetMidi !== playedMidi) {
+      byKey.set(`${targetMidi}:0`, {
+        midi: targetMidi,
+        targetMidi,
+        hitAtMs: nowMs,
+        lastSeenActiveMs: nowMs,
+        isPlayedMidi: false
+      });
+    }
+  }
+
+  return Array.from(byKey.values());
+}
+
+/**
+ * Reconcile sustained hits against the latest `livePitch.activeMidis` with release hysteresis so
+ * a 1-frame dropout never wipes held-key protection.
+ */
+export function reconcileSustainedHits(
+  entries: SustainedHitEntry[],
+  activeMidis: number[],
+  nowMs: number,
+  releaseGraceMs = SUSTAINED_RELEASE_GRACE_MS,
+  ghostGuardMs = OCTAVE_LENIENT_GHOST_GUARD_MS
+): SustainedHitEntry[] {
+  if (entries.length === 0) return entries;
+  const activeSet = new Set(activeMidis);
+  const next: SustainedHitEntry[] = [];
+
+  for (const entry of entries) {
+    const isActiveNow = activeSet.has(entry.midi);
+    const lastSeenActiveMs = isActiveNow ? nowMs : entry.lastSeenActiveMs;
+    const withinVisualGrace = nowMs - lastSeenActiveMs <= releaseGraceMs;
+    const withinGhostGuard = entry.isPlayedMidi && nowMs - entry.hitAtMs <= ghostGuardMs;
+    if (withinVisualGrace || withinGhostGuard) {
+      if (lastSeenActiveMs !== entry.lastSeenActiveMs) {
+        next.push({ ...entry, lastSeenActiveMs });
+      } else {
+        next.push(entry);
+      }
+    }
+  }
+
+  return next;
+}
+
+/**
+ * Return MIDIs currently protected as sustained hits (either active right now or within the
+ * short release-hysteresis grace window).
+ */
+export function getVisibleSustainedMidis(
+  entries: SustainedHitEntry[],
+  nowMs: number,
+  releaseGraceMs = SUSTAINED_RELEASE_GRACE_MS
+): number[] {
+  const result: number[] = [];
+  for (const entry of entries) {
+    if (nowMs - entry.lastSeenActiveMs <= releaseGraceMs && !result.includes(entry.midi)) {
+      result.push(entry.midi);
+    }
+  }
+  return result;
+}
+
+/**
+ * Compute milliseconds until the next visual sustained-hit entry expires so callers can schedule
+ * a single lightweight cleanup timer instead of polling.
+ */
+export function getNextSustainedExpiryDelayMs(
+  entries: SustainedHitEntry[],
+  activeMidis: number[],
+  nowMs: number,
+  releaseGraceMs = SUSTAINED_RELEASE_GRACE_MS
+): number | null {
+  if (entries.length === 0) return null;
+  const activeSet = new Set(activeMidis);
+  let minDelay = Infinity;
+  for (const entry of entries) {
+    if (activeSet.has(entry.midi)) continue;
+    const remaining = entry.lastSeenActiveMs + releaseGraceMs - nowMs;
+    if (remaining > 0 && remaining < minDelay) {
+      minDelay = remaining;
+    }
+  }
+  return Number.isFinite(minDelay) ? Math.max(16, Math.ceil(minDelay) + 8) : null;
+}
+
+/**
+ * Filter incoming microphone-triggered MIDIs against held-key harmonic/octave ghosts when
+ * `octaveLenient` is enabled:
+ * - Blocks unrequested overtone/sub-octave ghosts (`M±12`, `M+19`, `M+24`) of a currently held or
+ *   recently hit key `M` from advancing a step via `octaveLenient`.
+ * - Still allows genuine repeated strikes of the SAME key (`M -> M`), intentional octave/twelfth
+ *   jumps when the song asks for them (`C3 -> C4`, `C3 -> G4`), and touch/MIDI inputs.
+ */
+export function filterOctaveLenientHarmonicGhosts(params: {
+  playedMidis: number[];
+  targetMidis: number[];
+  sustainedEntries: SustainedHitEntry[];
+  activeMidis: number[];
+  octaveLenient: boolean;
+  source?: 'mic' | 'midi' | 'touch' | 'keyboard';
+  nowMs: number;
+  releaseGraceMs?: number;
+  ghostGuardMs?: number;
+}): number[] {
+  const {
+    playedMidis,
+    targetMidis,
+    sustainedEntries,
+    activeMidis,
+    octaveLenient,
+    source,
+    nowMs,
+    releaseGraceMs = SUSTAINED_RELEASE_GRACE_MS,
+    ghostGuardMs = OCTAVE_LENIENT_GHOST_GUARD_MS
+  } = params;
+
+  if (!octaveLenient || source !== 'mic' || playedMidis.length === 0) {
+    return playedMidis;
+  }
+
+  const activeSet = new Set(activeMidis);
+  const targetSet = new Set(targetMidis);
+
+  // Collect recently-hit / still-held played keys that could emit harmonic ghosts
+  const heldPlayedParents = sustainedEntries.filter(
+    (entry) =>
+      entry.isPlayedMidi &&
+      (activeSet.has(entry.midi) ||
+        nowMs - entry.lastSeenActiveMs <= releaseGraceMs ||
+        nowMs - entry.hitAtMs <= ghostGuardMs)
+  );
+
+  if (heldPlayedParents.length === 0) {
+    return playedMidis;
+  }
+
+  return playedMidis.filter((candidate) => {
+    const matchesAnyTargetByPitchClass = targetMidis.some(
+      (t) => pitchClass(candidate) === pitchClass(t)
+    );
+    if (!matchesAnyTargetByPitchClass) {
+      return true;
+    }
+
+    const isExactTarget = targetSet.has(candidate);
+
+    for (const parent of heldPlayedParents) {
+      if (!isHarmonicAliasOfMidi(candidate, parent.midi)) continue;
+
+      // Case A: Candidate only matched via octaveLenient (not an exact target MIDI).
+      // E.g. holding C4(60) while C5(72) or G5(79) overtone fires on target C4(60) or G4(67).
+      if (!isExactTarget) {
+        return false;
+      }
+
+      // Case B: User was playing transposed via octaveLenient (e.g. hit C4 target with C3=48),
+      // and now C3's 2nd harmonic C4(60) fires while C3(48) is still held.
+      if (parent.midi !== parent.targetMidi) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+}
+
+/**
+ * True if a non-matching microphone trigger should be silently ignored in the wrong-note branch
+ * because it came from a currently sustained correct key (or one of its harmonic overtones) or
+ * landed inside the post-advance release grace window.
+ */
+export function shouldSuppressWrongMicTrigger(params: {
+  playedMidis: number[];
+  sustainedEntries: SustainedHitEntry[];
+  activeMidis: number[];
+  lastStepAdvanceMs: number;
+  nowMs: number;
+  source?: 'mic' | 'midi' | 'touch' | 'keyboard';
+  postAdvanceGraceMs?: number;
+  releaseGraceMs?: number;
+}): boolean {
+  const {
+    playedMidis,
+    sustainedEntries,
+    activeMidis,
+    lastStepAdvanceMs,
+    nowMs,
+    source,
+    postAdvanceGraceMs = POST_ADVANCE_WRONG_GRACE_MS,
+    releaseGraceMs = SUSTAINED_RELEASE_GRACE_MS
+  } = params;
+
+  if (playedMidis.length === 0) return true;
+
+  // Always respect the brief post-advance grace window for non-touch inputs
+  if (source !== 'touch' && source !== 'keyboard' && nowMs - lastStepAdvanceMs < postAdvanceGraceMs) {
+    return true;
+  }
+
+  if (source !== 'mic') {
+    return false;
+  }
+
+  const activeSet = new Set(activeMidis);
+  const activelySustained = sustainedEntries.filter(
+    (entry) => activeSet.has(entry.midi) || nowMs - entry.lastSeenActiveMs <= releaseGraceMs
+  );
+  if (activelySustained.length === 0) {
+    return false;
+  }
+
+  return playedMidis.every((m) =>
+    activelySustained.some((s) => m === s.midi || isHarmonicAliasOfMidi(m, s.midi))
+  );
+}
+
+/**
+ * Compute the set of visually wrong (coral-red) MIDI keys for `PianoKeyboard` and `SheetMusicView`:
+ * - Always includes explicit `wrongMidi`/`wrongMidis` from confirmed wrong strikes.
+ * - For live `heardMidis` when `targetMidis` exist, excludes target matches (respecting
+ *   `octaveLenient`), hit flashes, sustained hits (respecting `octaveLenient`), and harmonic
+ *   overtones (`±12`, `+19`, `+24`) of currently hit/sustained keys.
+ */
+export function computeVisualWrongMidis(params: {
+  wrongMidi?: number | null;
+  wrongMidis?: number[];
+  targetMidis?: number[];
+  heardMidis?: number[];
+  hitMidis?: number[];
+  sustainedHitMidis?: number[];
+  octaveLenient?: boolean;
+}): Set<number> {
+  const {
+    wrongMidi = null,
+    wrongMidis = [],
+    targetMidis = [],
+    heardMidis = [],
+    hitMidis = [],
+    sustainedHitMidis = [],
+    octaveLenient = false
+  } = params;
+
+  const wrongSet = new Set<number>(wrongMidis);
+  if (wrongMidi !== null) wrongSet.add(wrongMidi);
+
+  if (targetMidis.length === 0 || heardMidis.length === 0) {
+    return wrongSet;
+  }
+
+  const protectedHits = Array.from(new Set([...hitMidis, ...sustainedHitMidis]));
+
+  for (const m of heardMidis) {
+    const matchesTarget = targetMidis.some((t) => matchesExpectedMidi(m, t, octaveLenient));
+    if (matchesTarget) continue;
+
+    const isProtectedHit = protectedHits.some(
+      (s) => m === s || (octaveLenient && pitchClass(m) === pitchClass(s))
+    );
+    if (isProtectedHit) continue;
+
+    const isProtectedHarmonic = protectedHits.some((s) => isHarmonicAliasOfMidi(m, s));
+    if (isProtectedHarmonic) continue;
+
+    wrongSet.add(m);
+  }
+
+  return wrongSet;
+}
+
+/**
+ * Find a single live held wrong MIDI for `SheetMusicView`'s red playhead ghost indicator,
+ * matching `PianoKeyboard`'s exact protection rules.
+ */
+export function findHeldWrongMidi(params: {
+  targetMidis: number[];
+  heardMidis: number[];
+  hitMidis: number[];
+  sustainedHitMidis: number[];
+  octaveLenient: boolean;
+  lastStepAdvanceMs?: number;
+  nowMs?: number;
+  postAdvanceGraceMs?: number;
+}): number | null {
+  const {
+    targetMidis,
+    heardMidis,
+    hitMidis,
+    sustainedHitMidis,
+    octaveLenient,
+    lastStepAdvanceMs = 0,
+    nowMs = 0,
+    postAdvanceGraceMs = POST_ADVANCE_WRONG_GRACE_MS
+  } = params;
+
+  if (nowMs > 0 && nowMs - lastStepAdvanceMs < postAdvanceGraceMs) {
+    return null;
+  }
+
+  const wrongSet = computeVisualWrongMidis({
+    targetMidis,
+    heardMidis,
+    hitMidis,
+    sustainedHitMidis,
+    octaveLenient
+  });
+
+  for (const m of heardMidis) {
+    if (wrongSet.has(m)) return m;
+  }
+  return null;
+}
+
+/**
+ * In Rhythm mode, ensure a note cannot prematurely score a future step far ahead of the playhead.
+ */
+export function isWithinRhythmHitWindow(
+  currentBeat: number,
+  stepBeat: number,
+  earlyWindowBeats = RHYTHM_EARLY_HIT_WINDOW_BEATS
+): boolean {
+  return currentBeat >= stepBeat - earlyWindowBeats;
+}

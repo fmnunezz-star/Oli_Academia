@@ -67,6 +67,23 @@ const BROADBAND_FLOOR_FACTOR: Record<SensitivityPreset, number> = {
 const BYTE_FALLBACK_PREAMP_GAIN = 6.0;
 
 /**
+ * Minimum interval (ms) between DSP analysis frames in the rAF loop so 120Hz iPad ProMotion
+ * runs at the exact same ~60Hz hop cadence as 60Hz iPads (~16.67ms) without skipping 60Hz frames.
+ */
+export const MIN_ANALYSIS_INTERVAL_MS = 14.5;
+
+export function shouldRunAnalysisFrame(
+  nowMs: number,
+  lastAnalysisMs: number,
+  minIntervalMs = MIN_ANALYSIS_INTERVAL_MS
+): boolean {
+  if (!Number.isFinite(lastAnalysisMs) || lastAnalysisMs < 0 || nowMs < lastAnalysisMs) {
+    return true;
+  }
+  return nowMs - lastAnalysisMs >= minIntervalMs;
+}
+
+/**
  * Compute the ultra-low thermal silence floor passed to PolyphonicPitchEngine.
  * Strictly capped below Volume-1 signal levels for `suave` and `normal` even if a legacy or
  * high room noiseFloor was stored, letting the per-bin adaptive spectral floor handle room noise.
@@ -169,6 +186,8 @@ export class PianoMicListener {
   private isPaused = false;
   private lastEmittedKey = '';
   private lastRmsEmitTime = 0;
+  private lastAnalysisTime = -Infinity;
+  private wasSynthBlanking = false;
   private gestureResumeHandler: (() => void) | null = null;
   private visibilityHandler: (() => void) | null = null;
   private trackSettings: MediaTrackSettings | null = null;
@@ -300,6 +319,8 @@ export class PianoMicListener {
   private resetEngineAndTracker() {
     this.engine.reset();
     this.tracker.reset();
+    this.lastAnalysisTime = -Infinity;
+    this.wasSynthBlanking = false;
   }
 
   public getEffectiveMinRms(): number {
@@ -674,10 +695,17 @@ export class PianoMicListener {
         this.ctx.resume().catch(() => {});
       }
 
-      this.readTimeDomainData();
       const now = performance.now();
+      const synthBlanking = pianoSynth.isRecentlyPlayingSound();
 
-      if (this.isPaused || pianoSynth.isRecentlyPlayingSound()) {
+      if (this.isPaused || synthBlanking) {
+        if (synthBlanking && !this.wasSynthBlanking) {
+          // Reset tracker once when entering synth-blanking so stale isHeld/prevEnergy never bridge the gap
+          this.tracker.reset();
+          this.lastAnalysisTime = -Infinity;
+        }
+        this.wasSynthBlanking = synthBlanking;
+        this.readTimeDomainData();
         const rms = computeRms(this.buffer);
         if (this.calibrationSamples !== null && now >= this.calibrationEndTime) {
           this.noiseFloor = computeCalibratedNoiseFloor(this.calibrationSamples);
@@ -687,6 +715,18 @@ export class PianoMicListener {
         this.rafId = requestAnimationFrame(tick);
         return;
       }
+      this.wasSynthBlanking = false;
+
+      // Pace DSP analysis to ~60Hz so 120Hz iPad ProMotion matches 60Hz hop/hold timings
+      const calibrationFinishing =
+        this.calibrationSamples !== null && now >= this.calibrationEndTime;
+      if (!calibrationFinishing && !shouldRunAnalysisFrame(now, this.lastAnalysisTime)) {
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
+      this.lastAnalysisTime = now;
+
+      this.readTimeDomainData();
 
       const minRms = this.getEffectiveMinRms();
       const snrScale = this.getEffectiveSnrScale();

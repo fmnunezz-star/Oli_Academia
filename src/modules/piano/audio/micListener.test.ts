@@ -3,14 +3,17 @@ import { DEFAULT_NOISE_FLOOR } from '../data/storage';
 import { formatDbfsLabel, rmsToDbfs, rmsToMeterPercent } from '../components/MicLevelMeter';
 import {
   BROADBAND_GATE_CAP,
+  MIN_ANALYSIS_INTERVAL_MS,
   PianoMicListener,
   SENSITIVITY_RMS,
   SENSITIVITY_SNR_SCALE,
   buildRawMicConstraints,
   computeCalibratedNoiseFloor,
   computeEffectiveMinRms,
-  getEffectiveSnrScale
+  getEffectiveSnrScale,
+  shouldRunAnalysisFrame
 } from './micListener';
+import { pianoSynth } from './pianoSynth';
 
 describe('micListener sensitivity, calibration & Volume-1 guarantees', () => {
   it('exposes ultra-low thermal silence floors and SNR scales per preset', () => {
@@ -355,6 +358,86 @@ describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
 
     const resetFloor = listener.resetAdaptiveFloor();
     expect(resetFloor).toBe(DEFAULT_NOISE_FLOOR);
+
+    listener.stop();
+  });
+
+  it('paces 120Hz ProMotion rAF ticks down to ~60Hz DSP analysis cadence while running every 60Hz frame', async () => {
+    expect(MIN_ANALYSIS_INTERVAL_MS).toBeGreaterThanOrEqual(14);
+    expect(MIN_ANALYSIS_INTERVAL_MS).toBeLessThan(16);
+    expect(shouldRunAnalysisFrame(0, -Infinity)).toBe(true);
+    expect(shouldRunAnalysisFrame(8.33, 0)).toBe(false);
+    expect(shouldRunAnalysisFrame(16.67, 0)).toBe(true);
+    expect(shouldRunAnalysisFrame(10, 50)).toBe(true); // handles clock reset cleanly
+
+    // Simulate 120Hz ProMotion (12 rAF ticks @ 8.33ms = 100ms) -> should analyze ~6 frames
+    const mocks120 = setupAudioMocks({ supportsFloatTimeDomain: true, frameValue: 0.0008 });
+    const listener120 = new PianoMicListener();
+    await listener120.start();
+
+    const analyser120 = mocks120.createdNodes.find((n) => n.kind === 'analyser')!;
+    const nowSpy = vi.spyOn(performance, 'now');
+    const t0 = 1000;
+    for (let i = 0; i < 12; i++) {
+      nowSpy.mockReturnValue(t0 + i * (1000 / 120));
+      mocks120.flushFrame();
+    }
+    expect(analyser120.getFloatTimeDomainData).toHaveBeenCalledTimes(6);
+    listener120.stop();
+
+    // Simulate standard 60Hz iPad (6 rAF ticks @ 16.67ms = 100ms) -> should analyze all 6 frames
+    const mocks60 = setupAudioMocks({ supportsFloatTimeDomain: true, frameValue: 0.0008 });
+    const listener60 = new PianoMicListener();
+    await listener60.start();
+
+    const analyser60 = mocks60.createdNodes.find((n) => n.kind === 'analyser')!;
+    for (let i = 0; i < 6; i++) {
+      nowSpy.mockReturnValue(t0 + 2000 + i * (1000 / 60));
+      mocks60.flushFrame();
+    }
+    expect(analyser60.getFloatTimeDomainData).toHaveBeenCalledTimes(6);
+    listener60.stop();
+  });
+
+  it('resets the pitch tracker once on transitioning into synth-blanking so stale held state never bridges the gap', async () => {
+    const mocks = setupAudioMocks({ supportsFloatTimeDomain: true, frameValue: 0.0008 });
+    const listener = new PianoMicListener();
+    await listener.start();
+
+    const trackerResetSpy = vi.spyOn(
+      (listener as unknown as { tracker: { reset: () => void } }).tracker,
+      'reset'
+    );
+    const blankSpy = vi.spyOn(pianoSynth, 'isRecentlyPlayingSound');
+    const nowSpy = vi.spyOn(performance, 'now');
+
+    // Frame 1: normal listening (not blanking)
+    blankSpy.mockReturnValue(false);
+    nowSpy.mockReturnValue(5000);
+    mocks.flushFrame();
+    expect(trackerResetSpy).toHaveBeenCalledTimes(0);
+
+    // Frames 2-4: synth starts playing -> reset tracker ONCE on entry, not on every blanked frame
+    blankSpy.mockReturnValue(true);
+    nowSpy.mockReturnValue(5017);
+    mocks.flushFrame();
+    nowSpy.mockReturnValue(5034);
+    mocks.flushFrame();
+    nowSpy.mockReturnValue(5051);
+    mocks.flushFrame();
+    expect(trackerResetSpy).toHaveBeenCalledTimes(1);
+
+    // Frame 5: synth finishes -> normal listening resumes cleanly
+    blankSpy.mockReturnValue(false);
+    nowSpy.mockReturnValue(5550);
+    mocks.flushFrame();
+    expect(trackerResetSpy).toHaveBeenCalledTimes(1);
+
+    // Frame 6: second synth event -> resets once again
+    blankSpy.mockReturnValue(true);
+    nowSpy.mockReturnValue(5600);
+    mocks.flushFrame();
+    expect(trackerResetSpy).toHaveBeenCalledTimes(2);
 
     listener.stop();
   });
