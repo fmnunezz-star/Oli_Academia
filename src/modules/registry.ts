@@ -60,10 +60,10 @@ export const ACADEMY_MODULES: AcademyModule[] = [
   {
     id: 'dibujo',
     title: 'Oli Dibuja',
-    subtitle: 'Dibujo en papel',
-    description: 'Aprendé dibujo paso a paso en tu cuaderno.',
+    subtitle: 'Cuerpos, poses y cabellos anime',
+    description: 'Aprendé construcción de dibujo anime paso a paso en tu cuaderno.',
     emoji: '✏️',
-    category: 'Dibujo',
+    category: 'Dibujo anime',
     status: 'active',
     coverImage: './images/hub/dibujo.webp',
     cardGradient: 'from-pink-500/15 via-rose-500/10 to-amber-400/15',

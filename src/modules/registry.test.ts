@@ -19,7 +19,11 @@ describe('ACADEMY_MODULES registry', () => {
 
   it('resolves modules by id and returns undefined for unknown ids', () => {
     expect(getModuleById('piano')?.title).toBe('Piano');
-    expect(getModuleById('dibujo')?.title).toBe('Oli Dibuja');
+    const dibujo = getModuleById('dibujo');
+    expect(dibujo?.title).toBe('Oli Dibuja');
+    expect(dibujo?.subtitle.toLowerCase()).toContain('anime');
+    expect(dibujo?.description.toLowerCase()).not.toContain('roblox');
+    expect(dibujo?.description.toLowerCase()).not.toContain('heartopia');
     expect(getModuleById('espacio')?.status).toBe('coming-soon');
     expect(getModuleById('inexistente')).toBeUndefined();
   });

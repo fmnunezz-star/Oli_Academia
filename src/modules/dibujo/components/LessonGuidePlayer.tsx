@@ -27,7 +27,7 @@ import { CatMascot } from '../../piano/components/CatMascot';
 import type { AccessoryId, CatId, CatMood } from '../../piano/types/music';
 import { compressPhotoFile } from '../storage';
 import type { DrawingLesson, PencilAction } from '../types';
-import { DrawingStageSvg } from './DrawingStageSvg';
+import { DrawingStageSvg, parseViewBox } from './DrawingStageSvg';
 
 export interface LessonGuidePlayerProps {
   lesson: DrawingLesson;
@@ -175,6 +175,15 @@ export function LessonGuidePlayer({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    const rootEl = document.getElementById('root');
+    if (rootEl) {
+      if (typeof rootEl.scrollTo === 'function') {
+        rootEl.scrollTo({ top: 0, behavior: 'auto' });
+      }
+      rootEl.scrollTop = 0;
+    }
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [lesson.id]);
 
@@ -212,6 +221,9 @@ export function LessonGuidePlayer({
   const isLast = stepIndex === totalSteps - 1;
   const actionMeta = ACTION_BADGE[currentStep.action];
   const previewPescaditos = 10 + selectedStars * 5;
+  const [, , vbW, vbH] = useMemo(() => parseViewBox(lesson.viewBox), [lesson.viewBox]);
+  const stageAspectRatio = `${vbW} / ${vbH}`;
+  const stageAspectNum = (vbW / vbH).toFixed(4);
 
   const catMood: CatMood = completedModalOpen
     ? 'celebrating'
@@ -465,19 +477,25 @@ export function LessonGuidePlayer({
               </span>
             </div>
 
-            {/* Warm Sketchbook Paper Sheet Frame */}
-            <div
-              className="aspect-[4/3] w-full rounded-2xl overflow-hidden shadow-lg border-2 bg-[#fffdf8]"
-              style={{ borderColor: 'var(--sheet-border)' }}
-            >
-              <DrawingStageSvg
-                lesson={lesson}
-                currentStep={stepIndex}
-                showGuides={showGuides}
-                peekFinal={peekFinal}
-                mirror={mirror}
-                animKey={animKey}
-              />
+            {/* Warm Sketchbook Paper Sheet Frame (aspect-aware for portrait, square, and landscape) */}
+            <div className="w-full flex justify-center">
+              <div
+                className="w-full rounded-2xl overflow-hidden shadow-lg border-2 bg-[#fffdf8]"
+                style={{
+                  aspectRatio: stageAspectRatio,
+                  maxWidth: `min(100%, calc(${wideSheet ? '76vh' : '68vh'} * ${stageAspectNum}))`,
+                  borderColor: 'var(--sheet-border)'
+                }}
+              >
+                <DrawingStageSvg
+                  lesson={lesson}
+                  currentStep={stepIndex}
+                  showGuides={showGuides}
+                  peekFinal={peekFinal}
+                  mirror={mirror}
+                  animKey={animKey}
+                />
+              </div>
             </div>
 
             {/* Tactile Quick Sheet Controls */}
@@ -509,6 +527,7 @@ export function LessonGuidePlayer({
                           color: 'var(--text-secondary)'
                         }
                   }
+                  title="Mostrar u ocultar líneas guía de maniquí y notas de proporción"
                 >
                   {showGuides ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                   <span>Guías</span>

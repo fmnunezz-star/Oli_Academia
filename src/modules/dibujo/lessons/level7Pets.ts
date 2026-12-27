@@ -3,1169 +3,1273 @@ import { circlePath, ellipsePath } from './svgHelpers';
 
 export const LEVEL_7_LESSONS: DrawingLesson[] = [
   {
-    id: 'n7-gatito-durmiendo-nube',
+    id: 'n7-cuerpo-tres-cuartos',
     levelId: 'nivel-7',
     order: 25,
-    title: 'Gatito Dormido en una Nube con Estrellas',
-    subtitle: 'Cuerpo hecho bolita, patitas guardadas, nube con volumen y sombra suave',
-    emoji: '☁️',
-    category: 'mascotas',
+    title: 'Cuerpo Entero en 3/4',
+    subtitle: 'Giro de 45° con solapamiento de pecho, hombro lejano más chico y piernas en profundidad',
+    emoji: '🔄',
+    category: 'angulos-cuerpo',
     difficulty: 'Intermedio',
-    durationMinutes: 12,
-    materials: ['Lápiz HB y 2B', 'Goma moldeable', 'Difumino o papel tissue', 'Hoja de dibujo'],
+    durationMinutes: 15,
+    materials: ['Lápices HB y 2B', 'Goma moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 320 440',
     steps: [
       {
-        title: 'Óvalo de cabeza y cruz',
-        instruction: 'Con lápiz suave trazá el óvalo de la cabeza y la cruz facial.',
+        title: 'Eje curvo en 3/4 y perspectiva de hombros y pies',
+        instruction:
+          'Con lápiz HB muy suave trazá el eje vertical de equilibrio y curvá la línea central del rostro y del torso hacia la derecha (como si el cuerpo girara 45°). Marcá las guías de hombros, cintura, cadera y las dos líneas de piso escalonadas: el pie más lejano apoya apenitas más arriba.',
+        tip: '¡Secreto instantáneo de 3D! Cuando un personaje gira en 3/4, el lado más lejano se ve más angosto y el pie de atrás sube un poquito en la hoja.',
         action: 'suave'
       },
       {
-        title: 'Cuerpo bolita y base nube',
-        instruction: 'Sumá un óvalo grande a la derecha para el cuerpo y otro abajo para la nube.',
-        tip: 'El cuerpo acurrucado forma una curva suave como medialuna.',
-        action: 'suave'
-      },
-      {
-        title: 'Cabecita y orejas redondas',
-        instruction: 'Definí las orejas redondeadas, su interior y las mejillas suaves.',
+        title: 'Cabeza en 3/4 y bolitas articulares en profundidad',
+        instruction:
+          'Dibujá la cabeza anime girada hacia la derecha con su cruz curva y la oreja visible del lado izquierdo. Ubicá las bolitas articulares: el hombro izquierdo queda adelante y completo, mientras que el hombro derecho se achica y se esconde apenas detrás del torso.',
+        tip: 'Hacer la bolita del hombro y la rodilla lejana un milímetro más chica ayuda muchísimo a que el ojo sienta la distancia.',
         action: 'normal'
       },
       {
-        title: 'Ojitos dormidos y nariz',
-        instruction: 'Dibujá dos curvas cerradas con pestañitas y la nariz chiquita.',
-        action: 'normal'
-      },
-      {
-        title: 'Boquita en "w" y bigotes',
-        instruction: 'Agregá la sonrisa en "w" bajo la nariz y los bigotes a los lados.',
-        action: 'normal'
-      },
-      {
-        title: 'Lomo curvo y patitas',
-        instruction: 'Trazá el lomo en media luna y las dos patitas guardadas bajo la pera.',
-        tip: 'Apoyar la carita sobre las patitas transmite mucha calma.',
-        action: 'normal'
-      },
-      {
-        title: 'Cola esponjosa y rayitas',
-        instruction: 'Envolvé el cuerpo con la cola mullida y sumá rayitas en frente y lomo.',
-        action: 'normal'
-      },
-      {
-        title: 'Nube mullida alrededor',
-        instruction: 'Rodeá al gatito con pompones redondos y curvas suaves de la nube.',
-        action: 'normal'
-      },
-      {
-        title: 'Luna, estrellas y "z z"',
-        instruction: 'Dibujá la media luna, tres destellos flotando y las "z z" de sueño.',
+        title: 'Torso con solapamiento, brazos y piernas escalonadas',
+        instruction:
+          'Construí el torso "corazón-caja" haciendo que el círculo del pecho cercano tape apenas al lejano. Trazá la cadera girada, el brazo cercano relajado adelante, el brazo lejano apoyando la mano en la cadera y las piernas con curvas suaves y pantorrilla marcada.',
+        tip: 'El solapamiento (que una forma tape a la de atrás) es el recurso más poderoso del manga para dar profundidad sin esfuerzo.',
         action: 'firme'
       },
       {
-        title: 'Sombras suaves y rubor',
-        instruction: 'Sombreá la base de la nube, el apoyo del gatito, la luna y el rubor.',
-        tip: 'Concentrá la sombra abajo para que la nube parezca 3D.',
-        action: 'firme'
-      },
-      {
-        title: 'Brillos mágicos con goma',
-        instruction: 'Levantá brillos en los pompones altos, la coronilla y las estrellas.',
+        title: 'Sombreado 3D en el lado lejano y brillos en el borde frontal',
+        instruction:
+          'Con 2B muy suave sombreá el costado derecho que se aleja, la pierna de atrás y debajo del mentón. Agregá las sombras de apoyo en el piso a dos alturas y levantá con goma un brillo limpio sobre el lado izquierdo iluminado.',
+        tip: 'Dejar la pierna y el hombro de atrás un tono más grises que los de adelante hace que la figura se despegue del papel.',
         action: 'goma'
       }
     ],
+    annotations: [
+      {
+        step: 0,
+        targetX: 175,
+        targetY: 56,
+        labelX: 212,
+        labelY: 40,
+        text: 'Eje curvo\n3/4',
+        align: 'start'
+      },
+      {
+        step: 1,
+        targetX: 194,
+        targetY: 108,
+        labelX: 218,
+        labelY: 92,
+        text: 'Hombro\natrás',
+        align: 'start'
+      },
+      {
+        step: 2,
+        targetX: 152,
+        targetY: 136,
+        labelX: 102,
+        labelY: 128,
+        text: 'Pecho\nen 3D',
+        align: 'end'
+      },
+      {
+        step: 2,
+        targetX: 196,
+        targetY: 400,
+        labelX: 220,
+        labelY: 390,
+        text: 'Pie atrás\nmás alto',
+        align: 'start'
+      }
+    ],
     strokes: [
-      // Guides: head oval, curled crescent body oval, cloud volume oval, face cross
-      { step: 0, kind: 'guide', d: ellipsePath(152, 148, 44, 36), hideFromStep: 9 },
-      { step: 1, kind: 'guide', d: ellipsePath(224, 166, 62, 40), hideFromStep: 9 },
-      { step: 1, kind: 'guide', d: ellipsePath(200, 218, 124, 38), hideFromStep: 9 },
-      { step: 0, kind: 'guide', d: 'M 114 152 Q 152 160 190 152 M 152 114 Q 154 148 152 182', hideFromStep: 6 },
-      // Curled kitten head, ears, crescent back, tucked front paws & wrapped fluffy tail
+      // Step 0: 3/4 curved torso & face centerlines, foreshortened guides, staggered floor levels
+      { step: 0, kind: 'guide', d: 'M 158 18 L 158 428', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(156, 54, 27), hideFromStep: 2 },
       {
-        step: 2,
+        step: 0,
+        kind: 'guide',
+        d: 'M 164 30 Q 179 58 170 91 M 162 104 Q 174 138 166 178 Q 168 202 164 222',
+        hideFromStep: 3
+      },
+      {
+        step: 0,
+        kind: 'guide',
+        d: 'M 114 110 L 204 108 M 126 174 L 194 170 M 116 308 L 206 300 M 116 424 L 176 424 M 168 410 L 220 410',
+        hideFromStep: 3
+      },
+      {
+        step: 0,
+        kind: 'guide',
+        d: 'M 128 112 L 116 174 L 122 232 M 186 108 L 212 158 L 184 184 M 144 204 L 140 308 L 136 396 M 176 202 L 186 300 L 184 384',
+        hideFromStep: 2
+      },
+
+      // Step 1: 3/4 turned anime head + near/far foreshortened ball-joints
+      {
+        step: 1,
         kind: 'ink',
-        d: 'M 118 124 C 106 104 106 90 116 88 C 126 86 138 100 144 113 Q 155 110 166 113 C 174 99 184 86 193 90 C 201 94 198 110 190 124'
+        d: 'M 134 74 C 127 64 127 46 136 35 C 147 24 168 24 178 36 C 185 45 186 58 183 70 C 181 80 176 87 170 92 C 161 91 148 86 141 78'
       },
       {
-        step: 2,
+        step: 1,
         kind: 'ink',
-        d: 'M 118 124 C 105 142 106 168 125 181 M 190 124 C 198 140 198 166 180 182 M 148 184 Q 153 186 158 184'
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 192 126 C 224 114 268 126 282 158 C 290 176 284 194 270 202'
-      },
-      // Tucked front paws under the chin
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 124 185 C 122 177 136 174 146 181 C 152 186 148 197 136 197 C 128 197 125 192 124 185 Z',
-        fill: '#fffdf8'
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 157 186 C 157 178 172 176 178 183 C 184 190 178 199 166 199 C 159 199 157 193 157 186 Z',
-        fill: '#fffdf8'
-      },
-      {
-        step: 5,
-        kind: 'detail',
-        d: 'M 132 190 L 131 196 M 139 190 L 139 196 M 164 191 L 164 198 M 171 190 L 172 197',
-        strokeWidth: 1.3
-      },
-      // Fluffy curled tail wrapping around front
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 272 184 C 282 204 256 220 220 216 C 198 214 190 202 198 195 C 206 188 220 196 238 196 C 254 196 264 190 264 180',
-        fill: '#fffdf8'
-      },
-      // Peaceful closed eyes, whiskers, tabby stripes, fluffy cloud bed & stars/moon
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 126 150 Q 136 160 146 150 M 160 150 Q 170 160 180 150',
-        strokeWidth: 2.3
-      },
-      {
-        step: 3,
-        kind: 'detail',
-        d: 'M 126 150 L 120 147 M 127 153 L 122 154 M 180 150 L 186 147 M 179 153 L 184 154',
-        strokeWidth: 1.4
-      },
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 150 157 Q 153 155 156 157 Q 153 162 150 157 Z',
-        fill: '#1e293b',
-        strokeWidth: 1.2
-      },
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 145 164 Q 149 170 153 164 Q 157 170 161 164',
+        d: 'M 138 61 C 130 60 130 73 139 75',
         strokeWidth: 1.8
       },
       {
-        step: 4,
+        step: 1,
         kind: 'detail',
-        d: 'M 114 154 Q 102 152 94 156 M 114 162 Q 102 164 95 168 M 192 154 Q 204 152 212 156 M 192 162 Q 204 164 211 168',
-        strokeWidth: 1.3
+        d: 'M 166 42 Q 176 62 170 84 M 148 63 Q 168 68 183 61',
+        strokeWidth: 1.25,
+        opacity: 0.72
       },
-      // Inner ears & cute forehead/back tabby marks
+      { step: 1, kind: 'ink', d: 'M 143 82 L 144 102 M 162 90 L 165 103' },
+      // Far ball-joints (slightly smaller for perspective)
+      { step: 1, kind: 'ink', d: circlePath(186, 108, 8), strokeWidth: 1.8 },
+      { step: 1, kind: 'ink', d: circlePath(212, 158, 7), strokeWidth: 1.8 },
+      { step: 1, kind: 'ink', d: circlePath(184, 184, 4.8), strokeWidth: 1.7 },
+      { step: 1, kind: 'ink', d: circlePath(186, 300, 9), strokeWidth: 1.9 },
+      { step: 1, kind: 'ink', d: circlePath(184, 384, 5.5), strokeWidth: 1.8 },
+      // Near ball-joints (foreground, full size)
+      { step: 1, kind: 'ink', d: circlePath(128, 112, 9.5), strokeWidth: 2 },
+      { step: 1, kind: 'ink', d: circlePath(116, 174, 7.5), strokeWidth: 2 },
+      { step: 1, kind: 'ink', d: circlePath(122, 232, 5.2), strokeWidth: 1.9 },
+      { step: 1, kind: 'ink', d: circlePath(140, 308, 9.8), strokeWidth: 2 },
+      { step: 1, kind: 'ink', d: circlePath(136, 396, 6), strokeWidth: 1.9 },
+
+      // Step 2: Overlapping 3/4 torso, far arm & leg behind, near arm & leg in front
+      // Far arm behind torso
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 193 106 C 204 122 212 138 218 154 M 184 116 C 194 132 200 146 206 160'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 218 162 C 208 173 196 182 186 188 M 206 156 C 198 165 190 173 182 179'
+      },
+      // Far leg (stepped slightly back & higher on page)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 188 198 C 196 230 197 264 194 296 M 166 222 C 170 250 174 276 178 296'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 194 304 C 198 316 199 326 198 332 C 195 350 192 368 189 381 M 178 304 C 176 326 177 354 179 382'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 179 387 L 178 408 C 184 412 204 412 211 407 C 208 398 198 392 189 387'
+      },
+      // Torso shoulder slope, far chest then near overlapping chest
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 144 101 Q 134 103 126 106 M 165 102 Q 176 102 186 104'
+      },
+      { step: 2, kind: 'ink', d: circlePath(177, 134, 12.5), strokeWidth: 1.8 },
+      { step: 2, kind: 'ink', d: circlePath(152, 136, 14), fill: '#fffdf8', strokeWidth: 1.9 },
+      { step: 2, kind: 'ink', d: 'M 138 148 Q 164 140 186 146', strokeWidth: 1.7 },
+      // 3/4 boxy-heart waist & turned pelvic brief
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 138 146 C 140 158 142 166 142 174 L 166 180 L 180 170 C 182 162 184 154 186 144'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 142 174 C 133 184 128 192 128 202 Q 148 210 160 224 L 169 222 Q 178 210 188 198 C 188 188 184 178 180 170'
+      },
+      // Far hand peeking cleanly on right hip
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 183 180 C 176 180 172 186 175 193 C 178 198 186 199 190 194',
+        fill: '#fffdf8',
+        strokeWidth: 1.8
+      },
+      // Near leg (foreground, lower on ground)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 128 202 C 122 234 124 270 131 304 M 160 224 C 158 254 154 282 149 305'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 131 312 C 125 324 122 334 123 340 C 126 358 128 376 130 392 M 148 313 C 150 334 146 364 142 393'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 130 399 L 128 421 C 136 426 158 425 166 420 C 162 411 152 404 142 399'
+      },
+      // Near arm (foreground, gently curved forward)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 119 114 C 115 136 112 156 109 173 M 136 118 C 131 140 127 158 123 175'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 109 178 C 110 198 113 216 117 231 M 123 178 C 126 198 127 216 127 231'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 117 236 C 114 248 116 260 121 269 C 126 274 132 273 133 266 C 134 259 133 250 129 242 M 127 236 C 133 243 135 253 131 259',
+        fill: '#fffdf8'
+      },
+      // Subtle collarbone & torso twist detail
       {
         step: 2,
         kind: 'detail',
-        d: 'M 118 114 Q 114 100 120 96 Q 128 102 134 112 M 174 112 Q 182 100 188 98 Q 191 104 186 116',
-        strokeWidth: 1.3
+        d: 'M 142 114 Q 154 117 162 115 M 168 114 Q 176 114 182 112 M 166 146 L 166 178',
+        strokeWidth: 1.15,
+        opacity: 0.58
       },
+
+      // Step 3: 3D depth shading (far side darker) & bright front-edge highlights
       {
-        step: 6,
-        kind: 'detail',
-        d: 'M 148 118 L 147 127 M 154 116 L 154 128 M 160 118 L 161 127 M 224 124 Q 222 136 226 144 M 238 125 Q 236 138 242 146 M 252 130 Q 250 142 256 150',
-        strokeWidth: 1.5,
-        opacity: 0.72
-      },
-      // Fluffy cloud silhouette wrapping gently around the kitten
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 110 172 C 86 168 74 188 80 204 C 60 210 60 242 88 248 C 100 262 136 264 158 254 C 180 266 224 266 246 254 C 270 264 304 260 314 246 C 340 238 338 204 314 198 C 318 180 302 164 282 168'
-      },
-      {
-        step: 7,
-        kind: 'detail',
-        d: 'M 98 202 Q 112 212 126 204 M 180 206 Q 190 212 198 208 M 268 208 Q 284 216 298 204',
-        strokeWidth: 1.4,
-        opacity: 0.65
-      },
-      // Crescent moon, kawaii 4-point sparkles & tiny sleepy "z z"
-      {
-        step: 8,
-        kind: 'ink',
-        d: 'M 328 46 C 310 50 302 68 310 84 C 318 98 338 100 348 88 C 334 90 322 82 320 68 C 318 58 322 50 328 46 Z',
-        strokeWidth: 1.8
-      },
-      {
-        step: 8,
-        kind: 'ink',
-        d: 'M 72 62 Q 74 74 84 76 Q 74 78 72 90 Q 70 78 60 76 Q 70 74 72 62 Z M 248 48 Q 250 56 258 58 Q 250 60 248 68 Q 246 60 238 58 Q 246 56 248 48 Z M 346 126 Q 348 132 354 134 Q 348 136 346 142 Q 344 136 338 134 Q 344 132 346 126 Z',
-        strokeWidth: 1.6
-      },
-      {
-        step: 8,
-        kind: 'detail',
-        d: 'M 206 94 L 216 94 L 206 104 L 216 104 M 222 78 L 230 78 L 222 86 L 230 86',
-        strokeWidth: 1.4,
-        opacity: 0.72
-      },
-      // Cloud underside shadow, kitten contact shadow, soft fur shading, blush & highlights
-      {
-        step: 9,
+        step: 3,
         kind: 'shade',
-        d: 'M 74 226 C 78 242 96 254 136 256 C 166 256 184 264 218 262 C 254 260 296 258 318 242 C 330 232 330 218 324 214 C 314 234 280 246 246 242 C 222 252 178 252 156 242 C 126 248 92 244 74 226 Z',
-        fill: '#94a3b8',
-        opacity: 0.44,
-        soft: true
-      },
-      {
-        step: 9,
-        kind: 'shade',
-        d: ellipsePath(206, 208, 76, 12),
-        fill: '#475569',
-        opacity: 0.28,
-        soft: true
-      },
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 196 154 C 218 144 256 150 276 178 C 274 196 256 202 224 198 C 206 196 196 182 196 154 Z',
+        d: 'M 188 198 C 196 230 197 264 194 296 L 178 296 C 174 276 170 250 166 222 Z M 194 304 C 198 316 199 326 198 332 C 195 350 192 368 189 381 L 179 382 C 177 354 176 326 178 304 Z',
         fill: '#64748b',
-        opacity: 0.2,
+        opacity: 0.24,
         soft: true
       },
       {
-        step: 9,
+        step: 3,
         kind: 'shade',
-        d: ellipsePath(122, 162, 8, 4.5) + ' ' + ellipsePath(184, 162, 8, 4.5),
-        fill: '#f472b6',
+        d: 'M 166 142 L 186 146 C 184 156 182 164 180 170 L 166 180 Z M 166 180 L 180 170 C 184 178 188 188 188 198 Q 178 210 169 222 L 160 224 Z',
+        fill: 'url(#g-lr-soft)',
+        opacity: 0.34,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 143 82 Q 154 91 162 90 L 165 103 Q 154 105 144 102 Z',
+        fill: 'url(#g-tb-soft)',
+        opacity: 0.36,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 144 212 L 160 224 C 158 254 154 282 149 305 L 140 299 C 142 270 144 240 144 212 Z M 142 314 L 148 313 C 150 334 146 364 142 393 L 136 388 C 139 362 141 336 142 314 Z',
+        fill: 'url(#g-lr-soft)',
         opacity: 0.28,
         soft: true
       },
       {
-        step: 9,
+        step: 3,
         kind: 'shade',
-        d: 'M 328 46 C 310 50 302 68 310 84 C 318 98 338 100 348 88 C 334 90 322 82 320 68 C 318 58 322 50 328 46 Z',
-        fill: '#cbd5e1',
-        opacity: 0.45
+        d:
+          circlePath(128, 112, 9) +
+          ' ' +
+          circlePath(186, 108, 7.5) +
+          ' ' +
+          circlePath(140, 308, 9.3) +
+          ' ' +
+          circlePath(186, 300, 8.5),
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.3
       },
-      // Crisp eraser highlights on top cloud puffs & kitten crown
       {
-        step: 10,
-        kind: 'highlight',
-        d: 'M 86 192 Q 96 178 108 180 M 292 178 Q 306 176 312 190 M 140 120 Q 154 114 168 120 M 216 126 Q 242 122 264 136',
-        strokeWidth: 2.8,
-        opacity: 0.9,
+        step: 3,
+        kind: 'shade',
+        d: ellipsePath(148, 424, 24, 4.5) + ' ' + ellipsePath(194, 410, 22, 4),
+        fill: '#475569',
+        opacity: 0.24,
         soft: true
       },
       {
-        step: 10,
+        step: 3,
         kind: 'highlight',
-        d: circlePath(72, 76, 3.2) + ' ' + circlePath(248, 58, 2.5),
-        fill: '#ffffff',
-        opacity: 0.95
+        d: 'M 134 44 C 132 52 133 60 136 68 M 144 130 Q 150 125 156 127 M 130 232 C 128 258 130 280 134 298 M 128 338 C 129 356 131 372 133 386',
+        strokeWidth: 2.1,
+        opacity: 0.88,
+        soft: true
       }
     ]
   },
   {
-    id: 'n7-perrito-corgi-heartopia',
+    id: 'n7-cuerpo-perfil',
     levelId: 'nivel-7',
     order: 26,
-    title: 'Perrito Corgi Esponjoso con Pañuelo',
-    subtitle: 'Orejas grandes expresivas, hocico 3D, pechito peludo y pliegues de pañuelo',
-    emoji: '🐶',
-    category: 'mascotas',
+    title: 'Cuerpo Entero de Perfil',
+    subtitle: 'Columna en curva "S", línea de plomada de oreja a tobillo y ritmo natural de piernas',
+    emoji: '📏',
+    category: 'angulos-cuerpo',
     difficulty: 'Intermedio',
-    durationMinutes: 13,
-    materials: ['Lápiz HB y 2B', 'Goma moldeable', 'Difumino', 'Hoja de dibujo'],
+    durationMinutes: 15,
+    materials: ['Lápices HB y 2B', 'Goma moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 320 440',
     steps: [
       {
-        title: 'Cabeza, hocico y ejes',
-        instruction: 'Trazá el círculo de la cabeza, la cruz y el óvalo del hocico.',
+        title: 'Línea de plomada y columna en curva "S"',
+        instruction:
+          'Con HB muy suave trazá una línea vertical perfecta ("plomada"): pasa por la oreja, el hombro, la cadera y llega al tobillo para que el cuerpo no parezca caerse. Dibujá al lado la curva suave en "S" de la espalda y el ritmo contrario de la pierna.',
+        tip: 'Un cuerpo de perfil NUNCA es un palo recto: la espalda entra en la cintura, la cadera sale atrás y la pantorrilla equilibra hacia atrás.',
         action: 'suave'
       },
       {
-        title: 'Guías de orejas y cuerpo',
-        instruction: 'Sumá dos triángulos grandes para las orejas y el óvalo del cuerpo.',
-        tip: 'Las orejas del Corgi son casi tan altas como su cabeza.',
-        action: 'suave'
-      },
-      {
-        title: 'Orejas grandes y cachetes',
-        instruction: 'Redondeá las orejas con su pliegue interno y marcá los cachetes peludos.',
+        title: 'Cabeza de perfil y bolitas alineadas en equilibrio',
+        instruction:
+          'Definí el perfil anime clásico mirando a la derecha: frente redondita, naricita delicada, labios suaves, mentón y oreja justo sobre la plomada. Ubicá las bolitas de hombro, codo (apenas atrás), muñeca (apenas adelante), rodilla y tobillo.',
+        tip: 'Fijate que el cuello se inclina muy suavemente hacia adelante: ese detalle chiquito hace que la postura se vea súper natural.',
         action: 'normal'
       },
       {
-        title: 'Ojitos brillantes y cejas',
-        instruction: 'Dibujá los dos ojos redondos oscuros y las cejitas ovaladas arriba.',
-        action: 'normal'
-      },
-      {
-        title: 'Nariz, sonrisa y pelaje',
-        instruction: 'Agregá la nariz en botón, la sonrisa con lengüita y la marca del pelaje.',
-        action: 'normal'
-      },
-      {
-        title: 'Pañuelo con nudo y pliegues',
-        instruction: 'Envolvé el cuello con el pañuelo, el pico con pliegues y el nudito.',
-        tip: 'Los pliegues salen desde el cuello y se abren hacia la punta.',
-        action: 'normal'
-      },
-      {
-        title: 'Pechito esponjoso',
-        instruction: 'Dibujá el mechón peludo del pecho asomando debajo del pañuelo.',
-        action: 'normal'
-      },
-      {
-        title: 'Patitas delanteras cortas',
-        instruction: 'Trazá las dos patitas cortitas y firmes apoyadas al frente.',
-        action: 'normal'
-      },
-      {
-        title: 'Lomo, pata trasera y colita',
-        instruction: 'Cerrá la espalda redondita, la pata de atrás, la cola pompón y los deditos.',
-        action: 'normal'
-      },
-      {
-        title: 'Sombreado del pelaje',
-        instruction: 'Sombreá orejas, frente y lomo dejando blancos el hocico y el pecho.',
-        tip: 'Ese contraste bicolor crea el look clásico de Corgi.',
+        title: 'Contorno de torso, brazo relajado y pierna en "S"',
+        instruction:
+          'Envolvé el torso con el pecho suave adelante y la curva en "S" de la espalda atrás. Conectá el brazo relajado cayendo por el costado (tapando apenas la cintura) y dibujá la pierna: muslo hacia adelante, pantorrilla marcada hacia atrás y pie en cuña.',
+        tip: 'El truco de las piernas de perfil es el ritmo "S": el frente del muslo empuja suave hacia adelante y la pantorrilla responde hacia atrás.',
         action: 'firme'
       },
       {
-        title: 'Sombras de apoyo y rubor',
-        instruction: 'Pintá suave el pañuelo, su sombra en el pecho, el piso y el rubor.',
-        action: 'firme'
-      },
-      {
-        title: 'Brillos en ojos y nariz',
-        instruction: 'Levantá los destellos blancos en los ojos y el brillo de la nariz.',
+        title: 'Volumen de perfil, sombra en el piso y brillos frontales',
+        instruction:
+          'Sombreá suavemente la parte trasera de la cabeza, espalda, glúteos y pantorrilla, y marcá una sombrita sutil de la otra pierna apenas asomada. Levantá con goma una luz fina a lo largo del frente iluminado.',
+        tip: 'Asomar apenitas el borde del otro pie o pierna detrás le da al perfil muchísima más estabilidad y realismo.',
         action: 'goma'
       }
     ],
+    annotations: [
+      {
+        step: 0,
+        targetX: 156,
+        targetY: 42,
+        labelX: 112,
+        labelY: 36,
+        text: 'Plomada\nvertical',
+        align: 'end'
+      },
+      {
+        step: 0,
+        targetX: 141,
+        targetY: 162,
+        labelX: 108,
+        labelY: 154,
+        text: 'Curva S\nespalda',
+        align: 'end'
+      },
+      {
+        step: 2,
+        targetX: 168,
+        targetY: 256,
+        labelX: 202,
+        labelY: 246,
+        text: 'Brazo con\ncurva',
+        align: 'start'
+      },
+      {
+        step: 2,
+        targetX: 138,
+        targetY: 340,
+        labelX: 108,
+        labelY: 336,
+        text: 'Pantorrilla\natrás',
+        align: 'end'
+      }
+    ],
     strokes: [
-      // Construction guides (head, 3D snout oval, big ear triangles, sitting body)
-      { step: 0, kind: 'guide', d: circlePath(188, 108, 46), hideFromStep: 10 },
-      { step: 0, kind: 'guide', d: ellipsePath(188, 126, 22, 16), hideFromStep: 10 },
-      { step: 0, kind: 'guide', d: 'M 188 58 L 188 156 M 142 108 L 234 108', hideFromStep: 6 },
-      { step: 1, kind: 'guide', d: 'M 146 82 L 116 28 L 166 66 M 210 66 L 260 28 L 230 82', hideFromStep: 6 },
-      { step: 1, kind: 'guide', d: ellipsePath(214, 206, 62, 50), hideFromStep: 10 },
-      // Expressive big Corgi ears, fluffy cheeks, eyes, 3D snout, smile & coat mask
+      // Step 0: Vertical plumb line (ear -> shoulder -> hip -> ankle) & S-curve spine + leg rhythm
+      { step: 0, kind: 'guide', d: 'M 156 18 L 156 428', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: ellipsePath(152, 54, 27, 26), hideFromStep: 2 },
       {
-        step: 2,
-        kind: 'ink',
-        d: 'M 146 84 C 128 64 114 40 120 30 C 128 22 152 44 166 66 Q 188 60 210 66 C 224 44 248 22 256 30 C 262 40 248 64 230 84'
+        step: 0,
+        kind: 'guide',
+        d: 'M 148 84 Q 154 100 140 132 Q 134 156 144 176 Q 148 188 136 212',
+        hideFromStep: 3
       },
+      {
+        step: 0,
+        kind: 'guide',
+        d: 'M 154 112 L 147 174 L 158 232 M 154 206 Q 164 256 158 308 Q 148 352 156 394',
+        hideFromStep: 2
+      },
+      {
+        step: 0,
+        kind: 'guide',
+        d: 'M 122 112 L 194 112 M 126 174 L 186 174 M 126 308 L 190 308 M 124 422 L 204 422',
+        hideFromStep: 3
+      },
+
+      // Step 1: Classic anime profile head, neck & plumb-aligned ball-joints
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 138 78 C 124 68 122 48 133 35 C 145 24 166 26 176 40 C 179 46 179 54 177 60 L 183 67 Q 183 70 177 71 L 179 75 L 176 77 L 178 81 Q 177 86 173 88 Q 162 88 152 80'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 152 60 C 146 60 146 72 153 73',
+        strokeWidth: 1.8
+      },
+      {
+        step: 1,
+        kind: 'detail',
+        d: 'M 154 62 L 180 62',
+        strokeWidth: 1.2,
+        opacity: 0.65
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 139 78 Q 142 92 140 104 M 164 88 Q 165 98 168 106'
+      },
+      // Plumb-aligned ball joints (shoulder, elbow, wrist, knee, ankle)
+      { step: 1, kind: 'ink', d: circlePath(154, 112, 9.5), strokeWidth: 2 },
+      { step: 1, kind: 'ink', d: circlePath(147, 174, 7.5), strokeWidth: 2 },
+      { step: 1, kind: 'ink', d: circlePath(158, 232, 5.2), strokeWidth: 1.9 },
+      { step: 1, kind: 'ink', d: circlePath(158, 308, 9.5), strokeWidth: 2 },
+      { step: 1, kind: 'ink', d: circlePath(156, 394, 6), strokeWidth: 1.9 },
+
+      // Step 2: S-curve torso, side-profile leg rhythm, wedge foot & foreground relaxed arm
+      // Subtle far-leg edge behind for stability
       {
         step: 2,
         kind: 'detail',
-        d: 'M 144 76 C 134 62 126 46 128 40 C 136 42 148 56 156 68 M 232 76 C 242 62 250 46 248 40 C 240 42 228 56 220 68',
-        strokeWidth: 1.5
+        d: 'M 176 232 C 181 262 178 288 171 308 M 170 322 L 166 392 M 166 398 L 196 416 C 194 420 184 420 174 420',
+        strokeWidth: 1.35,
+        opacity: 0.5
+      },
+      // Back & front torso contours
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 140 104 C 132 122 132 144 140 162 C 144 170 144 176 142 182 C 130 194 128 210 134 224'
       },
       {
         step: 2,
         kind: 'ink',
-        d: 'M 146 84 C 132 96 128 116 138 128 C 142 136 148 142 156 146 M 230 84 C 244 96 248 116 238 128 C 234 136 228 142 220 146'
+        d: 'M 168 106 C 174 116 184 126 183 138 C 182 148 174 152 170 152 C 168 164 169 174 172 188 C 175 200 175 212 172 224'
       },
-      // Cute cheek fur tufts
+      // Side pelvic brief band
       {
         step: 2,
         kind: 'detail',
-        d: 'M 134 116 L 128 122 L 136 126 M 242 116 L 248 122 L 240 126',
-        strokeWidth: 1.5
+        d: 'M 142 182 Q 158 186 172 184 M 134 224 Q 152 214 172 222',
+        strokeWidth: 1.4,
+        opacity: 0.72
       },
-      // Sparkly eyes + classic Corgi eyebrows
-      { step: 3, kind: 'ink', d: circlePath(162, 108, 9.5), fill: '#1e293b' },
-      { step: 3, kind: 'ink', d: circlePath(214, 108, 9.5), fill: '#1e293b' },
+      // Profile thigh & knee-to-ankle S-rhythm (front quad forward, back calf swept back!)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 172 220 C 178 250 176 280 167 304 M 134 224 C 135 256 143 284 148 306'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 167 314 C 166 342 164 368 162 390 M 149 314 C 142 326 137 336 138 344 C 142 362 146 376 150 390'
+      },
+      // Profile wedge foot pointing right
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 150 398 C 145 406 144 416 146 421 L 190 422 C 193 418 190 412 182 409 L 162 397'
+      },
+      // Profile arm with soft cream mask so it overlaps the waist cleanly
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 146 116 C 142 136 140 156 140 173 L 154 173 C 157 156 160 136 162 116',
+        fill: '#fffdf8'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 141 178 C 144 198 148 216 153 231 L 163 230 C 160 214 157 196 154 178',
+        fill: '#fffdf8'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 153 236 C 151 248 153 262 158 270 C 163 275 169 272 169 264 C 169 255 167 244 163 236 M 162 240 C 168 247 169 256 165 262',
+        fill: '#fffdf8'
+      },
+      // Re-draw elbow & wrist rings cleanly above arm fill
+      { step: 2, kind: 'ink', d: circlePath(147, 174, 7.5), strokeWidth: 1.9 },
+      { step: 2, kind: 'ink', d: circlePath(158, 232, 5.2), strokeWidth: 1.8 },
+
+      // Step 3: Back-side graphite shading & front rim highlights
       {
         step: 3,
+        kind: 'shade',
+        d: 'M 138 78 C 124 68 122 48 133 35 C 140 28 150 26 156 28 C 144 38 140 58 146 78 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.36,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 140 104 C 132 122 132 144 140 162 C 144 170 144 176 142 182 C 130 194 128 210 134 224 L 148 220 C 144 202 146 184 150 166 C 146 144 146 122 150 104 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.36,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 134 224 C 135 256 143 284 148 306 L 156 300 C 152 276 148 250 148 224 Z M 149 314 C 142 326 137 336 138 344 C 142 362 146 376 150 390 L 156 386 C 154 366 152 340 154 314 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.36,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d:
+          circlePath(154, 112, 9) +
+          ' ' +
+          circlePath(147, 174, 7) +
+          ' ' +
+          circlePath(158, 308, 9) +
+          ' ' +
+          circlePath(156, 394, 5.5),
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.32
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: ellipsePath(168, 423, 36, 5),
+        fill: '#475569',
+        opacity: 0.24,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'highlight',
+        d: 'M 173 42 C 176 48 176 54 174 58 M 177 124 C 180 130 180 138 176 144 M 172 238 C 174 260 172 280 167 296 M 164 328 C 164 348 162 366 160 382',
+        strokeWidth: 2,
+        opacity: 0.88,
+        soft: true
+      }
+    ]
+  },
+  {
+    id: 'n7-cuerpo-espalda',
+    levelId: 'nivel-7',
+    order: 27,
+    title: 'Cuerpo Entero de Espalda (Mirando Atrás)',
+    subtitle: 'Omóplatos sutiles, columna central, cabeza girada sobre el hombro y ritmo posterior',
+    emoji: '🦋',
+    category: 'angulos-cuerpo',
+    difficulty: 'Avanzado',
+    durationMinutes: 16,
+    materials: ['Lápices HB y 2B', 'Goma moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 320 440',
+    steps: [
+      {
+        title: 'Eje de columna, hombros y giro de cabeza',
+        instruction:
+          'Con HB muy suave trazá la línea central de la columna y las barras horizontales de hombros, cintura, cadera, rodillas y tobillos. Ubicá la esfera de la cabeza girada ligeramente hacia la derecha para mirar por sobre el hombro.',
+        tip: 'Girar la cabeza hacia un costado cuando el cuerpo está de espalda vuelve la pose súper expresiva y elegante.',
+        action: 'suave'
+      },
+      {
+        title: 'Cabeza mirando atrás y bolitas articulares',
+        instruction:
+          'Dibujá la nuca redondeada, la mejilla y el mentón asomando hacia la derecha con la orejita visible. Colocá las 10 bolitas articulares: hombros, codos (el derecho doblado a la cadera), muñecas, rodillas y tobillos.',
+        tip: 'Desde atrás la nuca tapa gran parte de la mandíbula: solo se asoma una curva suave de la mejilla mirando hacia el costado.',
+        action: 'normal'
+      },
+      {
+        title: 'Omóplatos, espalda, brazos y piernas desde atrás',
+        instruction:
+          'Uní el cuello con los hombros y marcá la línea suave de la columna junto a dos curvas sutiles para los omóplatos. Cerrá la cintura fina, la espalda de la cadera, los brazos, el pliegue horizontal detrás de cada rodilla, las pantorrillas y los talones.',
+        tip: 'Detrás de las rodillas no se ve la rótula redonda sino un pliegue suavecito, y los gemelos bajan afinándose hasta el tendón de Aquiles.',
+        action: 'firme'
+      },
+      {
+        title: 'Sombreado dorsal, volumen de pantorrillas y luces',
+        instruction:
+          'Sombreá suavemente el hueco de la columna, debajo de los omóplatos, el borde inferior de la cadera y la cara derecha de las piernas. Levantá con goma luces livianas sobre el hombro izquierdo y las pantorrillas.',
+        tip: 'Usar trazos de sombra muy suaves en la espalda mantiene la anatomía femenina delicada y fiel al estilo anime.',
+        action: 'goma'
+      }
+    ],
+    annotations: [
+      {
+        step: 1,
+        targetX: 184,
+        targetY: 70,
+        labelX: 212,
+        labelY: 46,
+        text: 'Mirando\natrás',
+        align: 'start'
+      },
+      {
+        step: 2,
+        targetX: 176,
+        targetY: 132,
+        labelX: 222,
+        labelY: 112,
+        text: 'Omóplatos',
+        align: 'start'
+      },
+      {
+        step: 2,
+        targetX: 158,
+        targetY: 156,
+        labelX: 88,
+        labelY: 148,
+        text: 'Línea de\ncolumna',
+        align: 'end'
+      },
+      {
+        step: 2,
+        targetX: 190,
+        targetY: 308,
+        labelX: 222,
+        labelY: 302,
+        text: 'Pliegue\nrodilla',
+        align: 'start'
+      }
+    ],
+    strokes: [
+      // Step 0: Spine centerline, proportion bars, stick axes for back pose
+      { step: 0, kind: 'guide', d: 'M 160 18 L 160 428', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(158, 54, 28), hideFromStep: 2 },
+      {
+        step: 0,
+        kind: 'guide',
+        d: 'M 106 110 L 214 110 M 118 172 L 202 172 M 114 222 L 206 222 M 108 308 L 212 308 M 102 392 L 218 392',
+        hideFromStep: 3
+      },
+      {
+        step: 0,
+        kind: 'guide',
+        d: 'M 120 110 L 106 174 L 96 232 M 200 110 L 232 158 L 194 184 M 136 206 L 130 308 L 120 392 M 184 206 L 190 308 L 194 392',
+        hideFromStep: 2
+      },
+
+      // Step 1: Head turned 3/4 over right shoulder + 10 ball-joints
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 142 78 C 132 70 129 56 132 44 C 137 30 152 24 168 27 C 181 30 188 42 187 57 C 187 68 184 79 178 86 L 170 89 C 165 86 162 82 162 76'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 161 60 C 154 60 154 72 162 73',
+        strokeWidth: 1.8
+      },
+      {
+        step: 1,
         kind: 'detail',
-        d: ellipsePath(164, 91, 5.5, 3) + ' ' + ellipsePath(212, 91, 5.5, 3),
+        d: 'M 140 76 Q 152 84 162 78',
         strokeWidth: 1.3,
         opacity: 0.72
       },
-      // 3D button nose, smile & tiny happy tongue
+      { step: 1, kind: 'ink', d: 'M 148 80 L 148 100 M 168 86 L 170 100' },
+      // 10 Ball-joints
+      { step: 1, kind: 'ink', d: circlePath(120, 110, 9.5), strokeWidth: 1.9 },
+      { step: 1, kind: 'ink', d: circlePath(200, 110, 9.5), strokeWidth: 1.9 },
+      { step: 1, kind: 'ink', d: circlePath(106, 174, 7.5), strokeWidth: 1.9 },
+      { step: 1, kind: 'ink', d: circlePath(232, 158, 7.5), strokeWidth: 1.9 },
+      { step: 1, kind: 'ink', d: circlePath(96, 232, 5.2), strokeWidth: 1.8 },
+      { step: 1, kind: 'ink', d: circlePath(194, 184, 5.2), strokeWidth: 1.8 },
+      { step: 1, kind: 'ink', d: circlePath(130, 308, 9.8), strokeWidth: 1.9 },
+      { step: 1, kind: 'ink', d: circlePath(190, 308, 9.8), strokeWidth: 1.9 },
+      { step: 1, kind: 'ink', d: circlePath(120, 392, 6), strokeWidth: 1.9 },
+      { step: 1, kind: 'ink', d: circlePath(194, 392, 6), strokeWidth: 1.9 },
+
+      // Step 2: Back torso, subtle shoulder blades, spine, arms, legs from behind & heels
       {
-        step: 4,
+        step: 2,
         kind: 'ink',
-        d: 'M 180 117 Q 188 112 196 117 Q 197 125 188 128 Q 179 125 180 117 Z',
-        fill: '#1e293b',
-        strokeWidth: 1.4
+        d: 'M 148 99 Q 134 101 120 106 M 170 99 Q 186 101 200 106'
       },
       {
-        step: 4,
+        step: 2,
         kind: 'ink',
-        d: 'M 173 130 Q 180 137 188 131 Q 196 137 203 130',
+        d: 'M 130 120 C 132 142 136 158 140 172 C 131 182 125 192 125 204 C 126 214 142 226 160 220 C 178 226 194 214 195 204 C 195 192 189 182 180 172 C 184 158 188 142 190 120'
+      },
+      // Curved spine line, subtle shoulder blades (omóplatos) & lower back waist cues
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 160 100 Q 158 140 160 180 M 160 198 L 160 220',
+        strokeWidth: 1.4,
+        opacity: 0.72
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 135 118 Q 148 134 146 146 M 185 118 Q 172 134 174 146 M 150 184 Q 160 188 170 184',
+        strokeWidth: 1.35,
+        opacity: 0.72
+      },
+      // Left arm (relaxed hanging, back view)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 111 112 C 107 134 103 154 99 172 M 128 118 C 124 138 118 156 113 174'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 99 176 C 94 196 92 214 91 231 M 113 176 C 110 196 105 214 101 232'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 91 236 C 85 247 84 260 88 270 C 92 275 99 275 103 269 C 106 263 107 254 105 246 C 104 242 103 238 101 236'
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 102 246 C 107 250 108 256 104 260',
+        strokeWidth: 1.25,
+        opacity: 0.72
+      },
+      // Right bent arm (hand resting on back of hip)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 208 106 C 220 122 230 138 238 154 M 194 118 C 204 134 214 148 225 162'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 239 162 C 228 174 212 184 198 190 M 225 156 C 214 166 204 174 192 180'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 192 180 C 183 180 178 186 180 194 C 182 200 190 202 197 198 C 201 195 202 189 198 184',
+        fill: '#fffdf8'
+      },
+      // Legs from behind: thighs, back-of-knee creases, sleek calves, Achilles & heels
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 125 204 C 117 236 117 270 121 304 M 156 222 C 151 254 144 282 139 305'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 195 204 C 203 236 203 270 199 304 M 164 222 C 169 254 176 282 181 305'
+      },
+      // Popliteal (back-of-knee) subtle creases
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 123 309 Q 130 305 137 309 M 183 309 Q 190 305 197 309',
+        strokeWidth: 1.4,
+        opacity: 0.78
+      },
+      // Calves from behind with crisp outer curve & Achilles hint
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 121 312 C 114 324 110 332 111 338 C 114 356 114 374 115 389 M 139 313 C 142 328 142 338 140 344 C 136 360 130 376 125 390'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 199 312 C 206 324 210 332 209 338 C 206 356 203 374 200 389 M 181 313 C 178 328 178 338 180 344 C 184 360 187 376 189 390'
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 126 350 L 121 388 M 192 350 L 194 388',
+        strokeWidth: 1.15,
+        opacity: 0.55
+      },
+      // Heels / wedge feet seen from behind
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 115 396 C 110 406 104 414 106 421 C 112 424 123 424 127 419 L 125 396'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 189 396 L 187 419 C 192 424 203 424 208 420 C 208 412 204 404 200 396'
+      },
+
+      // Step 3: Soft back-view graphite shading & highlights
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 164 28 C 178 31 187 42 187 57 C 187 68 184 79 178 86 L 166 84 C 172 68 172 46 164 28 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.34,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 160 102 L 190 120 C 188 142 184 158 180 172 C 189 182 195 192 195 204 C 194 214 178 226 160 220 Z',
+        fill: 'url(#g-lr-soft)',
+        opacity: 0.3,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 126 206 Q 144 222 160 218 Q 176 222 194 206 Q 180 226 160 223 Q 140 226 126 206 Z',
+        fill: '#475569',
+        opacity: 0.3,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 142 222 L 156 222 C 151 254 144 282 139 305 L 130 298 C 134 270 138 244 142 222 Z M 186 218 L 195 204 C 203 236 203 270 199 304 L 190 298 C 192 268 190 242 186 218 Z',
+        fill: 'url(#g-lr-soft)',
+        opacity: 0.3,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 131 314 L 139 313 C 142 328 142 338 140 344 C 136 360 130 376 125 390 L 120 386 C 125 362 129 338 131 314 Z M 195 314 L 199 312 C 206 324 210 332 209 338 C 206 356 203 374 200 389 L 194 386 C 196 360 196 336 195 314 Z',
+        fill: 'url(#g-lr-soft)',
+        opacity: 0.32,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d:
+          circlePath(120, 110, 9) +
+          ' ' +
+          circlePath(200, 110, 9) +
+          ' ' +
+          circlePath(130, 308, 9.3) +
+          ' ' +
+          circlePath(190, 308, 9.3),
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.3
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: ellipsePath(156, 424, 64, 6),
+        fill: '#475569',
+        opacity: 0.22,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'highlight',
+        d: 'M 139 40 C 136 50 137 60 142 70 M 136 126 C 137 142 140 154 143 164 M 124 236 C 122 258 122 278 125 296 M 118 334 C 119 354 120 370 120 382',
+        strokeWidth: 2,
+        opacity: 0.88,
+        soft: true
+      }
+    ]
+  },
+  {
+    id: 'n7-proporciones-variadas',
+    levelId: 'nivel-7',
+    order: 28,
+    title: 'Variaciones de Proporción (5,5 vs 6,5 Cabezas)',
+    subtitle: 'Comparativa lado a lado: canon juvenil dulce (5,5 cabezas) vs. canon estilizado (6,5 cabezas)',
+    emoji: '⚖️',
+    category: 'angulos-cuerpo',
+    difficulty: 'Avanzado',
+    durationMinutes: 16,
+    materials: ['Lápices HB y 2B', 'Regla (opcional)', 'Goma', 'Hoja de dibujo'],
+    viewBox: '0 0 400 340',
+    steps: [
+      {
+        title: 'Reglas de cabezas lado a lado sobre el mismo piso',
+        instruction:
+          'Con HB muy suave trazá una sola línea de piso abajo y dos ejes verticales: a la izquierda dividí la altura en 5,5 cabezas (canon juvenil súper tierno) y a la derecha en 6,5 cabezas (personaje anime más alto y estilizado).',
+        tip: 'Cambiar cuántas cabezas entran en el cuerpo te permite diseñar al instante chicas más jóvenes (5,5) o adolescentes altas (6,5) con exactamente el mismo método.',
+        action: 'suave'
+      },
+      {
+        title: 'Maniquí juvenil de 5,5 cabezas (cabeza grande)',
+        instruction:
+          'Sobre el eje izquierdo armá el maniquí juvenil: cabeza bien grande (ocupa casi 1/5,5 del alto), hombros apenas más anchos que la cabeza, torso "corazón-caja" compacto y piernas de unas 2,5 cabezas con todas sus bolitas articulares.',
+        tip: 'Fijate cómo en el canon de 5,5 cabezas la cadera cae justo a mitad del cuerpo: ¡eso crea esa silueta fresca y adorable!',
+        action: 'normal'
+      },
+      {
+        title: 'Maniquí estilizado de 6,5 cabezas (piernas largas)',
+        instruction:
+          'Sobre el eje derecho construí la versión de 6,5 cabezas: cabeza un poquito más chica en relación al total, cuello y cintura más esbeltos y piernas bien largas (¡3 cabezas enteras desde la cadera hasta el piso!).',
+        tip: 'Compará las dos figuras lado a lado: las bolitas articulares y las curvas son las mismas, lo que cambia es el ritmo de largos.',
+        action: 'firme'
+      },
+      {
+        title: 'Volumen en grafito y comparación final',
+        instruction:
+          'Sombreá suavemente ambos maniquíes del lado derecho, agregá las sombritas de apoyo sobre el piso común y levantá brillos con goma en los bordes iluminados para admirar el contraste de proporciones.',
+        tip: '¡Súper logro, Oli! Ahora elegís vos la altura y edad de cada personaje que inventes simplemente eligiendo su canon de cabezas.',
+        action: 'goma'
+      }
+    ],
+    annotations: [
+      {
+        step: 0,
+        targetX: 108,
+        targetY: 68,
+        labelX: 84,
+        labelY: 38,
+        text: '5,5\ncabezas',
+        align: 'end'
+      },
+      {
+        step: 1,
+        targetX: 98,
+        targetY: 250,
+        labelX: 78,
+        labelY: 244,
+        text: 'Piernas\n2,5 cab.',
+        align: 'end'
+      },
+      {
+        step: 0,
+        targetX: 295,
+        targetY: 48,
+        labelX: 318,
+        labelY: 34,
+        text: '6,5\ncabezas',
+        align: 'start'
+      },
+      {
+        step: 2,
+        targetX: 304,
+        targetY: 246,
+        labelX: 322,
+        labelY: 240,
+        text: 'Piernas\n3 cab.',
+        align: 'start'
+      }
+    ],
+    strokes: [
+      // Step 0: Shared ground line + vertical axes + 5.5-head ruler (left) vs 6.5-head ruler (right)
+      { step: 0, kind: 'guide', d: 'M 42 314 L 358 314', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 128 38 L 128 320 M 276 20 L 276 320', hideFromStep: 3 },
+      // Left 5.5-head horizontal ticks (unit = 48px: y = 50, 98, 146, 194, 242, 290, 314)
+      {
+        step: 0,
+        kind: 'guide',
+        d: 'M 86 50 L 172 50 M 86 98 L 172 98 M 86 146 L 172 146 M 86 194 L 172 194 M 86 242 L 172 242 M 86 290 L 172 290',
+        hideFromStep: 3
+      },
+      { step: 0, kind: 'guide', d: circlePath(128, 70, 20), hideFromStep: 2 },
+      // Right 6.5-head horizontal ticks (unit = 44px: y = 28, 72, 116, 160, 204, 248, 292, 314)
+      {
+        step: 0,
+        kind: 'guide',
+        d: 'M 232 28 L 320 28 M 232 72 L 320 72 M 232 116 L 320 116 M 232 160 L 320 160 M 232 204 L 320 204 M 232 248 L 320 248 M 232 292 L 320 292',
+        hideFromStep: 3
+      },
+      { step: 0, kind: 'guide', d: circlePath(276, 47, 18.5), hideFromStep: 2 },
+
+      // Step 1: Left Figure — Youthful 5.5-head anime mannequin (cx = 128, y = 50..314)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 108 70 C 108 58 117 50 128 50 C 139 50 148 58 148 70 C 148 80 145 88 139 93 L 128 98 L 117 93 C 111 88 108 80 108 70 Z',
         strokeWidth: 1.9
       },
       {
-        step: 4,
+        step: 1,
         kind: 'ink',
-        d: 'M 183 134 Q 188 146 193 134',
-        strokeWidth: 1.7
+        d: 'M 108 75 C 103 74 103 83 109 84 M 148 75 C 153 74 153 83 147 84',
+        strokeWidth: 1.5
       },
-      // Soft coat-blaze marking lines (separates fawn forehead from white snout)
+      { step: 1, kind: 'detail', d: 'M 128 62 L 128 86 M 118 76 L 138 76', strokeWidth: 1.1, opacity: 0.7 },
       {
-        step: 4,
-        kind: 'detail',
-        d: 'M 182 65 Q 178 94 166 114 Q 152 120 139 122 M 194 65 Q 198 94 210 114 Q 224 120 237 122',
-        strokeWidth: 1.2,
-        opacity: 0.52
-      },
-      // Bandana with 3D neck wrap & folds, fluffy chest ruff, plump body, short legs & puff tail
-      {
-        step: 5,
+        step: 1,
         kind: 'ink',
-        d: 'M 148 144 Q 188 164 228 144 L 232 155 Q 188 175 144 155 Z',
-        fill: '#fffdf8'
+        d: 'M 122 96 L 121 104 Q 111 106 101 109 M 134 96 L 135 104 Q 145 106 155 109',
+        strokeWidth: 1.8
       },
+      // Left figure ball-joints
       {
-        step: 5,
+        step: 1,
         kind: 'ink',
-        d: 'M 150 158 Q 168 182 188 194 Q 208 182 226 158',
-        fill: '#fffdf8'
+        d:
+          circlePath(101, 112, 6.5) +
+          ' ' +
+          circlePath(155, 112, 6.5) +
+          ' ' +
+          circlePath(92, 158, 5.2) +
+          ' ' +
+          circlePath(176, 146, 5.2) +
+          ' ' +
+          circlePath(86, 200, 3.8) +
+          ' ' +
+          circlePath(152, 166, 3.8) +
+          ' ' +
+          circlePath(108, 250, 7) +
+          ' ' +
+          circlePath(148, 250, 7) +
+          ' ' +
+          circlePath(102, 296, 4.5) +
+          ' ' +
+          circlePath(152, 296, 4.5),
+        strokeWidth: 1.6
       },
-      // Bandana side knot & cloth fold creases
+      // Left figure chest circles, boxy-heart waist & pelvic brief
+      { step: 1, kind: 'ink', d: circlePath(118, 129, 9.8) + ' ' + circlePath(138, 129, 9.8), strokeWidth: 1.5 },
+      { step: 1, kind: 'ink', d: 'M 109 138 Q 128 134 147 138', strokeWidth: 1.4 },
       {
-        step: 5,
+        step: 1,
         kind: 'ink',
-        d: 'M 229 148 C 238 144 248 142 250 150 C 244 154 236 154 231 154 M 231 154 C 242 156 248 162 244 168 C 238 166 232 162 228 158',
+        d: 'M 109 138 C 110 146 113 153 114 158 L 128 164 L 142 158 C 143 153 146 146 147 138',
         strokeWidth: 1.8
       },
       {
-        step: 5,
-        kind: 'detail',
-        d: 'M 174 166 Q 180 178 186 188 M 190 168 L 188 190 M 204 166 Q 198 178 191 188',
-        strokeWidth: 1.3,
-        opacity: 0.72
-      },
-      // Fluffy chest fur tufts peeking under the bandana
-      {
-        step: 6,
+        step: 1,
         kind: 'ink',
-        d: 'M 156 174 Q 152 192 164 202 Q 176 214 188 208 Q 200 214 212 202 Q 224 192 220 174'
+        d: 'M 114 158 C 108 166 104 173 104 180 Q 117 185 124 194 L 132 194 Q 139 185 152 180 C 152 173 148 166 142 158',
+        strokeWidth: 1.8
       },
+      // Left figure arms & hands
       {
-        step: 6,
-        kind: 'detail',
-        d: 'M 172 198 Q 178 206 184 202 M 194 202 Q 200 206 206 198',
-        strokeWidth: 1.3,
-        opacity: 0.65
-      },
-      // Short stubby Corgi front legs
-      {
-        step: 7,
+        step: 1,
         kind: 'ink',
-        d: 'M 156 196 C 150 218 150 242 154 256 C 156 264 176 264 178 254 C 180 242 178 224 178 212'
+        d: 'M 95 114 C 93 130 90 144 87 156 M 106 118 C 103 132 100 146 97 158 M 87 161 C 84 174 83 187 82 199 M 97 161 C 95 174 92 187 89 200',
+        strokeWidth: 1.7
       },
       {
-        step: 7,
+        step: 1,
         kind: 'ink',
-        d: 'M 198 212 C 198 224 196 242 198 254 C 200 264 220 264 222 256 C 226 242 224 218 220 198'
+        d: 'M 82 203 C 79 211 79 220 82 226 C 85 229 89 228 90 222 C 91 216 90 209 88 203',
+        strokeWidth: 1.6
       },
-      // Plump sitting loaf back, rounded haunch, hind paw & fluffy cloud-puff tail
       {
-        step: 8,
+        step: 1,
         kind: 'ink',
-        d: 'M 228 162 C 254 168 276 190 274 222 C 272 240 264 248 256 250'
+        d: 'M 161 110 C 168 121 175 132 180 143 M 151 118 C 158 129 164 139 171 149 M 180 149 C 173 157 163 164 154 169 M 171 145 C 164 152 158 158 150 163',
+        strokeWidth: 1.7
       },
       {
-        step: 8,
+        step: 1,
         kind: 'ink',
-        d: 'M 246 204 C 232 214 230 236 238 248 M 234 252 C 234 242 252 240 260 248 C 264 256 254 263 240 260 C 234 259 234 256 234 252 Z'
-      },
-      {
-        step: 8,
-        kind: 'ink',
-        d: 'M 272 194 C 292 186 302 202 292 216 C 296 226 284 234 270 226'
-      },
-      {
-        step: 8,
-        kind: 'detail',
-        d: 'M 161 255 L 161 262 M 169 255 L 169 262 M 205 255 L 205 262 M 213 255 L 213 262 M 244 253 L 244 260 M 251 252 L 252 259',
-        strokeWidth: 1.3
-      },
-      // Two-tone Corgi coat shading, bandana shadow, ground shadow & bright highlights
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 146 84 C 128 64 114 40 120 30 C 128 22 152 44 166 66 L 182 65 Q 178 94 166 114 Q 152 120 139 122 C 132 108 136 94 146 84 Z',
-        fill: '#94a3b8',
-        opacity: 0.34,
-        soft: true
-      },
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 230 84 C 248 64 262 40 256 30 C 248 22 224 44 210 66 L 194 65 Q 198 94 210 114 Q 224 120 237 122 C 244 108 240 94 230 84 Z',
-        fill: '#94a3b8',
-        opacity: 0.34,
-        soft: true
-      },
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 228 162 C 254 168 276 190 274 222 C 272 240 260 248 240 246 C 232 234 234 212 246 204 C 236 194 228 184 222 174 Z',
-        fill: '#64748b',
-        opacity: 0.3,
-        soft: true
-      },
-      // Bandana soft tone & cast shadow beneath bandana onto fluffy chest
-      {
-        step: 10,
-        kind: 'shade',
-        d: 'M 148 144 Q 188 164 228 144 L 226 158 Q 208 182 188 194 Q 168 182 150 158 Z',
-        fill: '#475569',
-        opacity: 0.24,
-        soft: true
-      },
-      {
-        step: 10,
-        kind: 'shade',
-        d: 'M 156 172 Q 174 190 188 198 Q 202 190 220 172 Q 206 196 188 206 Q 170 196 156 172 Z',
-        fill: '#334155',
-        opacity: 0.26,
-        soft: true
-      },
-      {
-        step: 10,
-        kind: 'shade',
-        d: ellipsePath(146, 126, 7.5, 4) + ' ' + ellipsePath(230, 126, 7.5, 4),
-        fill: '#f472b6',
-        opacity: 0.26,
-        soft: true
-      },
-      {
-        step: 10,
-        kind: 'shade',
-        d: ellipsePath(206, 264, 76, 11),
-        fill: '#334155',
-        opacity: 0.28,
-        soft: true
-      },
-      // Eye & nose specular highlights
-      {
-        step: 11,
-        kind: 'highlight',
-        d: circlePath(158, 104, 3.4) + ' ' + circlePath(166, 112, 1.6) + ' ' + circlePath(210, 104, 3.4) + ' ' + circlePath(218, 112, 1.6),
-        fill: '#ffffff',
-        opacity: 0.98
-      },
-      {
-        step: 11,
-        kind: 'highlight',
-        d: ellipsePath(185, 117, 3.2, 1.8),
-        fill: '#ffffff',
-        opacity: 0.92
-      }
-    ]
-  },
-  {
-    id: 'n7-conejito-pastel',
-    levelId: 'nivel-7',
-    order: 27,
-    title: 'Conejito Pastel con Orejas Caídas',
-    subtitle: 'Curvas de gravedad en orejas largas, cachetes suaves y patitas con corazón',
-    emoji: '🐰',
-    category: 'mascotas',
-    difficulty: 'Intermedio',
-    durationMinutes: 12,
-    materials: ['Lápiz HB y 2B', 'Goma moldeable', 'Lápices pastel (opcional)', 'Hoja de dibujo'],
-    steps: [
-      {
-        title: 'Cabeza y cuerpo en pera',
-        instruction: 'Dibujá con lápiz suave un óvalo para la cabeza y una pera para el cuerpo.',
-        action: 'suave'
-      },
-      {
-        title: 'Curvas de orejas y detalles',
-        instruction: 'Trazá dos curvas en "S" para las orejas y circulitos para corazón y cola.',
-        tip: 'Las orejas caídas suben un poquito en la raíz antes de caer.',
-        action: 'suave'
-      },
-      {
-        title: 'Orejas largas caídas',
-        instruction: 'Envolvé las guías para dar volumen a las orejas y marcá su pliegue.',
-        action: 'normal'
-      },
-      {
-        title: 'Cachetes y florcita',
-        instruction: 'Cerrá los cachetes redondos y sumá una florcita de cuatro pétalos.',
-        action: 'normal'
-      },
-      {
-        title: 'Ojitos grandes con pestañas',
-        instruction: 'Dibujá los dos ojos separados hacia los lados y agregá pestañitas.',
-        tip: 'Separar los ojos hacia los cachetes crea un aire más bebé.',
-        action: 'normal'
-      },
-      {
-        title: 'Nariz en "Y" y bigotes',
-        instruction: 'Agregá la nariz chiquita, la boquita en "Y" y cuatro bigotes finos.',
-        action: 'normal'
-      },
-      {
-        title: 'Cuerpo, corazón y patitas',
-        instruction: 'Definí el cuerpo, dibujá el corazón en el pecho y las patitas abrazándolo.',
-        tip: 'Superponer las patitas al borde del corazón da profundidad.',
-        action: 'normal'
-      },
-      {
-        title: 'Patas de atrás sentadas',
-        instruction: 'Dibujá las dos patas traseras redondeadas con sus líneas de deditos.',
-        action: 'normal'
-      },
-      {
-        title: 'Colita pompón y destellos',
-        instruction: 'Sumá la colita de algodón esponjosa a la derecha y dos chispitas.',
-        action: 'normal'
-      },
-      {
-        title: 'Sombras en orejas y cuerpo',
-        instruction: 'Sombreá suave el interior de las orejas, bajo el mentón y la colita.',
-        action: 'firme'
-      },
-      {
-        title: 'Rubor, pelitos y piso',
-        instruction: 'Pintá suave el corazón y el rubor, sumá sombra en el piso y pelitos.',
-        action: 'firme'
-      },
-      {
-        title: 'Brillos en ojos y corazón',
-        instruction: 'Levantá los brillos blancos en los ojos y un reflejo sobre el corazón.',
-        action: 'goma'
-      }
-    ],
-    strokes: [
-      // Head oval, pear body, S-curve gravity axes for lop ears, heart & cotton-tail guides
-      { step: 0, kind: 'guide', d: ellipsePath(196, 114, 48, 42), hideFromStep: 10 },
-      { step: 0, kind: 'guide', d: ellipsePath(196, 206, 48, 52), hideFromStep: 10 },
-      { step: 1, kind: 'guide', d: 'M 156 84 C 134 94 128 148 124 202 M 236 84 C 258 94 264 148 268 202', hideFromStep: 6 },
-      { step: 1, kind: 'guide', d: circlePath(196, 194, 22) + ' ' + circlePath(260, 230, 18), hideFromStep: 8 },
-      // Long lop ears following gravity curves, soft chubby cheeks, mini daisy, sparkly eyes & Y bunny nose
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 158 80 C 170 64 222 64 234 80'
-      },
-      // Left lop ear with gravity S-curve
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 158 80 C 132 82 116 116 108 156 C 102 184 108 208 128 208 C 144 208 150 184 148 156 C 146 136 148 118 153 102'
-      },
-      {
-        step: 2,
-        kind: 'detail',
-        d: 'M 122 186 C 122 162 128 134 142 108',
-        strokeWidth: 1.5,
-        opacity: 0.72
-      },
-      // Right lop ear with gravity S-curve
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 234 80 C 260 82 276 116 284 156 C 290 184 284 208 264 208 C 248 208 242 184 244 156 C 246 136 244 118 239 102'
-      },
-      {
-        step: 2,
-        kind: 'detail',
-        d: 'M 270 186 C 270 162 264 134 250 108',
-        strokeWidth: 1.5,
-        opacity: 0.72
-      },
-      // Soft rounded cheeks & chin
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 153 104 C 144 122 146 146 170 154 Q 196 160 222 154 C 246 146 248 122 239 104'
-      },
-      // Cute 4-petal mini flower near left ear root
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 150 76 C 144 68 152 62 156 70 C 162 64 168 72 160 78 C 166 84 158 90 154 82 C 146 88 140 80 150 76 Z',
+        d: 'M 150 163 C 144 163 141 168 143 173 C 145 177 150 178 154 175',
         fill: '#fffdf8',
         strokeWidth: 1.6
       },
-      { step: 3, kind: 'detail', d: circlePath(154, 76, 2.8), fill: '#64748b' },
-      // Big dreamy bunny eyes + delicate eyelashes
-      { step: 4, kind: 'ink', d: circlePath(172, 118, 9.2), fill: '#1e293b' },
-      { step: 4, kind: 'ink', d: circlePath(220, 118, 9.2), fill: '#1e293b' },
+      // Left figure legs, pointyish calves & wedge feet
       {
-        step: 4,
-        kind: 'detail',
-        d: 'M 164 112 L 158 109 M 162 116 L 156 115 M 228 112 L 234 109 M 230 116 L 236 115',
-        strokeWidth: 1.4
-      },
-      // Cute Y-shaped bunny nose & sweet whiskers
-      {
-        step: 5,
+        step: 1,
         kind: 'ink',
-        d: 'M 191 124 Q 196 121 201 124 Q 196 130 191 124 Z',
-        fill: '#1e293b',
-        strokeWidth: 1.3
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 196 129 L 196 135 M 186 138 Q 191 142 196 135 Q 201 142 206 138',
+        d: 'M 104 180 C 98 202 98 224 102 246 M 124 194 C 121 214 117 232 114 247 M 152 180 C 158 202 158 224 154 246 M 132 194 C 135 214 139 232 142 247',
         strokeWidth: 1.8
       },
       {
-        step: 5,
+        step: 1,
+        kind: 'ink',
+        d: 'M 102 253 C 98 260 95 266 96 270 C 98 279 98 287 99 294 M 114 254 C 115 266 111 281 106 294 M 154 253 C 158 260 161 266 160 270 C 158 279 156 287 155 294 M 142 254 C 141 266 144 281 148 294',
+        strokeWidth: 1.8
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 99 299 C 94 305 88 309 89 313 C 93 315 103 315 107 311 L 106 299 M 148 299 L 146 311 C 149 315 159 315 162 312 L 156 299',
+        strokeWidth: 1.8
+      },
+
+      // Step 2: Right Figure — Taller stylized 6.5-head anime mannequin (cx = 276, y = 28..314)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 257.5 47 C 257.5 36 265.5 28 276 28 C 286.5 28 294.5 36 294.5 47 C 294.5 56 292 63 286 68 L 276 72 L 266 68 C 260 63 257.5 56 257.5 47 Z',
+        strokeWidth: 1.9
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 257.5 52 C 253 51 253 59 258 60 M 294.5 52 C 299 51 299 59 294 60',
+        strokeWidth: 1.5
+      },
+      { step: 2, kind: 'detail', d: 'M 276 40 L 276 62 M 266 52 L 286 52', strokeWidth: 1.1, opacity: 0.7 },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 270 70 L 269 81 Q 258 83 246 87 M 282 70 L 283 81 Q 294 83 306 87',
+        strokeWidth: 1.8
+      },
+      // Right figure ball-joints
+      {
+        step: 2,
+        kind: 'ink',
+        d:
+          circlePath(246, 90, 6.5) +
+          ' ' +
+          circlePath(306, 90, 6.5) +
+          ' ' +
+          circlePath(236, 144, 5.2) +
+          ' ' +
+          circlePath(326, 130, 5.2) +
+          ' ' +
+          circlePath(230, 192, 3.8) +
+          ' ' +
+          circlePath(300, 152, 3.8) +
+          ' ' +
+          circlePath(256, 246, 7) +
+          ' ' +
+          circlePath(296, 246, 7) +
+          ' ' +
+          circlePath(250, 296, 4.5) +
+          ' ' +
+          circlePath(300, 296, 4.5),
+        strokeWidth: 1.6
+      },
+      // Right figure chest circles, longer sleek waist & pelvic brief
+      { step: 2, kind: 'ink', d: circlePath(266, 109, 9.8) + ' ' + circlePath(286, 109, 9.8), strokeWidth: 1.5 },
+      { step: 2, kind: 'ink', d: 'M 257 118 Q 276 114 295 118', strokeWidth: 1.4 },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 256 118 C 258 128 261 137 262 144 L 276 150 L 290 144 C 291 137 294 128 296 118',
+        strokeWidth: 1.8
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 262 144 C 256 152 252 160 252 168 Q 265 174 272 182 L 280 182 Q 287 174 300 168 C 300 160 296 152 290 144',
+        strokeWidth: 1.8
+      },
+      // Right figure arms & hands
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 240 92 C 237 110 234 126 231 142 M 251 96 C 248 114 244 128 241 144 M 231 147 C 228 162 227 177 226 191 M 241 147 C 239 162 236 177 233 192',
+        strokeWidth: 1.7
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 226 195 C 223 203 223 212 226 218 C 229 221 233 220 234 214 C 235 208 234 201 232 195',
+        strokeWidth: 1.6
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 312 88 C 319 101 325 114 330 127 M 302 96 C 309 109 315 121 321 133 M 330 133 C 322 142 312 150 302 156 M 321 129 C 314 137 306 144 298 149',
+        strokeWidth: 1.7
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 298 149 C 292 149 289 154 291 159 C 293 163 298 164 302 161',
+        fill: '#fffdf8',
+        strokeWidth: 1.6
+      },
+      // Right figure long slender legs (3 full heads!) + pointyish calves + wedge feet
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 252 168 C 246 194 246 218 250 242 M 272 182 C 269 204 265 224 262 243 M 300 168 C 306 194 306 218 302 242 M 280 182 C 283 204 287 224 290 243',
+        strokeWidth: 1.8
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 250 249 C 246 257 243 263 244 268 C 246 278 246 287 247 294 M 262 250 C 263 264 259 280 254 294 M 302 249 C 306 257 309 263 308 268 C 306 278 304 287 303 294 M 290 250 C 289 264 292 280 296 294',
+        strokeWidth: 1.8
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 247 299 C 242 305 236 309 237 313 C 241 315 251 315 255 311 L 254 299 M 296 299 L 294 311 C 297 315 307 315 310 312 L 304 299',
+        strokeWidth: 1.8
+      },
+      // Subtle permanent height comparison marks on the outer margins
+      {
+        step: 2,
         kind: 'detail',
-        d: 'M 154 130 L 140 128 M 154 137 L 141 139 M 238 130 L 252 128 M 238 137 L 251 139',
-        strokeWidth: 1.2,
-        opacity: 0.65
+        d: 'M 42 314 L 358 314 M 92 50 L 106 50 M 242 28 L 256 28 M 196 194 L 210 194 M 196 182 L 210 182',
+        strokeWidth: 1.1,
+        opacity: 0.45
       },
-      // Soft pear body, plump heart, tiny hugging paws, rounded hind feet & puffy cotton tail
+
+      // Step 3: Soft graphite mannequin shading & crisp rim highlights on both figures
       {
-        step: 6,
-        kind: 'ink',
-        d: 'M 166 154 C 150 178 146 212 154 242 M 226 154 C 242 178 246 212 238 242 M 184 252 Q 196 256 208 252'
-      },
-      // Plump heart held at chest
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 196 222 C 172 206 166 184 176 174 C 184 166 194 172 196 181 C 198 172 208 166 216 174 C 226 184 220 206 196 222 Z',
-        fill: '#fffdf8'
-      },
-      // Tiny front paws hugging the sides of the heart
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 160 184 C 154 192 162 204 174 202 C 182 200 182 188 174 184 C 168 181 163 181 160 184 Z',
-        fill: '#fffdf8'
-      },
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 232 184 C 238 192 230 204 218 202 C 210 200 210 188 218 184 C 224 181 229 181 232 184 Z',
-        fill: '#fffdf8'
-      },
-      // Rounded sitting hind feet with cute toe lines
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 152 246 C 146 258 164 266 180 258 C 188 254 188 242 178 238 C 166 234 156 238 152 246 Z',
-        fill: '#fffdf8'
-      },
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 240 246 C 246 258 228 266 212 258 C 204 254 204 242 214 238 C 226 234 236 238 240 246 Z',
-        fill: '#fffdf8'
-      },
-      {
-        step: 7,
-        kind: 'detail',
-        d: 'M 160 254 L 163 261 M 169 253 L 171 260 M 232 254 L 229 261 M 223 253 L 221 260',
-        strokeWidth: 1.3
-      },
-      // Puffy scalloped cotton-ball tail on right
-      {
-        step: 8,
-        kind: 'ink',
-        d: 'M 244 220 C 252 208 268 208 272 220 C 282 224 280 242 268 246 C 262 254 246 252 242 240'
-      },
-      // Floating tiny sparkles
-      {
-        step: 8,
-        kind: 'detail',
-        d: 'M 94 86 Q 96 94 104 96 Q 96 98 94 106 Q 92 98 84 96 Q 92 94 94 86 Z M 302 98 Q 304 104 310 106 Q 304 108 302 114 Q 300 108 294 106 Q 300 104 302 98 Z',
-        strokeWidth: 1.4,
-        opacity: 0.78
-      },
-      // Light fur shading on ears, under chin, belly, cotton tail, heart sheen & highlights
-      {
-        step: 9,
+        step: 3,
         kind: 'shade',
-        d: 'M 142 108 C 128 134 122 162 122 186 C 122 198 134 204 142 196 C 148 182 148 156 146 130 Z',
-        fill: '#94a3b8',
+        d: 'M 128 134 L 147 138 C 146 146 143 153 142 158 L 128 164 Z M 128 164 L 142 158 C 148 166 152 173 152 180 Q 139 185 132 194 L 128 194 Z',
+        fill: 'url(#g-lr-soft)',
         opacity: 0.3,
         soft: true
       },
       {
-        step: 9,
+        step: 3,
         kind: 'shade',
-        d: 'M 250 108 C 264 134 270 162 270 186 C 270 198 258 204 250 196 C 244 182 244 156 246 130 Z',
-        fill: '#94a3b8',
+        d: 'M 144 186 L 152 180 C 158 202 158 224 154 246 L 148 242 C 150 222 148 204 144 186 Z M 151 254 L 154 253 C 158 260 161 266 160 270 C 158 279 156 287 155 294 L 151 292 Z',
+        fill: 'url(#g-lr-soft)',
         opacity: 0.3,
         soft: true
       },
       {
-        step: 9,
+        step: 3,
         kind: 'shade',
-        d: 'M 170 156 Q 196 168 222 156 Q 214 170 196 172 Q 178 170 170 156 Z',
+        d: 'M 276 114 L 296 118 C 294 128 291 137 290 144 L 276 150 Z M 276 150 L 290 144 C 296 152 300 160 300 168 Q 287 174 280 182 L 276 182 Z',
+        fill: 'url(#g-lr-soft)',
+        opacity: 0.3,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 292 174 L 300 168 C 306 194 306 218 302 242 L 296 238 C 298 216 296 196 292 174 Z M 299 250 L 302 249 C 306 257 309 263 308 268 C 306 278 304 287 303 294 L 299 292 Z',
+        fill: 'url(#g-lr-soft)',
+        opacity: 0.3,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d:
+          circlePath(101, 112, 6) +
+          ' ' +
+          circlePath(155, 112, 6) +
+          ' ' +
+          circlePath(108, 250, 6.5) +
+          ' ' +
+          circlePath(148, 250, 6.5) +
+          ' ' +
+          circlePath(246, 90, 6) +
+          ' ' +
+          circlePath(306, 90, 6) +
+          ' ' +
+          circlePath(256, 246, 6.5) +
+          ' ' +
+          circlePath(296, 246, 6.5),
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.3
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: ellipsePath(126, 315, 44, 4.5) + ' ' + ellipsePath(274, 315, 44, 4.5),
         fill: '#475569',
-        opacity: 0.24,
+        opacity: 0.22,
         soft: true
-      },
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 244 234 C 254 242 268 240 276 232 C 276 244 260 252 244 244 Z',
-        fill: '#64748b',
-        opacity: 0.3,
-        soft: true
-      },
-      // Heart pastel tint & soft blush on cheeks
-      {
-        step: 10,
-        kind: 'shade',
-        d: 'M 196 220 C 174 205 168 185 177 175 C 185 168 194 173 196 182 C 198 173 207 168 215 175 C 224 185 218 205 196 220 Z',
-        fill: '#f472b6',
-        opacity: 0.25,
-        soft: true
-      },
-      {
-        step: 10,
-        kind: 'shade',
-        d: ellipsePath(158, 134, 8.5, 4.5) + ' ' + ellipsePath(234, 134, 8.5, 4.5),
-        fill: '#f472b6',
-        opacity: 0.28,
-        soft: true
-      },
-      {
-        step: 10,
-        kind: 'shade',
-        d: ellipsePath(198, 265, 68, 10),
-        fill: '#334155',
-        opacity: 0.26,
-        soft: true
-      },
-      // Delicate soft fur hatch touches on cheeks & cotton tail
-      {
-        step: 10,
-        kind: 'detail',
-        d: 'M 150 144 L 154 148 M 242 144 L 238 148 M 256 218 L 260 214 M 268 228 L 273 226',
-        strokeWidth: 1.2,
-        opacity: 0.55
-      },
-      // Specular highlights in eyes & glossy heart lobe
-      {
-        step: 11,
-        kind: 'highlight',
-        d: circlePath(169, 114, 3.3) + ' ' + circlePath(176, 122, 1.5) + ' ' + circlePath(217, 114, 3.3) + ' ' + circlePath(224, 122, 1.5),
-        fill: '#ffffff',
-        opacity: 0.98
-      },
-      {
-        step: 11,
-        kind: 'highlight',
-        d: 'M 178 184 Q 182 176 189 178',
-        strokeWidth: 2.6,
-        opacity: 0.95
-      }
-    ]
-  },
-  {
-    id: 'n7-dragon-bebe-kawaii',
-    levelId: 'nivel-7',
-    order: 28,
-    title: 'Dragón Bebé Mágico de Adopt Me',
-    subtitle: 'Anatomía fantástica chibi: cuernitos, panza con pliegues, alas de hada y cola corazón',
-    emoji: '🐉',
-    category: 'mascotas',
-    difficulty: 'Avanzado',
-    durationMinutes: 15,
-    materials: ['Lápices HB, 2B y 4B', 'Goma moldeable', 'Difumino', 'Hoja de dibujo'],
-    steps: [
-      {
-        title: 'Cabeza, hocico y cuerpo',
-        instruction: 'Con lápiz suave encajá la cabeza grande, el hocico y la pera del cuerpo.',
-        action: 'suave'
-      },
-      {
-        title: 'Guías de alas y cola',
-        instruction: 'Trazá dos arcos largos para las alas y una curva en "S" para la cola.',
-        action: 'suave'
-      },
-      {
-        title: 'Cabeza, cuernitos y orejas',
-        instruction: 'Uní cabeza y hocico, sumá los cuernitos anillados y las orejas de hada.',
-        action: 'normal'
-      },
-      {
-        title: 'Ojos en 3/4 y sonrisa',
-        instruction: 'Dibujá el ojo cercano más redondo, el lejano más angosto, nariz y sonrisa.',
-        tip: 'Cambiar el ancho de los ojos da perspectiva 3/4 al instante.',
-        action: 'normal'
-      },
-      {
-        title: 'Cuerpo y panza con pliegues',
-        instruction: 'Definí el torso gordito y trazá líneas curvas horizontales en la panza.',
-        tip: 'Curvá las líneas hacia abajo para que la panza se vea 3D.',
-        action: 'normal'
-      },
-      {
-        title: 'Patitas chibi y deditos',
-        instruction: 'Dibujá las patitas delanteras, las traseras sentadas y los deditos.',
-        action: 'normal'
-      },
-      {
-        title: 'Alas de hada-dragón',
-        instruction: 'Desplegá las dos alas festoneadas y trazá sus nervaduras internas.',
-        action: 'normal'
-      },
-      {
-        title: 'Cola larga con corazón',
-        instruction: 'Trazá la cola en "S", agregá las púas tiernas y cerrá con un corazón.',
-        action: 'normal'
-      },
-      {
-        title: 'Alas translúcidas',
-        instruction: 'Aplicá un gris muy parejo y suave sobre las membranas de ambas alas.',
-        tip: 'Un tono claro y uniforme hace que las alas parezcan de cristal.',
-        action: 'firme'
-      },
-      {
-        title: 'Volumen 3D del cuerpo',
-        instruction: 'Sombreá la espalda, el muslo y bajo la mandíbula dejando la panza clara.',
-        action: 'firme'
-      },
-      {
-        title: 'Rubor, piso y chispas',
-        instruction: 'Pintá el rubor y la punta corazón, sombreá el piso y sumá destellos.',
-        action: 'firme'
-      },
-      {
-        title: 'Brillos mágicos con goma',
-        instruction: 'Sacá brillos blancos en los ojos, el hocico, el ala y el corazón.',
-        action: 'goma'
-      }
-    ],
-    strokes: [
-      // Chibi fantasy anatomy guides (cranium, cute snout, pear body, wing arcs, swooping tail S-curve)
-      { step: 0, kind: 'guide', d: ellipsePath(158, 98, 40, 34), hideFromStep: 10 },
-      { step: 0, kind: 'guide', d: ellipsePath(126, 114, 22, 15), hideFromStep: 10 },
-      { step: 0, kind: 'guide', d: ellipsePath(184, 190, 48, 54), hideFromStep: 10 },
-      { step: 1, kind: 'guide', d: 'M 204 142 Q 256 90 316 74 M 198 130 Q 224 76 254 48', hideFromStep: 7 },
-      { step: 1, kind: 'guide', d: 'M 228 222 C 266 242 308 238 326 196', hideFromStep: 8 },
-      // Unified chibi dragon head & cute snout, baby horns, dragon side-ears, 3/4 sparkly eyes & smile
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 140 68 C 158 58 186 64 196 86 C 202 104 196 124 176 132 C 156 138 128 136 114 126 C 102 118 104 102 120 98 C 124 84 130 74 140 68 Z'
-      },
-      // Tiny curved baby horns with subtle ring ridges
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 140 67 C 132 52 136 38 147 34 C 146 44 150 54 156 62 M 170 64 C 174 48 186 38 197 38 C 189 48 186 58 184 68'
-      },
-      {
-        step: 2,
-        kind: 'detail',
-        d: 'M 139 54 Q 144 52 149 54 M 138 45 Q 142 44 146 46 M 175 56 Q 180 54 185 57 M 181 47 Q 186 46 190 49',
-        strokeWidth: 1.2,
-        opacity: 0.72
-      },
-      // Cute elfin/dragon side-ears (near right ear & far left ear peeking)
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 192 84 C 210 74 226 78 228 90 C 222 100 206 102 194 98 M 126 80 C 112 70 100 74 100 84 C 104 90 114 92 122 92'
-      },
-      {
-        step: 2,
-        kind: 'detail',
-        d: 'M 198 92 Q 212 86 220 90',
-        strokeWidth: 1.3,
-        opacity: 0.7
-      },
-      // 3/4 perspective sparkly eyes + friendly tiny brows
-      { step: 3, kind: 'ink', d: ellipsePath(136, 98, 7.2, 9.2), fill: '#1e293b' },
-      { step: 3, kind: 'ink', d: ellipsePath(168, 100, 9.4, 10.4), fill: '#1e293b' },
-      {
-        step: 3,
-        kind: 'detail',
-        d: 'M 130 85 Q 136 81 142 84 M 162 84 Q 169 80 176 84 M 177 94 L 182 91',
-        strokeWidth: 1.4
-      },
-      // Cute dragon nostrils & sweet smile
-      {
-        step: 3,
-        kind: 'ink',
-        d: circlePath(114, 110, 1.5) + ' ' + circlePath(124, 111, 1.5),
-        fill: '#1e293b',
-        strokeWidth: 1
       },
       {
         step: 3,
-        kind: 'ink',
-        d: 'M 114 121 Q 128 129 144 122',
-        strokeWidth: 1.8
-      },
-      // Plump body, curved ribbed belly plate, chibi paws, fairy-dragon wings & heart-tipped tail
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 146 134 C 132 158 130 202 150 232 C 164 246 196 248 214 236 M 186 128 C 210 144 230 174 234 208 C 236 224 228 236 214 236'
-      },
-      // Ribbed belly boundary & curved 3D belly segments
-      {
-        step: 4,
-        kind: 'detail',
-        d: 'M 150 136 C 168 156 174 198 164 238',
-        strokeWidth: 1.6,
-        opacity: 0.8
-      },
-      {
-        step: 4,
-        kind: 'detail',
-        d: 'M 140 156 Q 152 162 164 156 M 136 174 Q 150 182 168 174 M 136 192 Q 152 200 170 192 M 140 210 Q 154 218 168 210 M 146 226 Q 156 232 166 226',
-        strokeWidth: 1.4,
-        opacity: 0.78
-      },
-      // Front chibi paws & sitting hind legs
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 136 164 C 118 172 114 186 124 192 C 132 196 144 190 148 180',
-        fill: '#fffdf8'
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 168 166 C 178 180 178 196 166 200 C 156 202 150 194 154 184',
-        fill: '#fffdf8'
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 200 192 C 186 204 186 226 200 238 M 192 238 C 182 240 180 254 194 256 L 214 256 C 224 254 224 240 214 236',
-        fill: '#fffdf8'
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 148 234 C 138 238 138 252 152 254 L 166 254 C 174 252 174 242 168 238',
-        fill: '#fffdf8'
-      },
-      {
-        step: 5,
-        kind: 'detail',
-        d: 'M 192 248 L 191 255 M 200 248 L 200 255 M 148 246 L 148 253 M 156 246 L 156 253',
-        strokeWidth: 1.3
-      },
-      // Fairy-dragon wings (near wing with scalloped membrane + far wing peeking behind)
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 204 144 C 234 106 274 74 316 74 C 324 102 316 128 302 146 C 292 138 280 142 272 156 C 262 146 248 150 238 164 C 228 154 218 158 214 166'
-      },
-      {
-        step: 6,
-        kind: 'detail',
-        d: 'M 264 90 Q 284 116 302 146 M 256 96 Q 266 124 272 156 M 244 108 Q 242 134 238 164',
-        strokeWidth: 1.4,
-        opacity: 0.78
-      },
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 198 128 C 210 92 228 60 254 48 C 266 60 268 74 264 86'
-      },
-      {
-        step: 6,
-        kind: 'detail',
-        d: 'M 254 48 Q 246 72 242 96',
-        strokeWidth: 1.3,
-        opacity: 0.68
-      },
-      // Swooping dragon tail + cute back spikes + magical heart-shaped tail tip
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 232 212 C 258 228 292 232 312 212 C 318 206 322 198 320 192 M 224 234 C 256 248 300 248 322 222 C 328 214 330 202 326 194'
-      },
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 322 196 C 312 184 314 170 324 170 C 330 170 332 176 332 180 C 334 174 342 170 348 174 C 356 180 348 194 328 200 Z',
-        fill: '#fffdf8'
-      },
-      {
-        step: 7,
-        kind: 'detail',
-        d: 'M 250 220 Q 254 212 258 222 M 272 225 Q 276 217 280 226 M 294 222 Q 296 214 302 220',
-        strokeWidth: 1.4,
-        opacity: 0.75
-      },
-      // Translucent wing shading, 3D chibi body volume, heart-tip shading, sparkles & crisp highlights
-      {
-        step: 8,
-        kind: 'shade',
-        d: 'M 204 144 C 234 106 274 74 316 74 C 324 102 316 128 302 146 C 292 138 280 142 272 156 C 262 146 248 150 238 164 C 228 154 218 158 214 166 Z',
-        fill: '#94a3b8',
-        opacity: 0.28,
-        soft: true
-      },
-      {
-        step: 8,
-        kind: 'shade',
-        d: 'M 198 128 C 210 92 228 60 254 48 C 266 60 268 74 264 86 L 204 144 Z',
-        fill: '#64748b',
-        opacity: 0.24,
-        soft: true
-      },
-      // 3D chibi shading along back, under jaw, thigh & horns (keeping ribbed belly light!)
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 176 134 C 204 146 226 174 232 208 C 234 226 222 238 200 238 C 186 224 186 204 200 192 C 184 182 174 162 176 134 Z',
-        fill: '#64748b',
-        opacity: 0.28,
-        soft: true
-      },
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 146 134 Q 168 144 188 130 Q 178 148 158 150 Q 146 146 146 134 Z',
-        fill: '#334155',
-        opacity: 0.28,
-        soft: true
-      },
-      {
-        step: 10,
-        kind: 'shade',
-        d: 'M 322 196 C 312 184 314 170 324 170 C 330 170 332 176 332 180 C 334 174 342 170 348 174 C 356 180 348 194 328 200 Z',
-        fill: '#f472b6',
-        opacity: 0.3,
-        soft: true
-      },
-      {
-        step: 10,
-        kind: 'shade',
-        d: ellipsePath(146, 114, 7, 4),
-        fill: '#f472b6',
-        opacity: 0.28,
-        soft: true
-      },
-      {
-        step: 10,
-        kind: 'shade',
-        d: ellipsePath(194, 260, 74, 11),
-        fill: '#334155',
-        opacity: 0.28,
-        soft: true
-      },
-      // Magical sparkles around the baby dragon
-      {
-        step: 10,
-        kind: 'detail',
-        d: 'M 86 58 Q 88 66 96 68 Q 88 70 86 78 Q 84 70 76 68 Q 84 66 86 58 Z M 338 118 Q 340 124 346 126 Q 340 128 338 134 Q 336 128 330 126 Q 336 124 338 118 Z M 352 216 Q 354 221 359 223 Q 354 225 352 230 Q 350 225 345 223 Q 350 221 352 216 Z',
-        strokeWidth: 1.5,
-        opacity: 0.8
-      },
-      // Crisp specular highlights on eyes, snout bridge, wing edge & heart tip
-      {
-        step: 11,
         kind: 'highlight',
-        d: circlePath(134, 94, 2.8) + ' ' + circlePath(164, 95, 3.6) + ' ' + circlePath(172, 104, 1.7),
-        fill: '#ffffff',
-        opacity: 0.98
-      },
-      {
-        step: 11,
-        kind: 'highlight',
-        d: 'M 112 104 Q 118 100 124 102 M 234 114 Q 266 86 300 78 M 322 178 Q 326 174 330 178',
-        strokeWidth: 2.3,
-        opacity: 0.92
+        d: 'M 114 60 C 112 68 112 76 115 82 M 102 204 C 101 218 102 230 104 240 M 263 38 C 261 46 261 54 264 60 M 250 192 C 249 208 250 222 252 236',
+        strokeWidth: 1.9,
+        opacity: 0.88,
+        soft: true
       }
     ]
   }

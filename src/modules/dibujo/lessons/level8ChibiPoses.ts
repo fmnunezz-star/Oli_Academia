@@ -1,550 +1,958 @@
 import type { DrawingLesson } from '../types';
 import { circlePath, ellipsePath } from './svgHelpers';
 
-/** Crisp 4-point sparkle star centered at (cx, cy) */
-function sparkle4(cx: number, cy: number, r: number): string {
-  const inner = +(r * 0.28).toFixed(1);
-  return (
-    `M ${cx} ${cy - r} ` +
-    `Q ${cx + inner} ${cy - inner} ${cx + r} ${cy} ` +
-    `Q ${cx + inner} ${cy + inner} ${cx} ${cy + r} ` +
-    `Q ${cx - inner} ${cy + inner} ${cx - r} ${cy} ` +
-    `Q ${cx - inner} ${cy - inner} ${cx} ${cy - r} Z`
-  );
-}
-
-/** Crisp 5-point star centered at (cx, cy) */
-function star5(cx: number, cy: number, outerR: number, innerR: number): string {
-  const pts: string[] = [];
-  for (let i = 0; i < 10; i++) {
-    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
-    const rad = i % 2 === 0 ? outerR : innerR;
-    const x = +(cx + Math.cos(angle) * rad).toFixed(1);
-    const y = +(cy + Math.sin(angle) * rad).toFixed(1);
-    pts.push(`${i === 0 ? 'M' : 'L'} ${x} ${y}`);
-  }
-  return `${pts.join(' ')} Z`;
-}
-
 export const LEVEL_8_LESSONS: DrawingLesson[] = [
   {
-    id: 'n8-linea-accion-salto',
+    id: 'n8-pose-contrapposto',
     levelId: 'nivel-8',
     order: 29,
-    title: 'Personaje Saltando de Alegría (Línea de Acción)',
-    subtitle: 'Curva en C, torso arqueado, cabello volando y piernas recogidas en el aire',
-    emoji: '⭐',
-    category: 'poses',
-    difficulty: 'Avanzado',
-    durationMinutes: 15,
-    materials: ['Lápices HB, 2B y 4B', 'Goma moldeable', 'Hoja de dibujo'],
+    title: 'Pose Contrapposto (Peso en una Pierna)',
+    subtitle: 'Ejes opuestos de hombros y cadera, curva en S y apoyo natural del maniquí',
+    emoji: '🧍‍♀️',
+    category: 'poses-base',
+    difficulty: 'Intermedio',
+    durationMinutes: 14,
+    materials: ['Lápiz HB y 2B', 'Goma moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 320 440',
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 192,
+        targetY: 112,
+        labelX: 230,
+        labelY: 96,
+        text: 'Hombros\ninclinados',
+        align: 'start'
+      },
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 122,
+        targetY: 204,
+        labelX: 84,
+        labelY: 202,
+        text: 'Cadera\nopuesta',
+        align: 'end'
+      },
+      {
+        step: 1,
+        hideFromStep: 3,
+        targetX: 136,
+        targetY: 314,
+        labelX: 84,
+        labelY: 318,
+        text: 'Pierna de\napoyo',
+        align: 'end'
+      }
+    ],
     steps: [
       {
-        title: 'Línea de acción y cabeza',
-        instruction: 'Trazá la gran curva en C del salto, la cabeza inclinada y la cruz.',
-        tip: 'Si la curva sola ya transmite alegría, la pose va a funcionar.',
+        title: 'Línea de acción en S y ejes opuestos',
+        instruction:
+          'Con lápiz HB muy suave trazá la curva en S del cuerpo y la línea vertical de gravedad desde la base del cuello hasta el pie izquierdo (el de apoyo). Incliná los hombros hacia la izquierda y la cadera al revés, hacia la derecha, marcando las articulaciones con círculos.',
+        tip: 'El secreto del contrapposto es que el hombro alto queda del mismo lado que la cadera baja: así el cuerpo se equilibra solo.',
         action: 'suave'
       },
       {
-        title: 'Hombros, brazos y piernas',
-        instruction: 'Sumá los ejes inclinados de hombros y cadera, las extremidades y el piso.',
-        action: 'suave'
-      },
-      {
-        title: 'Rostro feliz mirando arriba',
-        instruction: 'Dibujá la cara inclinada, los ojos cerrados riendo y la boca abierta.',
+        title: 'Volúmenes del maniquí anime',
+        instruction:
+          'Con 2B armá las formas del maniquí: cabeza redondeada grande con su cruz facial, torso tipo corazón cuadrado, calzón pélvico inclinado, brazo derecho apoyado en la cintura y piernas estilizadas con rodillas y pantorrillas suaves.',
+        tip: 'Fijate que los hombros son apenas un poco más anchos que la cabeza, y la mano caída llega casi hasta la mitad del muslo.',
         action: 'normal'
       },
       {
-        title: 'Cuello y buzo arqueado',
-        instruction: 'Uní el cuello y dibujá el buzo acompañando la curva del salto.',
-        action: 'normal'
-      },
-      {
-        title: 'Brazos en impulso y equilibrio',
-        instruction: 'Estirá el brazo derecho hacia el cielo y abrí el izquierdo al costado.',
-        action: 'normal'
-      },
-      {
-        title: 'Pollera levantada por el aire',
-        instruction: 'Dibujá la pollera flotando hacia arriba con tres líneas de pliegues.',
-        action: 'normal'
-      },
-      {
-        title: 'Pierna delantera recogida',
-        instruction: 'Trazá la pierna izquierda bien doblada hacia arriba y su zapatilla.',
-        tip: 'Flexionar cada pierna distinto hace que el salto se vea real.',
-        action: 'normal'
-      },
-      {
-        title: 'Pierna trasera y zapatilla',
-        instruction: 'Dibujá la pierna derecha recogida atrás con su media y zapatilla.',
-        action: 'normal'
-      },
-      {
-        title: 'Pelo volando con gravedad',
-        instruction: 'Agregá el flequillo y la cola de caballo cayendo hacia atrás y abajo.',
+        title: 'Contorno curvo y líneas limpias',
+        instruction:
+          'Uní los bloques con líneas curvas sutiles: marcá las clavículas, los codos, las manos expresivas, el quiebre suave en la parte externa de cada pantorrilla y los pies en cuña bien asentados.',
+        tip: 'La pierna de apoyo cae firme y recta; la relajada flexiona un poquito la rodilla y abre el pie hacia afuera.',
         action: 'firme'
       },
       {
-        title: 'Sombras y altura del salto',
-        instruction: 'Sombreá bajo la pollera, el torso, la rodilla y lejos abajo en el piso.',
-        tip: 'Separar la sombra del pie hace que el salto parezca más alto.',
-        action: 'firme'
-      },
-      {
-        title: 'Estrellas y líneas de impulso',
-        instruction: 'Sumá arcos de movimiento bajo los pies y estrellas junto a la mano.',
-        action: 'normal'
-      },
-      {
-        title: 'Brillos finales con goma',
-        instruction: 'Levantá brillos luminosos en el cabello y las punteras de zapatillas.',
+        title: 'Sombreado del maniquí y luces suaves',
+        instruction:
+          'Sumá sombreado suave en el costado derecho del torso, debajo de la pelvis y en la cara interna de los muslos. Agregá una sombra firme debajo del pie de apoyo y limpiá brillos con goma moldeable.',
+        tip: 'Apoyar una sombra más oscura bajo el pie que carga el peso hace que el personaje se sienta realmente parado en el piso.',
         action: 'goma'
       }
     ],
     strokes: [
-      // Sweeping C-curve Line of Action, head sphere, tilted shoulder/hip axes, limb sticks & ground shadow guide
-      { step: 0, kind: 'guide', d: 'M 268 42 Q 178 96 178 158 Q 186 198 258 214', strokeWidth: 2, hideFromStep: 10 },
-      { step: 0, kind: 'guide', d: circlePath(192, 70, 27), hideFromStep: 10 },
-      { step: 0, kind: 'guide', d: 'M 196 44 Q 212 70 202 98 M 170 72 Q 198 66 218 70', hideFromStep: 6 },
-      { step: 1, kind: 'guide', d: 'M 152 110 L 222 92 M 162 158 L 222 166', hideFromStep: 10 },
-      { step: 1, kind: 'guide', d: 'M 218 94 Q 248 68 272 44 M 156 108 Q 124 114 102 140', hideFromStep: 10 },
-      { step: 1, kind: 'guide', d: 'M 176 160 L 146 192 L 168 232 M 212 164 L 236 198 L 270 190', hideFromStep: 10 },
-      { step: 1, kind: 'guide', d: ellipsePath(196, 272, 52, 9), hideFromStep: 9 },
-      // Joyful face, raised arms, hoodie, billowing skirt, tucked legs & sneakers
-      { step: 2, kind: 'ink', d: 'M 170 64 Q 168 92 194 99 Q 218 96 220 72 Q 218 50 196 44' },
-      { step: 2, kind: 'ink', d: 'M 183 70 Q 190 63 196 70 M 204 68 Q 210 61 215 68', strokeWidth: 2 },
-      { step: 2, kind: 'ink', d: 'M 195 79 Q 205 78 209 82 Q 204 92 195 86 Z', fill: '#334155', strokeWidth: 1.6 },
-      { step: 2, kind: 'detail', d: 'M 178 76 L 184 78 M 212 74 L 218 76', strokeWidth: 1.2, opacity: 0.55 },
-      // Neck, torso hoodie & sleeves
-      { step: 3, kind: 'ink', d: 'M 184 98 L 182 108 M 198 98 L 200 106' },
-      { step: 3, kind: 'ink', d: 'M 162 110 Q 190 100 218 96 L 216 146 Q 190 150 164 146 Z', fill: '#fcfaf5' },
-      // Right arm shooting up to reach the star
-      { step: 4, kind: 'ink', d: 'M 214 98 Q 240 76 262 52 Q 270 42 276 48 Q 280 54 270 62 Q 246 88 220 112', fill: '#fcfaf5' },
-      { step: 4, kind: 'ink', d: 'M 262 52 Q 266 38 274 40 Q 280 44 276 52 M 268 46 L 274 36' },
-      // Left arm flung out for balance
-      { step: 4, kind: 'ink', d: 'M 164 110 Q 134 114 110 134 Q 100 142 108 148 Q 116 152 126 142 Q 144 128 166 126', fill: '#fcfaf5' },
-      { step: 4, kind: 'ink', d: 'M 106 138 Q 94 144 98 152 Q 106 156 114 148' },
-      // Billowing pleated skirt floating upward slightly
-      { step: 5, kind: 'ink', d: 'M 164 144 Q 144 166 136 176 Q 162 186 194 182 Q 222 184 242 170 Q 228 154 216 144 Z', fill: '#fcfaf5' },
-      { step: 5, kind: 'detail', d: 'M 172 148 L 154 178 M 190 150 L 184 182 M 208 148 L 218 178', strokeWidth: 1.4 },
-      // Front tucked leg (viewer's left) + sock + sneaker
-      { step: 6, kind: 'ink', d: 'M 166 178 Q 146 186 142 198 Q 140 212 162 228 L 176 220 Q 162 204 164 196 Q 176 190 186 182', fill: '#fcfaf5' },
-      { step: 6, kind: 'ink', d: 'M 160 226 Q 154 242 172 246 Q 190 248 192 236 Q 186 226 174 220 Z', fill: '#fcfaf5' },
-      { step: 6, kind: 'detail', d: 'M 160 238 Q 176 244 191 238 M 164 212 L 174 206', strokeWidth: 1.4 },
-      // Back trailing leg (viewer's right) bent back + sneaker
-      { step: 7, kind: 'ink', d: 'M 196 182 Q 214 198 228 206 Q 244 210 264 196 L 258 184 Q 240 192 232 190 Q 222 182 214 176', fill: '#fcfaf5' },
-      { step: 7, kind: 'ink', d: 'M 258 184 Q 272 172 284 184 Q 290 198 274 204 Q 262 204 258 194 Z', fill: '#fcfaf5' },
-      { step: 7, kind: 'detail', d: 'M 268 178 Q 282 186 280 200 M 244 192 L 250 200', strokeWidth: 1.4 },
-      // Flying bangs, trailing ponytail (gravity delay) & tonal shadows
-      { step: 8, kind: 'ink', d: 'M 164 68 Q 158 40 192 36 Q 222 36 224 62 Q 212 52 202 60 Q 192 48 182 62 Q 174 52 164 68 Z', fill: '#334155' },
-      { step: 8, kind: 'ink', d: 'M 164 64 Q 134 54 106 72 Q 86 88 94 104 Q 114 96 128 84 Q 112 104 122 114 Q 142 100 162 82 Z', fill: '#475569' },
-      { step: 8, kind: 'ink', d: 'M 166 78 Q 154 96 144 108 Q 158 102 170 90', fill: '#334155' },
-      { step: 8, kind: 'detail', d: 'M 152 70 Q 126 68 104 86 M 156 76 Q 132 82 116 98', strokeWidth: 1.3, stroke: '#1e293b', opacity: 0.7 },
-      // Shading under skirt, torso side, tucked knee & distant ground shadow
-      { step: 9, kind: 'shade', d: 'M 142 174 Q 186 184 234 170 L 222 184 Q 182 194 152 184 Z', fill: '#1e293b', opacity: 0.55, soft: true },
-      { step: 9, kind: 'shade', d: 'M 166 112 L 184 114 L 182 146 L 164 146 Z', fill: '#64748b', opacity: 0.38, soft: true },
-      { step: 9, kind: 'shade', d: 'M 146 196 Q 158 206 168 224 L 160 228 Q 144 214 144 198 Z', fill: '#334155', opacity: 0.42, soft: true },
-      { step: 9, kind: 'shade', d: ellipsePath(198, 272, 50, 8), fill: '#334155', opacity: 0.35, soft: true },
-      // Action arcs, floating stars & eraser highlights
-      { step: 10, kind: 'detail', d: 'M 134 236 Q 146 254 172 258 M 248 222 Q 274 220 294 204 M 286 72 Q 294 56 290 40', strokeWidth: 1.5, opacity: 0.62 },
-      { step: 10, kind: 'ink', d: star5(294, 34, 11, 4.8), fill: '#fcfaf5', strokeWidth: 1.7 },
-      { step: 10, kind: 'ink', d: sparkle4(324, 74, 8) + ' ' + sparkle4(92, 166, 7), fill: '#fcfaf5', strokeWidth: 1.5 },
-      { step: 11, kind: 'highlight', d: 'M 176 44 Q 196 38 214 48 M 118 72 Q 138 62 156 66', strokeWidth: 3.8, opacity: 0.88, soft: true },
-      { step: 11, kind: 'highlight', d: 'M 170 232 Q 180 232 186 236 M 268 184 Q 276 184 280 190', strokeWidth: 3, opacity: 0.85, soft: true }
+      // Step 0: S-curve Line of Action, gravity plumb line, opposite shoulder/hip axes & ball-joints
+      { step: 0, kind: 'guide', d: 'M 156 32 Q 168 122 152 184 Q 140 240 136 396', strokeWidth: 1.8, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 156 106 L 136 414', strokeWidth: 1.1, opacity: 0.55, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 118 122 L 198 110 M 114 204 L 194 222', strokeWidth: 1.6, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: ellipsePath(156, 62, 26, 30), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 156 34 Q 158 64 154 92 M 132 64 Q 156 68 180 62', hideFromStep: 3 },
+      // Skeleton sticks
+      { step: 0, kind: 'guide', d: 'M 124 121 L 112 182 L 106 238 M 192 112 L 224 162 L 190 198', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 138 220 L 136 314 L 134 392 M 176 226 L 188 314 L 196 388', hideFromStep: 3 },
+      // Ball-joint circles (shoulders, elbows, wrists, knees, ankles)
+      { step: 0, kind: 'guide', d: circlePath(124, 121, 8.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(192, 112, 8.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(112, 182, 6.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(224, 162, 6.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(106, 238, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(190, 198, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(136, 314, 8), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(188, 314, 8), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(134, 392, 5.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(196, 388, 5.5), hideFromStep: 3 },
+
+      // Step 1: Mannequin volumes (head, ears, neck, boxy-heart ribcage, chest circles, pelvic brief, limbs)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 130 62 C 130 38 142 30 156 30 C 170 30 182 38 182 62 C 182 76 176 84 156 94 C 136 84 130 76 130 62 Z',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'ink', d: 'M 130 62 Q 123 64 126 73 Q 129 77 133 75 M 182 61 Q 189 63 186 72 Q 183 76 179 74' },
+      { step: 1, kind: 'detail', d: 'M 156 48 L 155 78 M 143 65 L 169 64', strokeWidth: 1.1, opacity: 0.45 },
+      // Neck & shoulders
+      { step: 1, kind: 'ink', d: 'M 149 91 L 148 106 L 122 114 M 163 91 L 164 104 L 194 104' },
+      // Boxy-heart torso + waist
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 130 122 Q 134 154 139 178 Q 158 186 176 180 Q 182 152 186 118',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'detail', d: circlePath(146, 142, 13.5), opacity: 0.42 },
+      { step: 1, kind: 'detail', d: circlePath(172, 138, 13.5), opacity: 0.42 },
+      // Pelvic brief tilted in contrapposto
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 139 178 Q 126 196 123 212 L 155 240 L 162 241 L 190 220 Q 186 200 176 180 Q 158 188 139 178 Z',
+        fill: '#fcfaf5'
+      },
+      // Left hanging arm (viewer's left)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 122 114 Q 112 146 105 182 Q 100 212 101 238 L 111 239 Q 116 212 120 184 Q 128 156 132 130',
+        fill: '#fcfaf5'
+      },
+      // Right bent arm on hip (viewer's right)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 194 104 Q 212 130 232 162 Q 214 184 192 204 L 184 194 Q 202 178 216 162 Q 198 138 184 124',
+        fill: '#fcfaf5'
+      },
+      // Supporting straight leg (viewer's left)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 123 212 Q 118 256 128 312 Q 122 336 125 352 Q 128 372 129 392 L 140 392 Q 144 364 148 340 Q 148 324 145 312 Q 156 276 157 240',
+        fill: '#fcfaf5'
+      },
+      // Relaxed bent leg (viewer's right)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 162 241 Q 168 278 179 314 Q 182 338 186 356 Q 190 374 191 388 L 202 388 Q 206 360 204 338 Q 202 324 197 312 Q 202 266 190 220',
+        fill: '#fcfaf5'
+      },
+
+      // Step 2: Clean hands, wedge feet, subtle joint ovals & anatomical accents
+      // Hanging hand (viewer's left)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 101 238 Q 95 254 98 268 Q 103 275 109 270 Q 112 262 110 256 Q 114 260 115 252 Q 114 244 111 239',
+        fill: '#fcfaf5'
+      },
+      // Hand on hip (viewer's right)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 184 194 Q 174 202 176 212 Q 184 218 193 212 Q 196 206 192 200 Z',
+        fill: '#fcfaf5'
+      },
+      // Supporting foot (viewer's left)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 129 392 Q 120 404 116 412 Q 126 416 144 414 Q 146 404 140 392 Z',
+        fill: '#fcfaf5'
+      },
+      // Relaxed angled foot (viewer's right)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 191 388 Q 188 400 192 408 Q 208 411 218 405 Q 214 396 202 388 Z',
+        fill: '#fcfaf5'
+      },
+      // Subtle mannequin joint rings & clavicles
+      { step: 2, kind: 'detail', d: 'M 142 112 Q 152 114 156 112 Q 162 112 174 108', strokeWidth: 1.2, opacity: 0.65 },
+      { step: 2, kind: 'detail', d: circlePath(124, 121, 8), opacity: 0.45 },
+      { step: 2, kind: 'detail', d: circlePath(192, 112, 8), opacity: 0.45 },
+      { step: 2, kind: 'detail', d: circlePath(136, 314, 7.5), opacity: 0.5 },
+      { step: 2, kind: 'detail', d: circlePath(188, 314, 7.5), opacity: 0.5 },
+      { step: 2, kind: 'detail', d: ellipsePath(134, 392, 5.5, 4), opacity: 0.55 },
+      { step: 2, kind: 'detail', d: ellipsePath(196, 388, 5.5, 4), opacity: 0.55 },
+
+      // Step 3: Mannequin shading, weight-bearing cast shadow & highlights
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 164 118 L 185 118 Q 182 152 176 180 L 160 182 Q 166 150 164 118 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.52,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 149 91 Q 156 96 163 91 L 164 100 Q 156 102 148 100 Z',
+        fill: '#64748b',
+        opacity: 0.45,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 164 182 L 176 180 Q 186 200 190 220 L 162 241 L 156 238 Q 170 214 164 182 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.55,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 140 242 L 156 240 Q 154 276 144 312 L 136 312 Q 144 274 140 242 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.45,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 184 228 L 190 222 Q 202 266 197 312 Q 204 342 202 388 L 195 388 Q 196 346 189 314 Q 192 268 184 228 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.5,
+        soft: true
+      },
+      // Ground shadows (stronger under supporting foot!)
+      { step: 3, kind: 'shade', d: ellipsePath(132, 415, 24, 5.5), fill: '#334155', opacity: 0.48, soft: true },
+      { step: 3, kind: 'shade', d: ellipsePath(204, 409, 20, 4.5), fill: '#64748b', opacity: 0.3, soft: true },
+      // Crisp kneaded-eraser highlights
+      { step: 3, kind: 'highlight', d: 'M 140 42 Q 152 34 164 38 M 126 238 Q 124 268 128 296', strokeWidth: 3.2, opacity: 0.85, soft: true },
+      { step: 3, kind: 'highlight', d: 'M 114 134 Q 108 164 106 188 M 132 332 Q 130 356 132 378', strokeWidth: 2.6, opacity: 0.78, soft: true }
     ]
   },
   {
-    id: 'n8-pose-baile-idol',
+    id: 'n8-pose-caminando',
     levelId: 'nivel-8',
     order: 30,
-    title: 'Pose Idol Anime Cantando con Micrófono',
-    subtitle: 'Contrapposto, hombros y cadera opuestos, pollera con vuelo y notas musicales',
-    emoji: '🎤',
-    category: 'poses',
-    difficulty: 'Avanzado',
-    durationMinutes: 16,
-    materials: ['Lápices HB, 2B y 4B', 'Goma moldeable', 'Goma lápiz', 'Hoja de dibujo'],
+    title: 'Cuerpo Caminando con Naturalidad',
+    subtitle: 'Maniquí en 3/4 dando el paso, balanceo opuesto de brazos y talón despegado',
+    emoji: '🚶‍♀️',
+    category: 'poses-base',
+    difficulty: 'Intermedio',
+    durationMinutes: 15,
+    materials: ['Lápiz HB y 2B', 'Goma moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 320 440',
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 232,
+        targetY: 210,
+        labelX: 238,
+        labelY: 170,
+        text: 'Brazo\nopuesto',
+        align: 'start'
+      },
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 108,
+        targetY: 382,
+        labelX: 82,
+        labelY: 368,
+        text: 'Talón\ndespegado',
+        align: 'end'
+      },
+      {
+        step: 1,
+        hideFromStep: 3,
+        targetX: 218,
+        targetY: 400,
+        labelX: 236,
+        labelY: 374,
+        text: 'Paso\nadelante',
+        align: 'start'
+      }
+    ],
     steps: [
       {
-        title: 'Curva en S y cabeza',
-        instruction: 'Trazá la curva en S del cuerpo, el círculo de la cabeza y su cruz.',
+        title: 'Inclinación al frente y ritmo del paso',
+        instruction:
+          'Con HB suave trazá la línea del piso y una línea de acción levemente inclinada hacia la derecha. Dibujá el paso amplio: pierna cercana adelante apoyando el pie, pierna lejana atrás despegando el talón, y los brazos balanceándose en sentido opuesto.',
+        tip: 'Cuando la pierna cercana va hacia adelante, el brazo cercano se va hacia atrás: ese cruce natural evita que el personaje parezca un robot.',
         action: 'suave'
       },
       {
-        title: 'Contrapposto y extremidades',
-        instruction: 'Incliná hombros y cadera en ángulos opuestos y marcá brazos y piernas.',
-        tip: 'Cruzar hombros y cadera opuestos le da ritmo a la pose.',
-        action: 'suave'
-      },
-      {
-        title: 'Carita guiñando y cantando',
-        instruction: 'Definí el rostro, un ojo abierto brillante, un guiño y boca cantando.',
+        title: 'Maniquí en perspectiva 3/4',
+        instruction:
+          'Con 2B construí la cabeza grande girada en 3/4 mirando hacia donde camina, el torso suavemente inclinado, la pelvis rotada y los tubos curvos de brazos, muslos y pantorrillas.',
+        tip: 'Dibujá primero las partes más alejadas (brazo y pierna de atrás) más suaves para notar qué plano queda delante.',
         action: 'normal'
       },
       {
-        title: 'Chaleco idol y moñito',
-        instruction: 'Dibujá el cuello, el chaleco inclinado y el moño en el escote.',
-        action: 'normal'
-      },
-      {
-        title: 'Brazo y micrófono en mano',
-        instruction: 'Trazá el brazo doblado, el micrófono con su rejilla y la mano.',
-        tip: 'Dibujá primero el micrófono y luego envolvelo con los dedos.',
-        action: 'normal'
-      },
-      {
-        title: 'Brazo saludando al público',
-        instruction: 'Extendé el brazo derecho hacia afuera con la mano abierta saludando.',
-        action: 'normal'
-      },
-      {
-        title: 'Pollera plisada con vuelo',
-        instruction: 'Dibujá la pollera con vuelo siguiendo la cadera y marcá sus pliegues.',
-        action: 'normal'
-      },
-      {
-        title: 'Piernas y botas de escenario',
-        instruction: 'Trazá la pierna de apoyo recta, la libre en puntita y ambas botas.',
-        action: 'normal'
-      },
-      {
-        title: 'Flequillo y coletas al vuelo',
-        instruction: 'Agregá el flequillo y las dos coletas onduladas acompañando el giro.',
+        title: 'Contorno fluido y pie que empuja',
+        instruction:
+          'Definí las líneas limpias del cuerpo: el perfil curvo de la pantorrilla, las manos relajadas acompañando el balanceo, el pie delantero apoyando firme y el pie trasero doblado en la punta.',
+        tip: 'Doblar los dedos del pie trasero sobre el piso da sensación inmediata de impulso hacia adelante.',
         action: 'firme'
       },
       {
-        title: 'Pliegues y sombra en el piso',
-        instruction: 'Sombreá los pliegues internos de la pollera, el chaleco y el suelo.',
-        tip: 'Alternar pliegues oscuros y claros da efecto de tela girando.',
-        action: 'firme'
-      },
-      {
-        title: 'Notas musicales y destellos',
-        instruction: 'Sumá notas musicales junto al micrófono y estrellitas alrededor.',
-        action: 'normal'
-      },
-      {
-        title: 'Brillos de escenario',
-        instruction: 'Sacá brillos nítidos en el ojo, el cabello, el micrófono y la pollera.',
+        title: 'Profundidad 3D, sombras y brillos',
+        instruction:
+          'Sombreá más la pierna y el brazo del fondo con `url(#g-mannequin-tone)` para separarlos del primer plano. Sumá la sombra en el suelo conectando ambos pies y levantá brillos suaves con goma.',
+        tip: 'Oscurecer un poquito las extremidades que están detrás hace que la caminata se lea súper clara de un vistazo.',
         action: 'goma'
       }
     ],
     strokes: [
-      // Contrapposto S-curve, tilted opposite shoulder & hip axes, head & limb guides
-      { step: 0, kind: 'guide', d: 'M 192 40 Q 208 98 192 146 Q 174 186 176 266', strokeWidth: 2, hideFromStep: 10 },
-      { step: 0, kind: 'guide', d: circlePath(192, 68, 26), hideFromStep: 10 },
-      { step: 0, kind: 'guide', d: 'M 192 42 Q 196 68 188 94 M 168 68 Q 194 72 216 68', hideFromStep: 6 },
-      // Opposite tilt lines: shoulders slope down-right, hips slope up-right (contrapposto!)
-      { step: 1, kind: 'guide', d: 'M 152 104 L 234 118', strokeWidth: 1.8, hideFromStep: 10 },
-      { step: 1, kind: 'guide', d: 'M 154 168 L 228 152', strokeWidth: 1.8, hideFromStep: 10 },
-      // Arm & leg gesture guides
-      { step: 1, kind: 'guide', d: 'M 162 108 L 138 134 L 164 102 M 226 116 Q 266 114 302 92', hideFromStep: 10 },
-      { step: 1, kind: 'guide', d: 'M 176 164 L 174 266 M 208 158 L 226 214 L 210 264', hideFromStep: 10 },
-      // Winking idol face, mic + hand, outstretched gesturing arm, pleated skirt & legs
-      { step: 2, kind: 'ink', d: 'M 168 64 Q 168 90 190 96 Q 214 92 216 66 Q 214 44 192 42' },
-      // Open big anime eye (left) & playful winking eye (right) + singing mouth
-      { step: 2, kind: 'ink', d: 'M 174 65 Q 181 58 189 65', strokeWidth: 2.4 },
-      { step: 2, kind: 'ink', d: ellipsePath(181, 70, 5.2, 6.2), fill: '#1e293b', strokeWidth: 1.4 },
-      { step: 2, kind: 'ink', d: 'M 198 67 Q 204 61 210 68', strokeWidth: 2.2 },
-      { step: 2, kind: 'ink', d: 'M 186 80 Q 194 79 198 83 Q 194 90 186 86 Z', fill: '#334155', strokeWidth: 1.5 },
-      // Neck, idol vest torso & collar bow
-      { step: 3, kind: 'ink', d: 'M 184 95 L 184 106 M 198 95 L 199 107' },
-      { step: 3, kind: 'ink', d: 'M 164 108 Q 194 104 222 114 L 212 156 Q 186 160 166 162 Z', fill: '#fcfaf5' },
-      { step: 3, kind: 'ink', d: 'M 184 110 L 174 118 L 186 122 L 194 114 L 204 122 L 212 114 L 198 110 Z', fill: '#fcfaf5', strokeWidth: 1.6 },
-      // Left arm bent up holding microphone
-      { step: 4, kind: 'ink', d: 'M 164 108 Q 140 120 138 136 Q 138 148 156 134 L 168 118', fill: '#fcfaf5' },
-      // Microphone head & handle
-      { step: 4, kind: 'ink', d: circlePath(162, 92, 9), fill: '#e2e8f0', strokeWidth: 1.8 },
-      { step: 4, kind: 'detail', d: 'M 154 90 L 170 94 M 156 85 L 168 98 M 160 83 L 164 101', strokeWidth: 1.1, opacity: 0.7 },
-      { step: 4, kind: 'ink', d: 'M 159 101 L 150 128 L 157 130 L 166 101 Z', fill: '#334155', strokeWidth: 1.5 },
-      { step: 4, kind: 'ink', d: 'M 150 112 Q 162 110 166 118 Q 164 126 152 124 Z', fill: '#fcfaf5', strokeWidth: 1.6 },
-      // Right arm extended gracefully toward audience
-      { step: 5, kind: 'ink', d: 'M 220 114 Q 258 116 292 94 Q 298 90 302 96 Q 294 108 258 128 L 218 128', fill: '#fcfaf5' },
-      { step: 5, kind: 'ink', d: 'M 292 94 L 306 84 M 295 97 L 312 91 M 296 101 L 310 100 M 288 94 L 292 82', strokeWidth: 1.8 },
-      // Swirling pleated idol skirt following hip tilt
-      { step: 6, kind: 'ink', d: 'M 166 160 Q 140 186 132 204 Q 152 214 174 206 Q 196 212 218 202 Q 238 204 248 192 Q 232 174 212 154 Z', fill: '#fcfaf5' },
-      { step: 6, kind: 'detail', d: 'M 174 162 L 152 208 M 188 160 L 178 206 M 202 158 L 208 204 M 210 156 L 234 198', strokeWidth: 1.4 },
-      // Weight-bearing straight leg (left) + popped tiptoe leg (right) with idol boots
-      { step: 7, kind: 'ink', d: 'M 166 206 L 166 264 L 180 264 L 184 206', fill: '#fcfaf5' },
-      { step: 7, kind: 'ink', d: 'M 164 242 L 182 242 M 162 264 Q 154 274 172 274 L 184 272 L 182 262 Z', fill: '#334155' },
-      { step: 7, kind: 'ink', d: 'M 196 204 Q 214 218 220 232 L 208 264 L 220 266 L 234 226 Q 226 210 214 200', fill: '#fcfaf5' },
-      { step: 7, kind: 'ink', d: 'M 212 246 L 226 250 M 208 264 Q 204 276 218 274 L 224 264 Z', fill: '#334155' },
-      // Swirling idol twin-tails, bangs, skirt pleat shadows & grounded stage shadow
-      { step: 8, kind: 'ink', d: 'M 164 66 Q 166 36 194 34 Q 224 38 222 68 Q 212 52 200 60 Q 190 48 180 60 Q 172 52 164 66 Z', fill: '#334155' },
-      // Left swirling twin-tail
-      { step: 8, kind: 'ink', d: 'M 166 56 Q 134 52 118 82 Q 108 106 120 124 Q 132 110 134 94 Q 144 108 148 96 Q 146 78 164 70 Z', fill: '#475569' },
-      // Right swirling twin-tail
-      { step: 8, kind: 'ink', d: 'M 220 58 Q 254 56 266 86 Q 274 114 256 130 Q 248 112 246 96 Q 236 112 230 98 Q 234 80 218 72 Z', fill: '#475569' },
-      { step: 8, kind: 'detail', d: 'M 156 64 Q 132 70 122 106 M 228 66 Q 254 74 258 112', strokeWidth: 1.3, opacity: 0.7 },
-      // Deep pleat shadows + torso side shade + stage floor shadow
-      { step: 9, kind: 'shade', d: 'M 152 206 L 174 162 L 182 162 L 174 206 Z M 202 158 L 210 156 L 234 198 L 214 202 Z', fill: '#334155', opacity: 0.5, soft: true },
-      { step: 9, kind: 'shade', d: 'M 166 114 L 182 116 L 180 160 L 166 160 Z', fill: '#64748b', opacity: 0.34, soft: true },
-      { step: 9, kind: 'shade', d: ellipsePath(192, 276, 56, 9), fill: '#334155', opacity: 0.42, soft: true },
-      // Floating musical notes, sparkles & stage highlights
-      // Eighth note near mic (left)
-      { step: 10, kind: 'ink', d: ellipsePath(96, 86, 6, 4.5), fill: '#1e293b', strokeWidth: 1.2 },
-      { step: 10, kind: 'ink', d: 'M 102 85 L 102 58 Q 116 62 114 74', strokeWidth: 2 },
-      // Double beamed eighth notes near raised hand (top right)
-      { step: 10, kind: 'ink', d: ellipsePath(318, 66, 5.5, 4) + ' ' + ellipsePath(342, 60, 5.5, 4), fill: '#1e293b', strokeWidth: 1.2 },
-      { step: 10, kind: 'ink', d: 'M 323 65 L 323 40 L 347 34 L 347 59 M 323 46 L 347 40', strokeWidth: 2 },
-      // Sparkles
-      { step: 10, kind: 'ink', d: sparkle4(122, 46, 8) + ' ' + sparkle4(328, 118, 9) + ' ' + star5(88, 148, 7, 3.2), fill: '#fcfaf5', strokeWidth: 1.5 },
-      // Highlights on open eye, hair crown sheen, mic mesh & skirt ridges
-      { step: 11, kind: 'highlight', d: circlePath(179, 68, 2.3) + ' ' + circlePath(184, 73, 1.3), fill: '#ffffff', opacity: 0.98 },
-      { step: 11, kind: 'highlight', d: 'M 176 44 Q 194 38 210 46 M 158 88 Q 162 86 165 89', strokeWidth: 3.5, opacity: 0.88, soft: true },
-      { step: 11, kind: 'highlight', d: 'M 184 170 L 180 202 M 216 168 L 234 192', strokeWidth: 3, opacity: 0.72, soft: true }
+      // Step 0: Ground line, leaning Line of Action, 3/4 head oval, stride skeleton & ball-joints
+      { step: 0, kind: 'guide', d: 'M 64 408 L 264 408', strokeWidth: 1.2, opacity: 0.55, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 176 34 Q 172 126 164 210 L 116 382', strokeWidth: 1.8, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: ellipsePath(172, 62, 25, 29), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 182 34 Q 194 62 184 90 M 156 64 Q 182 66 196 62', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 142 120 L 194 114 M 146 210 L 186 208', strokeWidth: 1.5, hideFromStep: 3 },
+      // Arms skeleton (near swings back, far swings forward)
+      { step: 0, kind: 'guide', d: 'M 144 120 L 116 178 L 96 228 M 192 114 L 214 166 L 234 210', hideFromStep: 3 },
+      // Legs skeleton (near steps forward, far pushes back)
+      { step: 0, kind: 'guide', d: 'M 156 212 L 188 304 L 208 386 M 176 210 L 146 302 L 110 380', hideFromStep: 3 },
+      // Ball-joint circles
+      { step: 0, kind: 'guide', d: circlePath(144, 120, 8.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(192, 114, 7.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(116, 178, 6.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(214, 166, 6), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(96, 228, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(234, 210, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(188, 304, 8), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(146, 302, 7.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(208, 386, 5.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(110, 380, 5.5), hideFromStep: 3 },
+
+      // Step 1: Far limbs first, then torso, head, near limbs
+      // Far arm swinging forward
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 192 108 Q 208 134 220 164 Q 230 186 239 208 L 229 212 Q 218 190 208 168 Q 194 146 184 126',
+        fill: '#fcfaf5'
+      },
+      // Far pushing leg (back)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 158 228 Q 146 266 138 300 Q 124 334 105 378 L 116 382 Q 134 348 148 326 Q 154 314 155 302 Q 168 268 182 224',
+        fill: '#fcfaf5'
+      },
+      // Head 3/4 facing right
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 148 60 C 148 38 160 31 174 31 C 188 31 198 42 197 62 C 196 76 190 86 178 93 C 164 90 150 78 148 60 Z',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'ink', d: 'M 149 62 Q 142 64 145 73 Q 148 77 152 74' },
+      { step: 1, kind: 'detail', d: 'M 183 46 Q 188 64 182 78 M 168 64 Q 184 66 194 63', strokeWidth: 1.1, opacity: 0.45 },
+      // Neck & 3/4 torso
+      { step: 1, kind: 'ink', d: 'M 162 89 L 158 107 L 142 114 M 176 91 L 176 105 L 194 108' },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 146 122 Q 152 154 150 180 Q 168 186 184 178 Q 192 150 190 120',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'detail', d: circlePath(168, 140, 13), opacity: 0.38 },
+      { step: 1, kind: 'detail', d: circlePath(186, 138, 12), opacity: 0.35 },
+      // Pelvis brief in 3/4
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 150 180 Q 142 198 142 216 L 166 238 L 188 220 Q 192 200 184 178 Q 168 186 150 180 Z',
+        fill: '#fcfaf5'
+      },
+      // Near striding leg (forward)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 142 216 Q 156 264 180 306 Q 184 334 192 356 L 202 386 L 214 385 Q 210 356 206 332 Q 202 316 196 302 Q 192 258 176 220',
+        fill: '#fcfaf5'
+      },
+      // Near arm swinging back (over torso side cleanly)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 142 114 Q 124 144 108 176 Q 98 202 90 226 L 101 230 Q 112 204 124 180 Q 138 152 152 128',
+        fill: '#fcfaf5'
+      },
+
+      // Step 2: Clean hands, forward planted foot, rear heel-lifted foot & subtle joints
+      // Near back-swinging hand
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 90 226 Q 82 242 84 254 Q 90 258 96 252 Q 100 244 101 230',
+        fill: '#fcfaf5'
+      },
+      // Far forward-swinging hand
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 239 208 Q 248 220 246 234 Q 240 238 234 230 Q 230 222 229 212',
+        fill: '#fcfaf5'
+      },
+      // Front striding foot (landing cleanly)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 202 386 Q 202 400 206 406 Q 224 408 238 403 Q 234 394 214 385 Z',
+        fill: '#fcfaf5'
+      },
+      // Back pushing foot (heel lifted, toe bent on floor)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 105 378 Q 96 388 94 396 Q 92 406 108 406 Q 116 406 116 398 Q 114 390 116 382 Z',
+        fill: '#fcfaf5'
+      },
+      { step: 2, kind: 'detail', d: 'M 94 398 Q 104 400 114 398', strokeWidth: 1.3, opacity: 0.7 },
+      // Subtle joint rings
+      { step: 2, kind: 'detail', d: circlePath(144, 120, 8), opacity: 0.45 },
+      { step: 2, kind: 'detail', d: circlePath(188, 304, 7.5), opacity: 0.5 },
+      { step: 2, kind: 'detail', d: circlePath(146, 302, 7), opacity: 0.42 },
+      { step: 2, kind: 'detail', d: ellipsePath(208, 386, 5.5, 4), opacity: 0.5 },
+      { step: 2, kind: 'detail', d: ellipsePath(110, 380, 5.5, 4), opacity: 0.45 },
+
+      // Step 3: Depth shading (darker far limbs!), torso shadow, ground shadow & highlights
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 192 108 Q 208 134 220 164 Q 230 186 239 208 L 229 212 Q 218 190 208 168 Q 194 146 184 126 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.55,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 158 228 Q 146 266 138 300 Q 124 334 105 378 L 116 382 Q 134 348 148 326 Q 154 314 155 302 Q 168 268 182 224 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.62,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 148 124 Q 154 154 152 180 L 166 182 Q 168 152 164 124 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.42,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 144 220 Q 158 266 180 306 L 188 304 Q 168 262 156 224 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.36,
+        soft: true
+      },
+      { step: 3, kind: 'shade', d: ellipsePath(162, 409, 76, 7), fill: '#334155', opacity: 0.36, soft: true },
+      { step: 3, kind: 'highlight', d: 'M 164 38 Q 178 34 188 44 M 182 238 Q 192 266 194 294', strokeWidth: 3.2, opacity: 0.85, soft: true },
+      { step: 3, kind: 'highlight', d: 'M 136 130 Q 124 156 112 178 M 204 334 Q 208 358 210 378', strokeWidth: 2.5, opacity: 0.78, soft: true }
     ]
   },
   {
-    id: 'n8-sentada-dibujando',
+    id: 'n8-pose-sentada',
     levelId: 'nivel-8',
     order: 31,
-    title: 'Personaje Sentada Dibujando en su Cuaderno',
-    subtitle: 'Piernas dobladas en superposición, espalda relajada y sombra de apoyo',
-    emoji: '📖',
-    category: 'poses',
+    title: 'Pose Sentada con Piernas Cruzadas',
+    subtitle: 'Sentada sobre un cubo, muslos en escorzo, cruce elegante de piernas y manos apoyadas',
+    emoji: '🪑',
+    category: 'poses-base',
     difficulty: 'Avanzado',
-    durationMinutes: 15,
-    materials: ['Lápices HB, 2B y 4B', 'Difumino', 'Goma moldeable', 'Hoja de dibujo'],
+    durationMinutes: 16,
+    materials: ['Lápiz HB y 2B', 'Goma moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 320 440',
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 170,
+        targetY: 264,
+        labelX: 236,
+        labelY: 222,
+        text: 'Muslo en\nescorzo',
+        align: 'start'
+      },
+      {
+        step: 1,
+        hideFromStep: 3,
+        targetX: 118,
+        targetY: 248,
+        labelX: 82,
+        labelY: 244,
+        text: 'Mano de\napoyo',
+        align: 'end'
+      },
+      {
+        step: 2,
+        hideFromStep: 3,
+        targetX: 156,
+        targetY: 282,
+        labelX: 82,
+        labelY: 300,
+        text: 'Pierna en\n1er plano',
+        align: 'end'
+      }
+    ],
     steps: [
       {
-        title: 'Espalda curva y cabeza',
-        instruction: 'Trazá la curva relajada de la espalda, la cabeza inclinada y su cruz.',
+        title: 'Cubo de asiento y esqueleto en escorzo',
+        instruction:
+          'Con HB suave dibujá primero un cubo sencillo en perspectiva donde se sienta el personaje. Arriba trazá el eje del torso ligeramente inclinado, la pelvis apoyada sobre la cara superior y los muslos acortados por venir hacia vos, con las piernas cruzándose.',
+        tip: 'Cuando alguien se sienta mirando hacia vos, los muslos se ven mucho más cortos que de pie: eso se llama escorzo.',
         action: 'suave'
       },
       {
-        title: 'Almohadón, piernas y cuaderno',
-        instruction: 'Encajá el óvalo del almohadón, la curva de las piernas y el cuaderno.',
-        action: 'suave'
-      },
-      {
-        title: 'Almohadón y piernas dobladas',
-        instruction: 'Definí el almohadón, la pierna de atrás y la rodilla delantera encima.',
-        tip: 'Superponer una pierna delante de la otra crea volumen 3D.',
+        title: 'Maniquí sentado y brazos en descanso',
+        instruction:
+          'Con 2B armá la cabeza redondeada inclinada con dulzura, el torso en 3/4, el brazo izquierdo apoyando la palma sobre el borde del cubo y el derecho descansando suave sobre el muslo superior.',
+        tip: 'Apoyar una mano en el asiento crea un triángulo visual súper estable y hace que la postura se sienta relajada.',
         action: 'normal'
       },
       {
-        title: 'Buzo holgado hacia adelante',
-        instruction: 'Dibujá el torso con buzo flojo inclinado suavemente hacia el cuaderno.',
-        action: 'normal'
-      },
-      {
-        title: 'Rostro concentrado',
-        instruction: 'Definí la cara en 3/4 mirando hacia abajo con ojitos y sonrisa suave.',
-        action: 'normal'
-      },
-      {
-        title: 'Cuaderno abierto en perspectiva',
-        instruction: 'Trazá las páginas abiertas en diagonal, el lomo central y el grosor.',
-        action: 'normal'
-      },
-      {
-        title: 'Brazos y lápiz dibujando',
-        instruction: 'Dibujá la mano izquierda afirmando la hoja y la derecha con el lápiz.',
-        action: 'normal'
-      },
-      {
-        title: 'Rodete flojo y mechones',
-        instruction: 'Agregá el rodete atrás y el pelo cayendo hacia la mejilla al inclinarse.',
+        title: 'Cruce limpio de piernas y pies',
+        instruction:
+          'Definí las superposiciones con trazo firme: la pierna superior cruza por delante tapando parte del muslo inferior, su pie cuelga relajado con punta suave, mientras el pie de abajo se apoya firme en el suelo.',
+        tip: 'Las líneas de superposición (donde una forma tapa a la otra) son el truco más rápido para que el cuerpo tenga volumen 3D.',
         action: 'firme'
       },
       {
-        title: 'Pliegues y sombras de apoyo',
-        instruction: 'Marcá pliegues en buzo y almohadón y sombreá el apoyo contra el piso.',
-        tip: 'Hundir un poquito el almohadón le da peso real al cuerpo.',
-        action: 'firme'
-      },
-      {
-        title: 'Boceto en la hoja y chispas',
-        instruction: 'Dibujá una estrellita en el cuaderno y dos chispas de inspiración.',
-        action: 'normal'
-      },
-      {
-        title: 'Luces cálidas con goma',
-        instruction: 'Sacá luces suaves arriba del pelo, en la rodilla y en las hojas.',
+        title: 'Sombras del cubo, profundidad y luces',
+        instruction:
+          'Sombreá la cara derecha del cubo, el hueco debajo de la pelvis y la pierna de abajo para despegarla de la de arriba. Sumá la sombra en el piso y levantá brillos en rodillas y hombros.',
+        tip: 'Separar la pierna de adelante de la de atrás con una sombra suave hace que el cruce se entienda al instante.',
         action: 'goma'
       }
     ],
     strokes: [
-      // Relaxed curved spine, tilted head, cushion ellipse, overlapping folded legs & tilted sketchbook
-      { step: 0, kind: 'guide', d: 'M 164 62 Q 118 124 138 208', strokeWidth: 2, hideFromStep: 9 },
-      { step: 0, kind: 'guide', d: circlePath(176, 80, 27), hideFromStep: 9 },
-      { step: 0, kind: 'guide', d: 'M 192 58 Q 204 82 186 106 M 162 84 Q 186 92 202 88', hideFromStep: 6 },
-      { step: 1, kind: 'guide', d: ellipsePath(162, 232, 82, 24), hideFromStep: 7 },
-      { step: 1, kind: 'guide', d: 'M 134 196 Q 194 172 222 196 Q 224 222 170 232', hideFromStep: 9 },
-      { step: 1, kind: 'guide', d: 'M 218 208 L 306 184 L 334 218 L 244 246 Z', hideFromStep: 7 },
-      // Soft floor cushion
-      { step: 2, kind: 'ink', d: 'M 86 226 Q 82 252 162 256 Q 238 254 242 230 Q 238 214 212 210 Q 112 206 86 226 Z', fill: '#fcfaf5' },
-      // Back tucked leg peeking beneath the front knee
-      { step: 2, kind: 'ink', d: 'M 148 218 Q 184 236 226 232 Q 236 228 232 218 Q 214 216 184 214', fill: '#fcfaf5' },
-      // Front bent knee overlapping cleanly on top
-      { step: 2, kind: 'ink', d: 'M 118 196 Q 158 176 202 180 Q 222 186 218 204 Q 206 222 166 228 Q 126 230 112 214 Z', fill: '#fcfaf5' },
-      { step: 2, kind: 'ink', d: 'M 196 216 Q 214 216 224 226 Q 216 238 194 234 Z', fill: '#fcfaf5' },
-      // Cozy oversized sweater torso leaning forward
-      { step: 3, kind: 'ink', d: 'M 148 112 Q 114 134 110 184 Q 114 206 146 208 Q 178 204 192 184 Q 192 146 180 114 Q 164 106 148 112 Z', fill: '#fcfaf5' },
-      // Head looking down in gentle 3/4 view
-      { step: 4, kind: 'ink', d: 'M 156 70 Q 154 98 174 108 Q 194 112 202 92 Q 206 72 188 58', fill: '#fcfaf5' },
-      { step: 4, kind: 'ink', d: 'M 176 82 Q 182 86 188 84 M 194 84 Q 198 86 201 84', strokeWidth: 2 },
-      { step: 4, kind: 'ink', d: 'M 183 96 Q 189 99 194 95', strokeWidth: 1.6 },
-      { step: 4, kind: 'detail', d: 'M 176 76 Q 184 74 190 77', strokeWidth: 1.3 },
-      // Open sketchbook resting angled in front of her knees
-      { step: 5, kind: 'ink', d: 'M 214 210 L 298 182 L 336 218 L 246 250 Z', fill: '#fcfaf5', strokeWidth: 2 },
-      { step: 5, kind: 'ink', d: 'M 256 196 L 290 232 M 214 210 L 214 218 L 246 258 L 336 225 L 336 218', strokeWidth: 1.6 },
-      // Far arm (left) reaching forward to steady sketchbook corner
-      { step: 6, kind: 'ink', d: 'M 186 132 Q 214 152 238 186 Q 246 194 236 198 Q 226 198 218 188 Q 202 168 184 156', fill: '#fcfaf5' },
-      // Near arm (right) resting over lap holding pencil on the page
-      { step: 6, kind: 'ink', d: 'M 142 132 Q 162 164 198 184 L 244 202 Q 254 206 252 214 Q 244 220 232 214 L 184 196 Q 146 180 132 148', fill: '#fcfaf5' },
-      // Drawing pencil held in right hand touching page
-      { step: 6, kind: 'ink', d: 'M 244 208 L 274 188 L 278 193 L 248 213 L 240 215 Z', fill: '#475569', strokeWidth: 1.5 },
-      // Messy bun + forward-draping hair strands, sweater folds, cushion weight & floor shadow
-      { step: 7, kind: 'ink', d: circlePath(136, 62, 16), fill: '#475569', strokeWidth: 2 },
-      { step: 7, kind: 'ink', d: 'M 146 66 Q 154 44 184 48 Q 208 54 206 82 Q 198 68 188 74 Q 178 66 172 96 Q 162 114 150 112 Q 142 94 146 66 Z', fill: '#334155' },
-      { step: 7, kind: 'detail', d: 'M 164 56 Q 166 82 156 106 M 126 56 Q 136 52 146 58', strokeWidth: 1.3, opacity: 0.7 },
-      // Sweater folds & cushion creases
-      { step: 8, kind: 'detail', d: 'M 122 174 Q 146 182 164 176 M 118 190 Q 142 198 164 192 M 102 234 Q 132 244 166 242', strokeWidth: 1.4, opacity: 0.65 },
-      // Rich grounded shadows: under sweater waist, under folded knee, cushion underside & sketchbook contact shadow
-      { step: 8, kind: 'shade', d: 'M 114 196 Q 152 206 188 186 Q 180 212 132 216 Z', fill: '#334155', opacity: 0.45, soft: true },
-      { step: 8, kind: 'shade', d: 'M 90 236 Q 156 254 238 236 Q 230 256 160 258 Q 100 256 90 236 Z', fill: '#334155', opacity: 0.42, soft: true },
-      { step: 8, kind: 'shade', d: ellipsePath(166, 260, 86, 10), fill: '#0f172a', opacity: 0.36, soft: true },
-      { step: 8, kind: 'shade', d: 'M 218 220 L 246 258 L 338 226 L 330 236 L 246 266 L 214 226 Z', fill: '#0f172a', opacity: 0.44, soft: true },
-      // Tiny drawing on the open page, creative sparkles & warm top-right lamp highlights
-      { step: 9, kind: 'detail', d: star5(290, 210, 9, 4) + ' M 234 218 Q 248 214 260 224', strokeWidth: 1.3, opacity: 0.65 },
-      { step: 9, kind: 'ink', d: sparkle4(294, 152, 8) + ' ' + sparkle4(258, 140, 6), fill: '#fcfaf5', strokeWidth: 1.5 },
-      { step: 10, kind: 'highlight', d: 'M 164 52 Q 184 50 198 62 M 130 50 Q 140 48 146 54', strokeWidth: 3.6, opacity: 0.85, soft: true },
-      { step: 10, kind: 'highlight', d: 'M 164 184 Q 190 180 208 188 M 266 196 L 298 186', strokeWidth: 3.8, opacity: 0.88, soft: true }
+      // Step 0: Isometric cube seat guide + torso spine + foreshortened crossed legs & arms guides
+      {
+        step: 0,
+        kind: 'guide',
+        d: 'M 98 248 L 178 228 L 242 254 L 162 276 Z M 98 248 L 98 344 L 162 372 L 162 276 M 242 254 L 242 350 L 162 372',
+        strokeWidth: 1.3,
+        hideFromStep: 3
+      },
+      { step: 0, kind: 'guide', d: 'M 160 44 Q 154 140 162 238', strokeWidth: 1.8, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: ellipsePath(162, 74, 26, 29), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 164 46 Q 168 74 162 102 M 138 76 Q 164 78 186 74', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 128 130 L 194 134 M 136 234 L 194 236', strokeWidth: 1.5, hideFromStep: 3 },
+      // Arms skeleton
+      { step: 0, kind: 'guide', d: 'M 128 130 L 110 186 L 118 242 M 194 134 L 214 186 L 186 238', hideFromStep: 3 },
+      // Foreshortened crossed legs skeleton
+      { step: 0, kind: 'guide', d: 'M 148 240 L 176 296 L 184 382 M 184 238 L 156 282 L 130 368', hideFromStep: 3 },
+      // Ball-joint circles
+      { step: 0, kind: 'guide', d: circlePath(128, 130, 8.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(194, 134, 8.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(110, 186, 6.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(214, 186, 6.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(118, 242, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(186, 238, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(176, 296, 8), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(156, 282, 8.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(184, 382, 5.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(130, 368, 5.5), hideFromStep: 3 },
+
+      // Step 1: Clean cube seat + head, torso, supporting arm, bottom leg
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 98 248 L 178 228 L 242 254 L 162 276 Z',
+        fill: '#f8fafc',
+        strokeWidth: 1.8
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 98 248 L 162 276 L 162 372 L 98 344 Z',
+        fill: '#fcfaf5',
+        strokeWidth: 1.8
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 162 276 L 242 254 L 242 350 L 162 372 Z',
+        fill: '#f1f5f9',
+        strokeWidth: 1.8
+      },
+      // Head
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 136 74 C 136 50 148 42 162 42 C 176 42 188 50 188 74 C 188 88 182 96 162 106 C 142 96 136 88 136 74 Z',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'ink', d: 'M 136 74 Q 129 76 132 85 Q 135 89 139 87 M 188 74 Q 195 76 192 85 Q 189 89 185 87' },
+      { step: 1, kind: 'detail', d: 'M 164 58 L 163 88 M 150 76 L 176 75', strokeWidth: 1.1, opacity: 0.45 },
+      // Neck & torso
+      { step: 1, kind: 'ink', d: 'M 155 103 L 154 118 L 126 124 M 169 103 L 170 118 L 196 126' },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 134 132 Q 138 164 142 192 Q 162 200 180 194 Q 186 164 190 134',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'detail', d: circlePath(150, 154, 13.5), opacity: 0.38 },
+      { step: 1, kind: 'detail', d: circlePath(176, 154, 13.5), opacity: 0.38 },
+      // Pelvis seated on cube
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 142 192 Q 132 214 134 238 Q 162 254 196 240 Q 194 216 180 194 Q 162 200 142 192 Z',
+        fill: '#fcfaf5'
+      },
+      // Left supporting arm onto cube top
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 126 124 Q 112 154 103 186 Q 106 214 112 242 L 124 242 Q 122 214 119 186 Q 128 158 136 138',
+        fill: '#fcfaf5'
+      },
+      // Bottom leg (behind crossed leg)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 144 244 Q 158 272 168 296 Q 170 330 176 382 L 188 382 Q 194 348 190 318 Q 188 304 184 294 Q 190 264 182 242',
+        fill: '#fcfaf5'
+      },
+
+      // Step 2: Top crossed leg in foreground, hands, shoes/feet & subtle joint details
+      // Top crossed leg overlapping cleanly over bottom thigh
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 196 240 Q 192 268 166 286 Q 152 326 136 368 L 124 366 Q 128 332 138 308 Q 142 294 146 282 Q 154 252 174 234',
+        fill: '#fcfaf5'
+      },
+      // Right arm resting forward onto upper thigh
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 196 126 Q 212 154 222 186 Q 208 214 192 240 L 182 234 Q 196 210 207 186 Q 196 160 188 140',
+        fill: '#fcfaf5'
+      },
+      // Left hand flat on cube edge
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 112 242 Q 106 250 112 256 Q 122 258 128 252 Q 128 244 124 242 Z',
+        fill: '#fcfaf5'
+      },
+      // Right hand resting gracefully on crossed thigh
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 182 234 Q 170 242 168 252 Q 176 256 186 250 Q 192 244 192 240 Z',
+        fill: '#fcfaf5'
+      },
+      // Bottom planted foot
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 176 382 Q 174 394 178 402 Q 196 404 208 398 Q 204 390 188 382 Z',
+        fill: '#fcfaf5'
+      },
+      // Top hanging graceful foot
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 124 366 Q 112 378 106 388 Q 114 394 128 388 Q 134 380 136 368 Z',
+        fill: '#fcfaf5'
+      },
+      // Subtle joints
+      { step: 2, kind: 'detail', d: circlePath(156, 282, 8), opacity: 0.48 },
+      { step: 2, kind: 'detail', d: circlePath(176, 296, 7), opacity: 0.38 },
+      { step: 2, kind: 'detail', d: ellipsePath(130, 368, 5, 3.8), opacity: 0.48 },
+      { step: 2, kind: 'detail', d: ellipsePath(184, 382, 5, 3.8), opacity: 0.45 },
+
+      // Step 3: Cube side shading, contact shadows, leg separation & highlights
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 162 276 L 242 254 L 242 350 L 162 372 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.48
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 134 238 Q 162 256 196 240 L 194 256 Q 162 270 134 252 Z',
+        fill: '#475569',
+        opacity: 0.36,
+        soft: true
+      },
+      // Shadow on bottom leg to push it back behind foreground leg
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 166 286 Q 170 330 176 382 L 188 382 Q 194 348 190 318 Q 186 296 180 282 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.56,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 170 134 L 190 134 Q 186 164 180 194 L 166 194 Q 172 162 170 134 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.45,
+        soft: true
+      },
+      // Ground shadow under cube and planted foot
+      { step: 3, kind: 'shade', d: ellipsePath(172, 396, 78, 12), fill: '#334155', opacity: 0.28, soft: true },
+      { step: 3, kind: 'highlight', d: 'M 148 52 Q 160 45 172 50 M 152 274 Q 164 260 182 246', strokeWidth: 3.2, opacity: 0.85, soft: true },
+      { step: 3, kind: 'highlight', d: 'M 146 300 Q 138 328 130 354', strokeWidth: 2.6, opacity: 0.8, soft: true }
     ]
   },
   {
-    id: 'n8-chibi-patinando',
+    id: 'n8-pose-saludo-paz',
     levelId: 'nivel-8',
     order: 32,
-    title: 'Chibi en Patines con Estela de Estrellas',
-    subtitle: 'Inclinación diagonal de velocidad, bufanda al viento y ruedas en ángulo',
-    emoji: '🛼',
-    category: 'poses',
+    title: 'Pose Juvenil: Mano en Cadera y Signo de Paz',
+    subtitle: 'Cabeza inclinada con simpatía, cintura marcada y mano alzada haciendo la V cerca de la mejilla',
+    emoji: '✌️',
+    category: 'poses-base',
     difficulty: 'Avanzado',
-    durationMinutes: 15,
-    materials: ['Lápices HB, 2B y 4B', 'Goma moldeable', 'Hoja de dibujo'],
+    durationMinutes: 16,
+    materials: ['Lápiz HB y 2B', 'Goma moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 320 440',
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 148,
+        targetY: 46,
+        labelX: 86,
+        labelY: 44,
+        text: 'Cabeza\ninclinada',
+        align: 'end'
+      },
+      {
+        step: 1,
+        hideFromStep: 3,
+        targetX: 204,
+        targetY: 82,
+        labelX: 234,
+        labelY: 74,
+        text: 'Signo de\npaz (V)',
+        align: 'start'
+      },
+      {
+        step: 1,
+        hideFromStep: 3,
+        targetX: 118,
+        targetY: 202,
+        labelX: 78,
+        labelY: 202,
+        text: 'Mano en\ncadera',
+        align: 'end'
+      }
+    ],
     steps: [
       {
-        title: 'Eje diagonal y cuerpo chibi',
-        instruction: 'Trazá el eje inclinado, la cabeza chibi grande, la cruz y el torso.',
-        tip: 'Inclinar el eje hacia adelante da sensación de velocidad.',
+        title: 'Actitud en S y cabeza ladeada',
+        instruction:
+          'Con HB suave dibujá la curva en S juvenil: incliná la cabeza suavemente hacia la derecha, sacá un poco la cadera hacia la izquierda y marcá los dos brazos doblados — uno en jarra y el otro subiendo cerca de la mejilla.',
+        tip: 'Inclinar apenas la cabeza hacia la mano del saludo multiplica al instante la ternura y frescura de la pose.',
         action: 'suave'
       },
       {
-        title: 'Guías de viento y extremidades',
-        instruction: 'Sumá la curva del viento hacia la izquierda y los palitos de brazos y piernas.',
-        action: 'suave'
-      },
-      {
-        title: 'Rostro chibi alegre',
-        instruction: 'Dibujá la cara redondita, los ojotes mirando adelante y la sonrisa.',
+        title: 'Maniquí completo con mano en jarra',
+        instruction:
+          'Con 2B construí la cabeza anime inclinada, el torso estilizado, la pelvis con apoyo izquierdo firme, la pierna derecha en puntas relajadas y la manopla base donde irá el signo de paz.',
+        tip: 'Dejá el codo del brazo levantado un poco abierto hacia afuera para que la silueta respire y se lea limpia.',
         action: 'normal'
       },
       {
-        title: 'Buzo, pollera y brazos',
-        instruction: 'Definí el buzo, la pollera corta y los brazos abiertos en equilibrio.',
-        action: 'normal'
-      },
-      {
-        title: 'Pierna y patín delantero',
-        instruction: 'Dibujá la pierna apoyada, la bota del patín, las ruedas y el freno.',
-        action: 'normal'
-      },
-      {
-        title: 'Pierna y patín en el aire',
-        instruction: 'Trazá la pierna trasera levantada y el patín en ángulo con sus ruedas.',
-        action: 'normal'
-      },
-      {
-        title: 'Cabello volando atrás',
-        instruction: 'Agregá el flequillo y los mechones largos arrastrados hacia la izquierda.',
+        title: 'Detalle del signo de paz y contorno limpio',
+        instruction:
+          'Dibujá los dedos índice y mayor bien estirados en V junto a la mejilla, con el pulgar doblado sujetando los otros dos dedos. Limpiá los contornos de las piernas, clavículas y pies.',
+        tip: 'En una mano haciendo la V, los dos dedos estirados tienen casi el mismo largo que la palma: ¡no los hagas cortitos!',
         action: 'firme'
       },
       {
-        title: 'Bufanda flameando al viento',
-        instruction: 'Dibujá la bufanda con sus dos puntas y flecos volando al mismo lado.',
-        tip: 'Alinear pelo y bufanda en una dirección refuerza la velocidad.',
-        action: 'normal'
-      },
-      {
-        title: 'Sombras de deslizamiento',
-        instruction: 'Sombreá bajo la bufanda, el dorso del buzo y la pista bajo los patines.',
-        action: 'firme'
-      },
-      {
-        title: 'Estela de estrellas y viento',
-        instruction: 'Trazá líneas curvas de velocidad detrás de las ruedas y estrellas.',
-        action: 'normal'
-      },
-      {
-        title: 'Brillos finales con goma',
-        instruction: 'Levantá los destellos en los ojos chibi, el cabello, bufanda y ruedas.',
-        tip: '¡Nivel 8 completo! Ya dominás poses con acción y velocidad.',
+        title: 'Sombreado anime, acentos y brillos',
+        instruction:
+          'Aplicá sombreado suave con `url(#g-mannequin-tone)` en el lado derecho del torso, muslos y pantorrillas. Agregá la sombra en el suelo, dos destellos sutiles cerca del saludo y brillos de goma.',
+        tip: '¡Esta pose es una de las bases más versátiles para crear tus propios personajes anime después!',
         action: 'goma'
       }
     ],
     strokes: [
-      // Diagonal speed axis, large chibi head, compact tilted torso, wind vector & leg guides
-      { step: 0, kind: 'guide', d: 'M 252 46 Q 222 134 170 226', strokeWidth: 2, hideFromStep: 9 },
-      { step: 0, kind: 'guide', d: circlePath(240, 86, 36), hideFromStep: 9 },
-      { step: 0, kind: 'guide', d: 'M 252 52 Q 264 88 244 122 M 210 88 Q 246 92 276 86', hideFromStep: 6 },
-      { step: 0, kind: 'guide', d: ellipsePath(214, 152, 22, 28), hideFromStep: 9 },
-      // Wind-direction guide sweeping left
-      { step: 1, kind: 'guide', d: 'M 206 122 Q 138 110 74 134', strokeWidth: 1.7, hideFromStep: 8 },
-      // Limb guides (front gliding leg + lifted kicking back leg + balancing arms)
-      { step: 1, kind: 'guide', d: 'M 224 176 L 244 224 M 198 174 L 154 202', hideFromStep: 9 },
-      { step: 1, kind: 'guide', d: 'M 234 138 L 284 128 M 194 142 L 150 158', hideFromStep: 9 },
-      // Expressive chibi face, arms, hoodie, skirt/shorts & angled roller skates with wheels
-      { step: 2, kind: 'ink', d: 'M 206 84 Q 206 118 242 122 Q 276 118 276 84 Q 274 52 240 50' },
-      // Big joyful chibi eyes looking forward-right + cute smile
-      { step: 2, kind: 'ink', d: ellipsePath(236, 90, 6.8, 8.5) + ' ' + ellipsePath(260, 88, 6.2, 8.2), fill: '#1e293b', strokeWidth: 1.5 },
-      { step: 2, kind: 'ink', d: 'M 244 102 Q 249 109 255 102', strokeWidth: 2 },
-      { step: 2, kind: 'detail', d: 'M 222 98 L 228 100 M 266 96 L 272 98', strokeWidth: 1.2, opacity: 0.55 },
-      // Hoodie torso & flared mini-skirt leaning forward
-      { step: 3, kind: 'ink', d: 'M 196 130 Q 222 122 240 132 L 236 172 Q 212 178 190 170 Z', fill: '#fcfaf5' },
-      { step: 3, kind: 'ink', d: 'M 190 168 Q 174 182 172 188 Q 204 196 244 186 Q 242 176 234 168 Z', fill: '#fcfaf5' },
-      // Forward balancing arm (right) & back arm (left)
-      { step: 3, kind: 'ink', d: 'M 236 136 Q 264 134 286 124 Q 294 122 294 130 Q 288 138 264 146 L 236 150', fill: '#fcfaf5' },
-      { step: 3, kind: 'ink', d: 'M 196 136 Q 170 144 148 156 Q 142 162 148 168 Q 158 168 176 158 L 194 152', fill: '#fcfaf5' },
-      // Front gliding leg + planted roller skate (right)
-      { step: 4, kind: 'ink', d: 'M 216 188 L 230 220 L 246 216 L 236 186', fill: '#fcfaf5' },
-      { step: 4, kind: 'ink', d: 'M 226 218 L 246 214 L 252 226 Q 270 224 274 236 Q 272 242 254 242 L 228 242 Z', fill: '#fcfaf5' },
-      // Front skate plate, toe-stop & quad wheels
-      { step: 4, kind: 'ink', d: 'M 228 242 L 274 242', strokeWidth: 2.2 },
-      { step: 4, kind: 'ink', d: circlePath(236, 249, 6.2) + ' ' + circlePath(260, 249, 6.2), fill: '#334155', strokeWidth: 1.8 },
-      { step: 4, kind: 'ink', d: circlePath(274, 246, 3.6), fill: '#475569', strokeWidth: 1.4 },
-      // Back lifted leg + angled roller skate in mid-air (left)
-      { step: 5, kind: 'ink', d: 'M 192 186 L 160 198 L 166 212 L 204 196', fill: '#fcfaf5' },
-      { step: 5, kind: 'ink', d: 'M 164 196 L 154 214 L 142 210 Q 128 220 122 212 Q 118 204 134 196 L 152 186 Z', fill: '#fcfaf5' },
-      // Back skate wheels angled in the air
-      { step: 5, kind: 'ink', d: circlePath(146, 218, 6) + ' ' + circlePath(126, 208, 6), fill: '#334155', strokeWidth: 1.8 },
-      { step: 5, kind: 'ink', d: circlePath(118, 198, 3.5), fill: '#475569', strokeWidth: 1.4 },
-      // Wind-blown chibi hair + trailing knit scarf + shading & gliding shadow
-      { step: 6, kind: 'ink', d: 'M 204 86 Q 198 46 242 44 Q 280 46 280 82 Q 268 64 254 74 Q 242 60 228 74 Q 216 64 204 86 Z', fill: '#334155' },
-      // Flying wind-swept hair locks streaming left
-      { step: 6, kind: 'ink', d: 'M 206 72 Q 168 60 132 76 Q 154 84 170 80 Q 146 92 126 102 Q 162 104 202 92 Z', fill: '#475569' },
-      // Chunky neck scarf + two lively ribbons streaming left with the wind
-      { step: 7, kind: 'ink', d: 'M 202 122 Q 224 128 244 122 Q 248 134 224 138 Q 200 136 202 122 Z', fill: '#fcfaf5', strokeWidth: 2 },
-      { step: 7, kind: 'ink', d: 'M 204 124 Q 154 110 92 124 Q 82 128 88 138 Q 146 126 202 136 Z', fill: '#fcfaf5', strokeWidth: 1.9 },
-      { step: 7, kind: 'ink', d: 'M 196 132 Q 148 132 108 152 Q 102 158 112 162 Q 154 146 198 142 Z', fill: '#fcfaf5', strokeWidth: 1.8 },
-      { step: 7, kind: 'detail', d: 'M 90 126 L 80 124 M 88 132 L 78 134 M 108 154 L 98 158 M 112 160 L 104 166', strokeWidth: 1.5 },
-      // Shading under scarf, torso back, skates & gliding floor shadow
-      { step: 8, kind: 'shade', d: 'M 106 136 Q 154 128 202 138 L 198 146 Q 152 142 110 154 Z', fill: '#334155', opacity: 0.42, soft: true },
-      { step: 8, kind: 'shade', d: 'M 192 134 L 210 138 L 208 172 L 190 170 Z', fill: '#64748b', opacity: 0.36, soft: true },
-      { step: 8, kind: 'shade', d: ellipsePath(248, 260, 44, 7), fill: '#334155', opacity: 0.44, soft: true },
-      { step: 8, kind: 'shade', d: ellipsePath(146, 258, 28, 5), fill: '#64748b', opacity: 0.24, soft: true },
-      // Sparkling star motion trail, speed wind lines & chibi eye/wheel highlights
-      { step: 9, kind: 'detail', d: 'M 42 246 Q 126 254 218 248 M 56 232 Q 126 238 192 224 M 44 146 Q 74 140 96 142 M 64 98 Q 92 92 118 92', strokeWidth: 1.6, opacity: 0.68 },
-      { step: 9, kind: 'ink', d: star5(78, 224, 10, 4.4) + ' ' + star5(138, 238, 7.5, 3.4), fill: '#fcfaf5', strokeWidth: 1.6 },
-      { step: 9, kind: 'ink', d: sparkle4(186, 236, 8) + ' ' + sparkle4(66, 178, 7) + ' ' + sparkle4(302, 104, 8), fill: '#fcfaf5', strokeWidth: 1.5 },
-      // Glossy chibi eye catchlights + hair sheen + skate highlights
-      { step: 10, kind: 'highlight', d: circlePath(233, 87, 2.6) + ' ' + circlePath(239, 94, 1.4) + ' ' + circlePath(257, 85, 2.5) + ' ' + circlePath(263, 92, 1.3), fill: '#ffffff', opacity: 0.98 },
-      { step: 10, kind: 'highlight', d: 'M 220 54 Q 242 48 264 58 M 114 126 Q 154 118 190 126', strokeWidth: 3.8, opacity: 0.88, soft: true },
-      { step: 10, kind: 'highlight', d: circlePath(236, 249, 2.1) + ' ' + circlePath(260, 249, 2.1) + ' ' + circlePath(146, 218, 2) + ' ' + circlePath(126, 208, 2), fill: '#ffffff', opacity: 0.9 }
+      // Step 0: Playful S-curve, tilted head, hip-pop axis & arms/legs ball-joints
+      { step: 0, kind: 'guide', d: 'M 148 34 Q 160 124 146 196 Q 140 280 138 394', strokeWidth: 1.8, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: ellipsePath(152, 66, 26, 29), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 156 38 L 148 94 M 128 62 L 176 70', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 120 120 L 186 126 M 116 206 L 190 218', strokeWidth: 1.5, hideFromStep: 3 },
+      // Arms: left on hip, right raised near cheek
+      { step: 0, kind: 'guide', d: 'M 120 120 L 86 168 L 118 202 M 186 126 L 222 158 L 204 106', hideFromStep: 3 },
+      // Legs: left straight support, right playful bent toe-tap
+      { step: 0, kind: 'guide', d: 'M 138 222 L 140 314 L 138 392 M 176 226 L 180 312 L 198 386', hideFromStep: 3 },
+      // Ball-joint circles
+      { step: 0, kind: 'guide', d: circlePath(120, 120, 8.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(186, 126, 8.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(86, 168, 6.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(222, 158, 6.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(118, 202, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(204, 106, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(140, 314, 8), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(180, 312, 8), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(138, 392, 5.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(198, 386, 5.5), hideFromStep: 3 },
+
+      // Step 1: Tilted head, boxy-heart torso, pelvis, arms & legs
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 128 60 C 132 36 146 32 158 34 C 172 37 182 48 178 72 C 175 86 168 92 148 98 C 130 85 125 75 128 60 Z',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'ink', d: 'M 127 60 Q 120 62 122 71 Q 125 75 129 73 M 178 70 Q 185 73 181 82 Q 178 85 174 82' },
+      { step: 1, kind: 'detail', d: 'M 155 50 L 150 80 M 139 64 L 166 69', strokeWidth: 1.1, opacity: 0.45 },
+      // Neck & torso
+      { step: 1, kind: 'ink', d: 'M 145 94 L 146 110 L 118 114 M 159 96 L 160 112 L 188 120' },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 126 124 Q 130 156 136 180 Q 154 188 172 182 Q 178 156 182 128',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'detail', d: circlePath(142, 145, 13.5), opacity: 0.38 },
+      { step: 1, kind: 'detail', d: circlePath(168, 147, 13.5), opacity: 0.38 },
+      // Pelvis brief
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 136 180 Q 122 198 120 214 L 154 242 L 162 242 L 188 220 Q 184 200 172 182 Q 154 188 136 180 Z',
+        fill: '#fcfaf5'
+      },
+      // Left arm bent on hip (viewer's left)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 118 114 Q 96 140 78 168 Q 94 188 116 206 L 122 196 Q 106 182 94 168 Q 110 146 128 130',
+        fill: '#fcfaf5'
+      },
+      // Right arm raised toward cheek (viewer's right)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 188 120 Q 210 138 230 158 Q 222 132 210 104 L 198 108 Q 208 132 214 152 Q 198 140 180 132',
+        fill: '#fcfaf5'
+      },
+      // Supporting straight leg (viewer's left)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 120 214 Q 118 258 132 314 Q 126 338 129 354 Q 132 374 133 392 L 144 392 Q 148 364 150 340 Q 150 324 148 314 Q 158 276 156 242',
+        fill: '#fcfaf5'
+      },
+      // Playful toe-tap leg (viewer's right)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 162 242 Q 166 278 172 312 Q 178 338 184 358 L 192 386 L 204 385 Q 204 358 198 334 Q 194 320 189 310 Q 196 266 188 220',
+        fill: '#fcfaf5'
+      },
+
+      // Step 2: Crisp Peace-Sign Hand, Hip Hand, Feet & Subtle Joints
+      // Hand on hip
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 122 196 Q 132 200 132 210 Q 124 216 116 212 Q 112 206 116 200 Z',
+        fill: '#fcfaf5'
+      },
+      // Peace-sign hand raised right near cheek!
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 198 108 Q 192 98 194 88 L 188 62 Q 191 58 195 62 L 202 84 L 208 58 Q 212 56 215 61 L 210 86 Q 218 88 218 96 Q 216 106 210 108 Z',
+        fill: '#fcfaf5'
+      },
+      // Folded ring/pinky fingers & tucked thumb on peace hand
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 205 88 Q 212 88 212 96 Q 206 98 204 94 M 194 94 Q 202 90 208 94 Q 208 100 198 100',
+        strokeWidth: 1.6
+      },
+      // Planted left foot
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 133 392 Q 124 404 122 412 Q 134 416 148 412 Q 150 402 144 392 Z',
+        fill: '#fcfaf5'
+      },
+      // Playful toe-tap right foot
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 192 386 Q 192 398 198 408 Q 210 410 216 404 Q 212 394 204 385 Z',
+        fill: '#fcfaf5'
+      },
+      { step: 2, kind: 'detail', d: 'M 140 116 Q 152 118 166 118', strokeWidth: 1.2, opacity: 0.65 },
+      { step: 2, kind: 'detail', d: circlePath(140, 314, 7.5), opacity: 0.48 },
+      { step: 2, kind: 'detail', d: circlePath(180, 312, 7.5), opacity: 0.48 },
+      { step: 2, kind: 'detail', d: ellipsePath(138, 392, 5.2, 3.8), opacity: 0.5 },
+      { step: 2, kind: 'detail', d: ellipsePath(198, 386, 5.2, 3.8), opacity: 0.5 },
+
+      // Step 3: Shading, ground shadow, cheerful sparkles & highlights
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 162 126 L 182 128 Q 178 156 172 182 L 158 184 Q 164 154 162 126 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.48,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 164 184 L 172 182 Q 184 200 188 220 L 162 242 L 156 238 Q 168 214 164 184 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.5,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 180 226 L 188 220 Q 196 266 189 310 Q 198 342 204 385 L 194 386 Q 188 344 181 312 Q 184 268 180 226 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.48,
+        soft: true
+      },
+      { step: 3, kind: 'shade', d: ellipsePath(136, 415, 22, 5), fill: '#334155', opacity: 0.45, soft: true },
+      { step: 3, kind: 'shade', d: ellipsePath(206, 410, 16, 4), fill: '#64748b', opacity: 0.3, soft: true },
+      // Tiny cheerful accent sparkles near the peace hand
+      {
+        step: 3,
+        kind: 'detail',
+        d: 'M 224 54 L 228 48 M 228 64 L 236 62 M 180 46 L 176 40',
+        strokeWidth: 1.5,
+        opacity: 0.65
+      },
+      { step: 3, kind: 'highlight', d: 'M 140 44 Q 154 38 166 44 M 126 244 Q 126 276 132 302', strokeWidth: 3.2, opacity: 0.85, soft: true },
+      { step: 3, kind: 'highlight', d: 'M 192 66 L 194 82 M 209 64 L 207 82', strokeWidth: 2, opacity: 0.85 }
     ]
   }
 ];

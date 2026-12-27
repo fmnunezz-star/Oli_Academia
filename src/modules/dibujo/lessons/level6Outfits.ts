@@ -1,477 +1,919 @@
 import type { DrawingLesson } from '../types';
 import { circlePath, ellipsePath } from './svgHelpers';
 
+/**
+ * Shared headless anime bust base (0 0 360 360) for long-hair catalog lessons,
+ * matching image_2.png & image_3.png with clean jawline, slender neck & crisp black tank straps.
+ */
+function longHairBustGuides(partX = 180, partY = 76): DrawingLesson['strokes'] {
+  return [
+    { step: 0, kind: 'guide', d: circlePath(180, 146, 48), hideFromStep: 3 },
+    {
+      step: 0,
+      kind: 'guide',
+      d: 'M 180 54 L 180 230 M 132 158 Q 180 163 228 158',
+      hideFromStep: 3
+    },
+    {
+      step: 0,
+      kind: 'guide',
+      d: 'M 122 146 C 120 94, 146 72, 180 72 C 214 72, 240 94, 238 146',
+      hideFromStep: 3
+    },
+    { step: 0, kind: 'guide', d: circlePath(partX, partY, 4.5), fill: '#38bdf8', hideFromStep: 3 }
+  ];
+}
+
+function getStrapsPath(narrowStraps: boolean): string {
+  return narrowStraps
+    ? 'M 134 259 L 145 256 L 149 312 L 137 312 Z M 226 259 L 215 256 L 211 312 L 223 312 Z'
+    : 'M 126 262 L 138 258 L 143 312 L 130 312 Z M 234 262 L 222 258 L 217 312 L 230 312 Z';
+}
+
+function longHairBustInk(narrowStraps = false): DrawingLesson['strokes'] {
+  return [
+    {
+      step: 0,
+      kind: 'ink',
+      d: 'M 134 152 C 134 184, 148 206, 180 220 C 212 206, 226 184, 226 152',
+      strokeWidth: 2
+    },
+    {
+      step: 0,
+      kind: 'ink',
+      d: 'M 162 212 C 162 234, 159 246, 146 254 C 122 264, 96 270, 88 296 L 86 312 L 274 312 L 272 296 C 264 270, 238 264, 214 254 C 201 246, 198 234, 198 212',
+      strokeWidth: 1.9
+    },
+    {
+      step: 0,
+      kind: 'detail',
+      d: 'M 154 276 Q 168 279 175 284 M 206 276 Q 192 279 185 284',
+      strokeWidth: 1.2,
+      opacity: 0.55
+    },
+    {
+      step: 0,
+      kind: 'ink',
+      d: getStrapsPath(narrowStraps),
+      fill: '#1f2937',
+      stroke: '#0f172a',
+      strokeWidth: 0.9
+    }
+  ];
+}
+
+function longHairBustShading(narrowStraps = false, step = 3): DrawingLesson['strokes'] {
+  return [
+    {
+      step,
+      kind: 'shade',
+      d: 'M 134 148 C 134 184, 148 206, 180 220 C 212 206, 226 184, 226 148 L 226 130 L 134 130 Z',
+      fill: 'url(#g-skin-soft)',
+      opacity: 0.44
+    },
+    {
+      step,
+      kind: 'shade',
+      d: 'M 162 212 C 162 234, 159 246, 146 254 C 122 264, 96 270, 88 296 L 86 312 L 274 312 L 272 296 C 264 270, 238 264, 214 254 C 201 246, 198 234, 198 212 Q 180 222 162 212 Z',
+      fill: 'url(#g-skin-soft)',
+      opacity: 0.44
+    },
+    {
+      step,
+      kind: 'shade',
+      d: 'M 162 212 Q 180 224 198 212 L 198 235 Q 180 248 162 235 Z',
+      fill: '#d8a39d',
+      opacity: 0.44
+    },
+    // Reinforce crisp charcoal-black tank straps above skin tint (just like image_2.png)
+    {
+      step,
+      kind: 'shade',
+      d: getStrapsPath(narrowStraps),
+      fill: '#1e293b',
+      opacity: 0.94
+    }
+  ];
+}
+
 export const LEVEL_6_LESSONS: DrawingLesson[] = [
   {
-    id: 'n6-vestido-princesa-anime',
+    id: 'n6-cabello-largo-lacio',
     levelId: 'nivel-6',
     order: 21,
-    title: 'Vestido Mágico con Volados y Moño Gigante',
-    subtitle: 'Cintura ceñida, falda campana en capas, ondas con ritmo y moño anime',
-    emoji: '🎀',
-    category: 'outfits',
-    difficulty: 'Avanzado',
-    durationMinutes: 14,
-    materials: ['Lápices HB, 2B y 4B', 'Difumino o algodón', 'Goma moldeable', 'Hoja de dibujo'],
+    title: 'Cabello Largo Lacio en Capas',
+    subtitle: 'Raya al costado asimétrica, mechón barrido y cintas largas cayendo con gravedad',
+    emoji: '💇‍♀️',
+    category: 'pelos-largos',
+    difficulty: 'Intermedio',
+    durationMinutes: 13,
+    materials: ['Lápices HB y 2B', 'Lápiz celeste pastel (opcional)', 'Goma lápiz', 'Hoja de dibujo'],
+    viewBox: '0 0 360 360',
     steps: [
       {
-        title: 'Silueta reloj de arena',
-        instruction: 'Con HB trazá el eje, el corsé angosto, la campana y los arcos guía.',
-        tip: 'Cintura finita y falda ancha crean el efecto princesa.',
+        title: 'Busto anime, raya al costado y líneas de gravedad',
+        instruction:
+          'Con HB trazá el cráneo, la cruz guía y marcá el punto de raya corrido hacia la izquierda arriba de la cabeza. Tirá dos guías largas bajando más allá de los hombros y dibujá el busto limpio con breteles.',
+        tip: 'Mover la raya apenas un poquito hacia un costado hace que el pelo largo lacio se vea muchísimo más elegante y natural.',
         action: 'suave'
       },
       {
-        title: 'Corsé escote corazón',
-        instruction: 'Con 2B dibujá los breteles y el corsé con escote corazón.',
+        title: 'Masa larga cayendo en cintas lisas más allá de los hombros',
+        instruction:
+          'Desde la raya trazá el contorno exterior flotando sobre el cráneo y dejando caer dos grandes cortinas lisas que se abren apenas al pasar los hombros, terminando en puntas suaves y escalonadas.',
+        tip: 'Mantené trazos largos y fluidos desde arriba hasta abajo, moviendo todo el brazo para que el pelo lacio no salga tembloroso.',
         action: 'normal'
       },
       {
-        title: 'Mangas globo y cintura',
-        instruction: 'Sumá las dos mangas globo redondeadas y la banda de la cintura.',
+        title: 'Mechón barrido diagonal y capas finas delante del hombro',
+        instruction:
+          'Desde la raya al costado cruzá un gran mechón barrido en diagonal despejando la frente hacia la sien derecha. Dividí el largo en 3 o 4 cintas suaves afinadas en punta y sumá un mechón fino cayendo adelante.',
+        tip: 'Agrupá el largo en pocas cintas anchas con separaciones limpias: así se lee sedoso y liviano al instante.',
         action: 'normal'
       },
       {
-        title: 'Volados en tres pisos',
-        instruction: 'Dibujá las tres capas de la falda con bordes ondulados suaves.',
-        tip: 'Ondas más apretadas a los costados simulan giro 3D.',
-        action: 'normal'
-      },
-      {
-        title: 'Cintas del moño',
-        instruction: 'Trazá las dos cintas cayendo con movimiento desde la cintura.',
-        action: 'normal'
-      },
-      {
-        title: 'Moño gigante central',
-        instruction: 'Dibujá los dos lazos gorditos del moño y el nudo en el centro.',
-        action: 'normal'
-      },
-      {
-        title: 'Sombras bajo cada capa',
-        instruction: 'Con 4B oscurecé debajo del moño y de cada piso de volados.',
-        tip: 'La sombra pegada bajo cada volado hace flotar las capas.',
+        title: 'Tono anime suave y sombra profunda detrás del cuello',
+        instruction:
+          'Pintá la base celeste o grafito clarito en toda la melena larga. Después oscurecé con firmeza los huecos detrás del cuello y la mandíbula, y pasá una sombrita suave debajo del mechón barrido.',
+        tip: 'Oscurecer el cabello que pasa por detrás del cuello hace que la cara y los hombros salten hacia adelante en 3D.',
         action: 'firme'
       },
       {
-        title: 'Pliegues y perla central',
-        instruction: 'Trazá los pliegues radiales de la tela y la perla en el pecho.',
-        action: 'normal'
-      },
-      {
-        title: 'Brillos de satén',
-        instruction: 'Borrá las guías y levantá luces en las crestas, lazos y mangas.',
+        title: 'Halo curvo de brillo sedoso y hebras sueltas',
+        instruction:
+          'Con goma levantá un arco limpio de brillo abrazando la coronilla (acompañando la raya al costado) y dos reflejos suaves a la altura de los hombros. Sumá un par de hebras largas livianas.',
+        tip: 'En el pelo largo lacio, un segundo brillo más tenue en la zona media hace que la melena parezca seda brillante.',
         action: 'goma'
+      }
+    ],
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 162,
+        targetY: 76,
+        labelX: 14,
+        labelY: 46,
+        text: 'raya al costado',
+        align: 'start'
       },
       {
-        title: 'Destellos mágicos ✨',
-        instruction: 'Agregá brillitos estelares alrededor del vestido para darle magia.',
-        action: 'normal'
+        step: 1,
+        targetX: 254,
+        targetY: 222,
+        labelX: 348,
+        labelY: 184,
+        text: 'caída por gravedad',
+        align: 'end'
+      },
+      {
+        step: 2,
+        targetX: 188,
+        targetY: 118,
+        labelX: 346,
+        labelY: 88,
+        text: 'mechón barrido',
+        align: 'end'
       }
     ],
     strokes: [
-      // Step 0: hourglass proportions & bell-skirt guides
-      { step: 0, kind: 'guide', d: 'M 200 24 L 200 282 M 154 114 L 246 114', hideFromStep: 8 },
-      { step: 0, kind: 'guide', d: 'M 164 56 L 236 56 L 226 114 L 174 114 Z', hideFromStep: 8 },
-      { step: 0, kind: 'guide', d: 'M 174 114 Q 112 162 76 264 Q 200 284 324 264 Q 288 162 226 114', hideFromStep: 8 },
-      { step: 0, kind: 'guide', d: 'M 118 170 Q 200 184 282 170 M 94 220 Q 200 236 306 220', hideFromStep: 8 },
-      // Step 1: straps & sweetheart bodice
-      { step: 1, kind: 'ink', d: 'M 170 54 L 166 34 M 230 54 L 234 34', strokeWidth: 2 },
-      { step: 1, kind: 'ink', d: 'M 164 56 Q 182 44 200 66 Q 218 44 236 56 Q 232 86 226 112 Q 200 122 174 112 Q 168 86 164 56 Z' },
-      // Step 2: puff sleeves & waist sash
-      { step: 2, kind: 'ink', d: 'M 164 56 Q 134 46 126 74 Q 130 96 156 90 Q 164 84 166 72' },
-      { step: 2, kind: 'ink', d: 'M 236 56 Q 266 46 274 74 Q 270 96 244 90 Q 236 84 234 72' },
-      { step: 2, kind: 'ink', d: 'M 172 108 Q 200 118 228 108 L 228 122 Q 200 132 172 122 Z' },
-      // Step 3: 3 ruffled bell-skirt tiers
-      { step: 3, kind: 'ink', d: 'M 172 122 Q 136 142 118 170 Q 134 184 150 172 Q 168 188 184 174 Q 200 190 216 174 Q 232 188 250 172 Q 266 184 282 170 Q 264 142 228 122' },
-      { step: 3, kind: 'ink', d: 'M 126 178 Q 106 198 94 220 Q 112 234 130 222 Q 148 238 166 224 Q 184 240 200 226 Q 216 240 234 224 Q 252 238 270 222 Q 288 234 306 220 Q 294 198 274 178' },
-      { step: 3, kind: 'ink', d: 'M 102 228 Q 86 246 74 264 Q 92 278 110 264 Q 128 280 146 266 Q 164 282 182 268 Q 200 282 218 268 Q 236 282 254 266 Q 272 280 290 264 Q 308 278 326 264 Q 314 246 298 228' },
-      // Step 4: giant bow ribbon tails
-      { step: 4, kind: 'ink', d: 'M 194 124 Q 174 148 162 174 L 176 166 L 184 178 Q 192 152 198 128 Z', fill: '#fcfaf5' },
-      { step: 4, kind: 'ink', d: 'M 206 124 Q 226 148 238 174 L 224 166 L 216 178 Q 208 152 202 128 Z', fill: '#fcfaf5' },
-      // Step 5: giant kawaii ribbon bow loops & knot
-      { step: 5, kind: 'ink', d: 'M 194 114 C 166 90, 134 98, 140 124 C 144 142, 174 138, 194 124 Z', fill: '#fcfaf5' },
-      { step: 5, kind: 'ink', d: 'M 206 114 C 234 90, 266 98, 260 124 C 256 142, 226 138, 206 124 Z', fill: '#fcfaf5' },
-      { step: 5, kind: 'ink', d: 'M 192 110 Q 200 106 208 110 L 208 126 Q 200 130 192 126 Z', fill: '#fcfaf5' },
-      // Step 6: soft volume shading & cast shadows under each ruffle tier
-      { step: 6, kind: 'shade', d: 'M 164 56 Q 182 44 200 66 Q 218 44 236 56 Q 232 86 226 112 Q 200 122 174 112 Q 168 86 164 56 Z', fill: 'url(#g-lr-soft)', opacity: 0.38 },
-      { step: 6, kind: 'shade', d: 'M 126 178 Q 144 190 162 182 Q 182 194 200 186 Q 218 194 238 182 Q 256 190 274 178 L 284 194 Q 200 206 116 194 Z', fill: '#0f172a', opacity: 0.56, soft: true },
-      { step: 6, kind: 'shade', d: 'M 102 228 Q 124 242 146 232 Q 174 246 200 234 Q 226 246 254 232 Q 276 242 298 228 L 308 244 Q 200 258 92 244 Z', fill: '#0f172a', opacity: 0.56, soft: true },
-      { step: 6, kind: 'shade', d: 'M 142 126 Q 170 144 200 138 Q 230 144 258 126 Q 248 148 200 148 Q 152 148 142 126 Z', fill: '#1e293b', opacity: 0.52, soft: true },
-      { step: 6, kind: 'shade', d: 'M 220 126 Q 270 156 320 264 L 250 268 Q 230 194 208 134 Z', fill: 'url(#g-lr-soft)', opacity: 0.34, soft: true },
-      // Step 7: radial fold creases & bodice pearl gem
-      { step: 7, kind: 'detail', d: 'M 180 62 L 184 106 M 220 62 L 216 106 M 190 118 Q 170 112 154 118 M 190 122 Q 172 124 156 128 M 210 118 Q 230 112 246 118 M 210 122 Q 228 124 244 128', strokeWidth: 1.25, opacity: 0.72 },
-      { step: 7, kind: 'detail', d: 'M 150 172 Q 158 152 174 134 M 250 172 Q 242 152 226 134 M 130 222 Q 140 202 148 188 M 166 224 Q 172 204 178 190 M 234 224 Q 228 204 222 190 M 270 222 Q 260 202 252 188 M 110 264 Q 118 248 126 238 M 146 266 Q 152 250 158 240 M 182 268 Q 186 252 190 242 M 218 268 Q 214 252 210 242 M 254 266 Q 248 250 242 240 M 290 264 Q 282 248 274 238', strokeWidth: 1.3, opacity: 0.65 },
-      { step: 7, kind: 'ink', d: circlePath(200, 74, 5), fill: '#fcfaf5', strokeWidth: 1.6 },
-      // Step 8: satin crest highlights
-      { step: 8, kind: 'highlight', d: 'M 140 64 Q 148 56 158 62 M 242 62 Q 252 56 260 64 M 176 66 Q 184 74 182 96', strokeWidth: 4.5, opacity: 0.88, soft: true },
-      { step: 8, kind: 'highlight', d: 'M 150 110 Q 166 102 182 110 M 218 110 Q 234 102 250 110', strokeWidth: 4.5, opacity: 0.9, soft: true },
-      { step: 8, kind: 'highlight', d: 'M 126 168 Q 134 176 142 168 M 160 172 Q 168 180 176 172 M 192 174 Q 200 182 208 174 M 224 172 Q 232 180 240 172 M 104 218 Q 112 226 122 218 M 140 222 Q 148 230 158 222 M 176 224 Q 184 232 194 224 M 210 224 Q 218 232 228 224 M 84 260 Q 94 270 104 260 M 120 264 Q 130 272 140 264 M 156 266 Q 166 274 176 266 M 192 268 Q 200 276 208 268', strokeWidth: 3.6, opacity: 0.85, soft: true },
-      // Step 9: magical sparkles
-      { step: 9, kind: 'detail', d: 'M 86 78 L 86 92 M 79 85 L 93 85 M 316 112 L 316 128 M 308 120 L 324 120 M 64 176 L 64 188 M 58 182 L 70 182 M 334 196 L 334 206 M 329 201 L 339 201', strokeWidth: 1.3, opacity: 0.65 }
+      ...longHairBustGuides(162, 76),
+      {
+        step: 0,
+        kind: 'guide',
+        d: 'M 114 146 C 110 212, 102 274, 96 328 M 246 146 C 250 212, 258 274, 264 328',
+        hideFromStep: 3
+      },
+      ...longHairBustInk(true),
+      // Step 1: sleek asymmetrical long straight hair outer silhouette (image_2 "CABELLO LARGO" + image_3 #1)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 162 72 C 128 74, 114 104, 112 152 C 110 214, 102 274, 92 318 C 106 312, 118 306, 130 314'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 162 72 C 208 66, 242 94, 246 150 C 250 212, 258 274, 268 318 C 254 312, 242 306, 230 314'
+      },
+      // Step 2: asymmetrical diagonal side-swept forehead bangs + layered sleek ribbons
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 164 76 C 180 98, 206 116, 226 142 C 228 170, 228 224, 230 314'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 162 76 C 154 102, 146 126, 134 152 C 132 198, 132 258, 130 314'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 182 94 C 168 118, 152 136, 134 148 M 136 226 C 138 262, 134 290, 124 310 M 234 154 C 238 208, 242 264, 248 310',
+        strokeWidth: 1.75
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 150 86 C 130 116, 122 184, 116 302 M 122 164 C 118 224, 112 276, 104 312 M 204 82 C 232 106, 238 176, 244 298 M 242 182 C 246 232, 252 278, 256 312',
+        strokeWidth: 1.2,
+        opacity: 0.72
+      },
+      // Step 3: soft bust skin + black straps + pastel ice-blue long hair fill + deep behind-neck shadows
+      ...longHairBustShading(true, 3),
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 162 72 C 128 74, 114 104, 112 152 C 110 214, 102 274, 92 318 C 106 312, 118 306, 130 314 C 132 258, 132 198, 134 152 C 150 136, 166 118, 180 96 C 196 112, 212 124, 226 142 C 228 170, 228 224, 230 314 C 242 306, 254 312, 268 318 C 258 274, 250 212, 246 150 C 242 94, 208 66, 162 72 Z',
+        fill: 'url(#g-anime-hair)',
+        opacity: 0.62
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 134 186 C 142 206, 152 214, 162 218 L 160 246 C 150 254, 138 258, 132 264 Z M 226 186 C 218 206, 208 214, 198 218 L 200 246 C 210 254, 222 258, 228 264 Z',
+        fill: 'url(#g-anime-hair-shadow)',
+        opacity: 0.64
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 136 148 C 154 134, 168 114, 178 100 C 194 112, 210 124, 224 142 C 208 130, 192 118, 176 108 C 166 124, 152 142, 136 156 Z',
+        fill: 'url(#g-anime-hair-shadow)',
+        opacity: 0.25,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'detail',
+        d: 'M 162 76 C 144 106, 128 158, 126 266 M 176 80 C 204 94, 232 132, 236 264',
+        strokeWidth: 1.15,
+        opacity: 0.66
+      },
+      // Step 4: curved silky halo + lower sheen glints + delicate stray strands
+      {
+        step: 4,
+        kind: 'highlight',
+        d: 'M 122 124 C 142 96, 196 86, 236 122 C 202 100, 148 108, 122 124 Z',
+        fill: '#ffffff',
+        opacity: 0.88
+      },
+      {
+        step: 4,
+        kind: 'highlight',
+        d: 'M 106 238 Q 116 232 128 242 M 232 242 Q 244 232 254 238',
+        strokeWidth: 4.2,
+        opacity: 0.82,
+        soft: true
+      },
+      {
+        step: 4,
+        kind: 'detail',
+        d: 'M 106 206 Q 94 252 88 296 M 254 206 Q 266 252 272 296',
+        strokeWidth: 1.1,
+        opacity: 0.6
+      }
     ]
   },
   {
-    id: 'n6-outfit-streetwear-roblox',
+    id: 'n6-coletas-altas-bajas',
     levelId: 'nivel-6',
     order: 22,
-    title: 'Look Streetwear Roblox (Buzo Oversize y Cargo)',
-    subtitle: 'Pliegues en codos y cintura, bolsillo canguro, cargos anchos y zapatillas chunky',
-    emoji: '🧥',
-    category: 'outfits',
-    difficulty: 'Avanzado',
-    durationMinutes: 13,
-    materials: ['Lápices HB, 2B y 4B', 'Difumino', 'Goma moldeable', 'Hoja de dibujo'],
-    steps: [
-      {
-        title: 'Bloques oversize',
-        instruction: 'Con HB encajá el eje, el buzo ancho, las mangas y los cargos.',
-        tip: 'Los hombros caídos hacen que el buzo se vea oversize.',
-        action: 'suave'
-      },
-      {
-        title: 'Capucha y mangas caídas',
-        instruction: 'Con 2B dibujá la capucha holgada y ambas mangas amplias.',
-        action: 'normal'
-      },
-      {
-        title: 'Cuerpo y cintura del buzo',
-        instruction: 'Cerrá los costados sueltos del buzo y la banda elástica inferior.',
-        action: 'normal'
-      },
-      {
-        title: 'Bolsillo canguro y parche',
-        instruction: 'Sumá el bolsillo canguro, los cordones y la estrellita del pecho.',
-        action: 'normal'
-      },
-      {
-        title: 'Pantalón cargo ancho',
-        instruction: 'Trazá la silueta bien holgada de las dos piernas del pantalón.',
-        action: 'normal'
-      },
-      {
-        title: 'Bolsillos 3D y cadena',
-        instruction: 'Dibujá los bolsillos cargo con tapa a los costados y la cadena.',
-        tip: 'Sacar los bolsillos un poco hacia afuera da volumen 3D.',
-        action: 'normal'
-      },
-      {
-        title: 'Zapatillas chunky',
-        instruction: 'Completá abajo con las zapatillas y sus suelas bien gruesas.',
-        action: 'normal'
-      },
-      {
-        title: 'Sombras del buzo',
-        instruction: 'Con 4B oscurecé adentro de la capucha, un costado y bajo el bolsillo.',
-        action: 'firme'
-      },
-      {
-        title: 'Sombras del pantalón',
-        instruction: 'Sombreá bajo las tapas cargo, la cintura y entre las piernas.',
-        action: 'firme'
-      },
-      {
-        title: 'Pliegues y cordones',
-        instruction: 'Trazá arrugas en codos y tobillos, las costillas del elástico y cordones.',
-        tip: 'La tela gruesa hace pocos pliegues, pero bien marcados.',
-        action: 'firme'
-      },
-      {
-        title: 'Brillos y pespuntes',
-        instruction: 'Borrá las guías, levantá luces en suelas y hombros y sumá pespuntes.',
-        action: 'goma'
-      }
-    ],
-    strokes: [
-      // Step 0: oversized hoodie & cargo blocks
-      { step: 0, kind: 'guide', d: 'M 200 22 L 200 282', hideFromStep: 10 },
-      { step: 0, kind: 'guide', d: 'M 126 56 L 274 56 L 266 160 L 134 160 Z', hideFromStep: 10 },
-      { step: 0, kind: 'guide', d: 'M 126 56 L 84 148 L 118 156 L 136 102 M 274 56 L 316 148 L 282 156 L 264 102', hideFromStep: 10 },
-      { step: 0, kind: 'guide', d: 'M 134 160 L 122 250 L 194 250 L 198 182 M 266 160 L 278 250 L 206 250 L 202 182', hideFromStep: 10 },
-      // Step 1: hood & dropped oversized sleeves
-      { step: 1, kind: 'ink', d: 'M 160 54 Q 152 28 200 26 Q 248 28 240 54 Q 200 72 160 54 Z' },
-      { step: 1, kind: 'ink', d: 'M 174 48 Q 200 62 226 48', strokeWidth: 1.8 },
-      { step: 1, kind: 'ink', d: 'M 160 54 Q 124 56 110 82 Q 96 108 88 144 Q 86 154 96 156 L 116 154 Q 124 128 134 104' },
-      { step: 1, kind: 'ink', d: 'M 240 54 Q 276 56 290 82 Q 304 108 312 144 Q 314 154 304 156 L 284 154 Q 276 128 266 104' },
-      // Step 2: hoodie body & ribbed hem
-      { step: 2, kind: 'ink', d: 'M 134 104 Q 130 132 134 150 Q 200 160 266 150 Q 270 132 266 104' },
-      { step: 2, kind: 'ink', d: 'M 134 150 L 136 162 Q 200 170 264 162 L 266 150' },
-      // Step 3: kangaroo pocket, drawstrings & chest star patch
-      { step: 3, kind: 'ink', d: 'M 164 114 L 236 114 L 244 146 Q 200 152 156 146 Z' },
-      { step: 3, kind: 'ink', d: 'M 188 64 Q 184 86 186 102 M 212 64 Q 216 86 214 102', strokeWidth: 1.8 },
-      { step: 3, kind: 'ink', d: 'M 152 78 L 155 85 L 162 85 L 156 89 L 158 96 L 152 92 L 146 96 L 148 89 L 142 85 L 149 85 Z', strokeWidth: 1.4 },
-      // Step 4: baggy cargo pants silhouette
-      { step: 4, kind: 'ink', d: 'M 136 162 Q 128 196 122 238 Q 124 248 138 250 L 184 250 Q 194 246 194 236 L 198 186 L 202 186 L 206 236 Q 206 246 216 250 L 262 250 Q 276 248 278 238 Q 272 196 264 162' },
-      // Step 5: 3D cargo pockets jutting out with flaps & chain
-      { step: 5, kind: 'ink', d: 'M 122 192 L 150 196 L 148 228 L 120 224 Z', fill: '#fcfaf5' },
-      { step: 5, kind: 'ink', d: 'M 120 190 L 152 194 L 150 204 L 120 200 Z', fill: '#fcfaf5' },
-      { step: 5, kind: 'ink', d: 'M 278 192 L 250 196 L 252 228 L 280 224 Z', fill: '#fcfaf5' },
-      { step: 5, kind: 'ink', d: 'M 280 190 L 248 194 L 250 204 L 280 200 Z', fill: '#fcfaf5' },
-      { step: 5, kind: 'ink', d: 'M 244 164 Q 256 178 250 194', strokeWidth: 1.8 },
-      // Step 6: Chunky Roblox platform sneakers
-      { step: 6, kind: 'ink', d: 'M 134 250 Q 114 254 112 268 L 184 268 Q 186 258 180 250' },
-      { step: 6, kind: 'ink', d: 'M 110 268 L 186 268 Q 188 278 176 280 L 118 280 Q 108 278 110 268 Z', fill: '#fcfaf5' },
-      { step: 6, kind: 'ink', d: 'M 266 250 Q 286 254 288 268 L 216 268 Q 214 258 220 250' },
-      { step: 6, kind: 'ink', d: 'M 290 268 L 214 268 Q 212 278 224 280 L 282 280 Q 292 278 290 268 Z', fill: '#fcfaf5' },
-      // Step 7: hoodie depth shading
-      { step: 7, kind: 'shade', d: 'M 168 46 Q 200 34 232 46 Q 200 66 168 46 Z', fill: '#0f172a', opacity: 0.62, soft: true },
-      { step: 7, kind: 'shade', d: 'M 218 58 Q 268 62 290 82 L 308 152 L 284 154 L 266 104 L 266 150 L 222 154 Z', fill: 'url(#g-lr-soft)', opacity: 0.36, soft: true },
-      { step: 7, kind: 'shade', d: 'M 156 146 Q 200 154 244 146 L 246 156 Q 200 162 154 156 Z', fill: '#1e293b', opacity: 0.5, soft: true },
-      // Step 8: cargo pants cast shadows
-      { step: 8, kind: 'shade', d: 'M 122 200 L 150 204 L 148 212 L 122 208 Z M 278 200 L 250 204 L 252 212 L 278 208 Z', fill: '#0f172a', opacity: 0.62, soft: true },
-      { step: 8, kind: 'shade', d: 'M 186 168 L 214 168 L 212 246 L 204 246 L 200 186 L 196 246 L 188 246 Z', fill: '#1e293b', opacity: 0.45, soft: true },
-      { step: 8, kind: 'shade', d: 'M 136 162 Q 200 172 264 162 L 266 176 Q 200 184 134 176 Z', fill: '#0f172a', opacity: 0.48, soft: true },
-      // Step 9: Elbow, waist, and bunched cargo knee/ankle folds + cuff ribbing & laces
-      { step: 9, kind: 'detail', d: 'M 102 112 Q 116 118 126 110 M 96 128 Q 112 134 122 128 M 298 112 Q 284 118 274 110 M 304 128 Q 288 134 278 128', strokeWidth: 1.5, opacity: 0.78 },
-      { step: 9, kind: 'detail', d: 'M 140 138 Q 152 146 158 140 M 260 138 Q 248 146 242 140 M 136 226 Q 160 236 184 228 M 142 240 Q 162 246 180 240 M 264 226 Q 240 236 216 228 M 258 240 Q 238 246 220 240', strokeWidth: 1.45, opacity: 0.74 },
-      { step: 9, kind: 'detail', d: 'M 148 154 L 148 164 M 168 156 L 168 166 M 188 158 L 188 168 M 212 158 L 212 168 M 232 156 L 232 166 M 252 154 L 252 164', strokeWidth: 1.1, opacity: 0.55 },
-      { step: 9, kind: 'detail', d: 'M 90 144 Q 104 148 118 144 M 310 144 Q 296 148 282 144 M 130 258 L 146 258 M 136 263 L 152 263 M 270 258 L 254 258 M 264 263 L 248 263', strokeWidth: 1.3, opacity: 0.72 },
-      // Step 10: crisp streetwear topstitch & kneaded-eraser highlights
-      { step: 10, kind: 'highlight', d: 'M 128 64 Q 146 58 164 60 M 176 36 Q 200 30 224 36 M 168 120 L 232 120', strokeWidth: 4.5, opacity: 0.86, soft: true },
-      { step: 10, kind: 'highlight', d: 'M 148 184 L 144 218 M 252 184 L 256 218', strokeWidth: 4, opacity: 0.78, soft: true },
-      { step: 10, kind: 'highlight', d: 'M 118 274 L 176 274 M 224 274 L 282 274', strokeWidth: 4, opacity: 0.94, soft: true },
-      { step: 10, kind: 'detail', d: 'M 164 120 L 159 142 M 236 120 L 241 142 M 126 272 Q 144 276 164 272 M 274 272 Q 256 276 236 272', strokeWidth: 1.1, opacity: 0.55 }
-    ]
-  },
-  {
-    id: 'n6-alas-hada-magica',
-    levelId: 'nivel-6',
-    order: 23,
-    title: 'Alas de Hada y Varita Estelar',
-    subtitle: 'Simetría de alas de mariposa, venas de cristal, transparencias y brillo estelar',
-    emoji: '🧚',
-    category: 'outfits',
+    title: 'Coletas Altas (Twintails) y Caída Fluida',
+    subtitle: 'Puntos de agarre arriba de las orejas, líneas de tensión y colitas largas afinadas',
+    emoji: '🎀',
+    category: 'pelos-largos',
     difficulty: 'Avanzado',
     durationMinutes: 14,
-    materials: ['Lápices HB, 2B y 4B', 'Difumino', 'Goma moldeable', 'Hoja de dibujo'],
+    materials: ['Lápices HB y 2B', 'Lápiz celeste pastel (opcional)', 'Goma lápiz', 'Hoja de dibujo'],
+    viewBox: '0 0 360 360',
     steps: [
       {
-        title: 'Ejes de simetría',
-        instruction: 'Con HB trazá el eje de las alas y la guía de la varita.',
-        tip: 'Medí con el lápiz desde el eje para espejar ambos lados.',
+        title: 'Busto anime, puntos de agarre altos y caída guía',
+        instruction:
+          'Con HB trazá el cráneo, la línea central y marcá dos circulitos bien arriba de las orejas para las colitas. Desde cada agarre lanzá una curva suave cayendo hacia afuera hasta abajo de los hombros, y completá el busto.',
+        tip: 'Pensá cada colita como una fuente chiquita: primero sube un poquito al salir de la gomita y recién después cae con gravedad.',
         action: 'suave'
       },
       {
-        title: 'Broche y alas superiores',
-        instruction: 'Con 2B dibujá el broche central y las dos alas grandes en curva.',
+        title: 'Casquete liso, colitas atadas y cintas largas con vuelo',
+        instruction:
+          'Dibujá el arco liso de la coronilla hasta los agarres, agregá las gomitas y trazá cada coleta como una cinta larga que nace finita en el nudo, se ensancha apenas al bajar y termina en puntas suaves que giran hacia adentro.',
+        tip: 'Que la coleta salga estrecha del agarre y se abra con suavidad hacia abajo le da peso y movimiento real.',
         action: 'normal'
       },
       {
-        title: 'Alas inferiores en gota',
-        instruction: 'Sumá las dos alas inferiores espejadas con forma de gota suave.',
+        title: 'Flequillo suave en puntas, líneas de tensión y capas',
+        instruction:
+          'Dibujá un flequillo natural con mechones curvos de distintos largos (uno central más largo y laterales suaves) más dos mechas abrazando las mejillas. Sumá líneas de tensión viajando hacia las gomitas.',
+        tip: 'Las líneas que tiran desde la coronilla hacia las gomitas hacen que se note de verdad que el pelo está atado tirante.',
         action: 'normal'
       },
       {
-        title: 'Venas de cristal',
-        instruction: 'Trazá venas curvas como vitrales saliendo desde el broche central.',
-        tip: 'Curvá siempre las venas acompañando el borde del ala.',
-        action: 'normal'
-      },
-      {
-        title: 'Mango y moño de varita',
-        instruction: 'Dibujá el mango fino de la varita, su bolita final y el moñito.',
-        action: 'normal'
-      },
-      {
-        title: 'Estrella de cinco puntas',
-        instruction: 'Coroná la varita con una estrella de cinco puntas y sus líneas guía.',
-        action: 'normal'
-      },
-      {
-        title: 'Sombras en las alas',
-        instruction: 'Sombreá suave las cuatro alas y oscurecé cerca del broche central.',
-        tip: 'Dejar claro el centro logra el efecto de ala traslúcida.',
+        title: 'Sombreado en el nudo de agarre y capas traseras',
+        instruction:
+          'Pasá la base celeste o grafito suave sobre la cabeza y las dos coletas. Oscurecé justo donde el pelo se aprieta junto a cada gomita, las cintas internas de cada coleta y la sombra bajo el flequillo.',
+        tip: 'El pliegue apretado justo debajo de cada gomita siempre es más oscuro: ¡ese detalle da volumen 3D inmediato!',
         action: 'firme'
       },
       {
-        title: 'Facetas 3D de la varita',
-        instruction: 'Con 4B sombreá la mitad derecha de cada punta y el costado del mango.',
-        action: 'firme'
-      },
-      {
-        title: 'Brillos iridiscentes',
-        instruction: 'Borrá las guías y levantá curvas de luz en alas, estrella y mango.',
+        title: 'Brillo en la coronilla, reflejos en las coletas y pelitos',
+        instruction:
+          'Con goma levantá un halo de brillo curvo arriba de la cabeza y reflejos horizontales suaves en la mitad de cada coleta. Terminá con 2 o 3 pelitos livianos flotando en las puntas.',
+        tip: 'Los pelitos finitos que acompañan la curva de las coletas transmiten frescura y movimiento anime.',
         action: 'goma'
+      }
+    ],
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 115,
+        targetY: 110,
+        labelX: 14,
+        labelY: 58,
+        text: 'punto de agarre',
+        align: 'start'
       },
       {
-        title: 'Polvo de hadas ✨',
-        instruction: 'Sumá destellos de luz y puntitos de polvo de hadas flotando.',
-        action: 'normal'
+        step: 2,
+        targetX: 214,
+        targetY: 94,
+        labelX: 346,
+        labelY: 52,
+        text: 'tensión hacia la colita',
+        align: 'end'
+      },
+      {
+        step: 1,
+        targetX: 74,
+        targetY: 186,
+        labelX: 12,
+        labelY: 158,
+        text: 'caída afinada',
+        align: 'start'
+      },
+      {
+        step: 2,
+        targetX: 282,
+        targetY: 314,
+        labelX: 180,
+        labelY: 344,
+        text: 'puntas con vuelo',
+        align: 'middle'
       }
     ],
     strokes: [
-      // Step 0: symmetry axes & wand circle guide
-      { step: 0, kind: 'guide', d: 'M 174 34 L 174 270 M 46 94 L 302 94 M 84 212 L 264 212', hideFromStep: 8 },
-      { step: 0, kind: 'guide', d: circlePath(328, 86, 34) + ' M 328 86 L 292 272', hideFromStep: 8 },
-      // Step 1: central clasp & upper symmetrical wings (mirror x' = 348 - x)
-      { step: 1, kind: 'ink', d: ellipsePath(174, 152, 7, 19), fill: '#fcfaf5' },
-      { step: 1, kind: 'ink', d: 'M 168 142 C 142 74, 86 34, 52 54 C 38 66, 52 108, 78 134 C 98 152, 134 158, 168 156 Z' },
-      { step: 1, kind: 'ink', d: 'M 180 142 C 206 74, 262 34, 296 54 C 310 66, 296 108, 270 134 C 250 152, 214 158, 180 156 Z' },
-      // Step 2: lower symmetrical teardrop wings (mirror x' = 348 - x)
-      { step: 2, kind: 'ink', d: 'M 168 158 C 134 166, 86 186, 88 224 C 90 256, 126 266, 146 244 C 160 228, 168 196, 170 166 Z' },
-      { step: 2, kind: 'ink', d: 'M 180 158 C 214 166, 262 186, 260 224 C 258 256, 222 266, 202 244 C 188 228, 180 196, 178 166 Z' },
-      // Step 3: delicate stained-glass wing veins
-      { step: 3, kind: 'detail', d: 'M 166 146 C 134 108, 92 78, 58 64 M 166 150 C 128 128, 94 114, 66 108 M 166 154 C 134 146, 108 142, 86 138', strokeWidth: 1.4, opacity: 0.85 },
-      { step: 3, kind: 'detail', d: 'M 182 146 C 214 108, 256 78, 290 64 M 182 150 C 220 128, 254 114, 282 108 M 182 154 C 214 146, 240 142, 262 138', strokeWidth: 1.4, opacity: 0.85 },
-      { step: 3, kind: 'detail', d: 'M 142 120 Q 112 96 86 98 Q 92 126 124 134 Z M 206 120 Q 236 96 262 98 Q 256 126 224 134 Z', strokeWidth: 1.25, opacity: 0.78 },
-      { step: 3, kind: 'detail', d: 'M 166 164 C 142 182, 114 202, 102 232 M 168 168 C 154 196, 140 220, 128 248 M 182 164 C 206 182, 234 202, 246 232 M 180 168 C 194 196, 208 220, 220 248', strokeWidth: 1.35, opacity: 0.82 },
-      // Step 4: Star Wand shaft, pommel & bow
-      { step: 4, kind: 'ink', d: 'M 320 116 L 290 264 L 296 266 L 326 118 Z', fill: '#fcfaf5' },
-      { step: 4, kind: 'ink', d: circlePath(292, 268, 6), fill: '#fcfaf5' },
-      { step: 4, kind: 'ink', d: 'M 316 124 C 296 114, 292 134, 314 134 Z M 326 126 C 346 118, 348 138, 326 136 Z', fill: '#fcfaf5', strokeWidth: 1.8 },
-      // Step 5: 5-point star & facet guidelines
-      { step: 5, kind: 'ink', d: 'M 328 52 L 336 75 L 360 76 L 341 90 L 348 114 L 328 100 L 308 114 L 315 90 L 296 76 L 320 75 Z', fill: '#fcfaf5' },
-      { step: 5, kind: 'detail', d: 'M 328 86 L 328 52 M 328 86 L 360 76 M 328 86 L 348 114 M 328 86 L 308 114 M 328 86 L 296 76', strokeWidth: 1.15, opacity: 0.65 },
-      // Step 6: translucent edge shading on fairy wings & clasp
-      { step: 6, kind: 'shade', d: 'M 168 142 C 142 74, 86 34, 52 54 C 38 66, 52 108, 78 134 C 98 152, 134 158, 168 156 Z', fill: 'url(#g-tb-soft)', opacity: 0.36, soft: true },
-      { step: 6, kind: 'shade', d: 'M 180 142 C 206 74, 262 34, 296 54 C 310 66, 296 108, 270 134 C 250 152, 214 158, 180 156 Z', fill: 'url(#g-tb-soft)', opacity: 0.36, soft: true },
-      { step: 6, kind: 'shade', d: 'M 168 158 C 134 166, 86 186, 88 224 C 90 256, 126 266, 146 244 C 160 228, 168 196, 170 166 Z', fill: '#475569', opacity: 0.24, soft: true },
-      { step: 6, kind: 'shade', d: 'M 180 158 C 214 166, 262 186, 260 224 C 258 256, 222 266, 202 244 C 188 228, 180 196, 178 166 Z', fill: '#475569', opacity: 0.24, soft: true },
-      { step: 6, kind: 'shade', d: 'M 164 134 Q 174 128 184 134 L 184 170 Q 174 176 164 170 Z', fill: '#1e293b', opacity: 0.45, soft: true },
-      // Step 7: 3D star facets & shaft shading
-      { step: 7, kind: 'shade', d: 'M 328 86 L 360 76 L 341 90 Z M 328 86 L 348 114 L 328 100 Z M 328 86 L 328 52 L 336 75 Z', fill: '#334155', opacity: 0.48 },
-      { step: 7, kind: 'shade', d: 'M 323 118 L 293 265 L 296 266 L 326 118 Z', fill: '#1e293b', opacity: 0.45 },
-      // Step 8: iridescent eraser highlights
-      { step: 8, kind: 'highlight', d: 'M 72 72 Q 108 82 146 124 M 276 72 Q 240 82 202 124 M 88 124 Q 118 134 152 146 M 260 124 Q 230 134 196 146', strokeWidth: 5.5, opacity: 0.9, soft: true },
-      { step: 8, kind: 'highlight', d: 'M 110 224 Q 126 196 154 176 M 238 224 Q 222 196 194 176', strokeWidth: 5, opacity: 0.86, soft: true },
-      { step: 8, kind: 'highlight', d: circlePath(328, 86, 12), fill: '#ffffff', opacity: 0.85, soft: true },
-      { step: 8, kind: 'highlight', d: 'M 321 124 L 292 256', strokeWidth: 2.2, opacity: 0.9 },
-      // Step 9: magical stardust glow
-      { step: 9, kind: 'detail', d: 'M 282 42 L 282 54 M 276 48 L 288 48 M 364 46 L 364 58 M 358 52 L 370 52 M 362 126 L 362 138 M 356 132 L 368 132 M 266 152 L 266 162 M 261 157 L 271 157 M 64 216 L 64 226 M 59 221 L 69 221', strokeWidth: 1.35, opacity: 0.72 },
-      { step: 9, kind: 'detail', d: circlePath(292, 146, 2.2) + ' ' + circlePath(276, 174, 1.8) + ' ' + circlePath(354, 154, 2) + ' ' + circlePath(70, 178, 2), fill: '#334155', strokeWidth: 0.5, opacity: 0.55 }
+      ...longHairBustGuides(180, 78),
+      {
+        step: 0,
+        kind: 'guide',
+        d: `${circlePath(115, 110, 7)} ${circlePath(245, 110, 7)} M 115 110 C 86 106, 76 206, 58 324 M 245 110 C 274 106, 284 206, 302 324`,
+        hideFromStep: 3
+      },
+      ...longHairBustInk(false),
+      // Step 1: crown cap + elastic ties + iconic long anime twintails (image_2 "COLETAS")
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 120 112 C 128 84, 152 74, 180 74 C 208 74, 232 84, 240 112'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: `${ellipsePath(115, 110, 5.5, 9)} ${ellipsePath(245, 110, 5.5, 9)}`,
+        fill: '#fffdf8',
+        strokeWidth: 1.9
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 113 102 C 94 90, 82 114, 78 156 C 72 216, 62 276, 48 322 C 66 322, 82 314, 96 298 C 102 310, 112 314, 120 308 C 108 302, 102 290, 98 264 C 98 218, 102 162, 114 118'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 247 102 C 266 90, 278 114, 282 156 C 288 216, 298 276, 312 322 C 294 322, 278 314, 264 298 C 258 310, 248 314, 240 308 C 252 302, 258 290, 262 264 C 262 218, 258 162, 246 118'
+      },
+      // Step 2: natural curved wispy bangs + cheek locks + tension lines + secondary twintail ribbons
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 134 126 C 126 154, 130 182, 142 198 C 142 178, 144 156, 150 134 M 148 112 C 146 138, 150 156, 158 166 C 164 150, 166 132, 168 114 M 168 106 C 168 142, 174 162, 180 174 C 186 162, 192 142, 192 106 M 192 114 C 194 132, 196 150, 202 166 C 210 156, 214 138, 212 112 M 210 134 C 216 156, 218 178, 218 198 C 230 182, 234 154, 226 126'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 104 116 C 92 170, 88 232, 96 298 M 256 116 C 268 170, 272 232, 264 298',
+        strokeWidth: 1.65
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 176 76 Q 146 84 122 106 M 174 88 Q 148 94 124 112 M 184 76 Q 214 84 238 106 M 186 88 Q 212 94 236 112 M 96 114 C 84 168, 76 242, 64 310 M 264 114 C 276 168, 284 242, 296 310',
+        strokeWidth: 1.2,
+        opacity: 0.74
+      },
+      // Step 3: soft bust skin + black straps + pastel blue twintails fill + tie pinch & recessed ribbon shadows
+      ...longHairBustShading(false, 3),
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 120 112 C 128 84, 152 74, 180 74 C 208 74, 232 84, 240 112 L 226 126 C 232 154, 230 180, 218 198 C 218 176, 216 154, 210 136 Q 206 156 202 166 Q 196 146 192 132 Q 186 158 180 174 Q 174 158 168 132 Q 164 146 158 166 Q 154 156 150 136 C 144 154, 142 176, 142 198 C 130 180, 128 154, 134 126 Z',
+        fill: 'url(#g-anime-hair)',
+        opacity: 0.58
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 113 102 C 94 90, 82 114, 78 156 C 72 216, 62 276, 48 322 C 66 322, 82 314, 96 298 C 102 310, 112 314, 120 308 C 108 302, 102 290, 98 264 C 98 218, 102 162, 114 118 Z M 247 102 C 266 90, 278 114, 282 156 C 288 216, 298 276, 312 322 C 294 322, 278 314, 264 298 C 258 310, 248 314, 240 308 C 252 302, 258 290, 262 264 C 262 218, 258 162, 246 118 Z',
+        fill: 'url(#g-anime-hair)',
+        opacity: 0.6
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 112 104 C 102 114, 96 134, 96 158 C 104 142, 108 128, 114 118 Z M 248 104 C 258 114, 264 134, 264 158 C 256 142, 252 128, 246 118 Z',
+        fill: 'url(#g-anime-hair-shadow)',
+        opacity: 0.64
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 96 196 L 98 264 C 100 284, 104 296, 112 306 C 98 312, 88 310, 82 304 C 90 264, 94 230, 96 196 Z M 264 196 L 262 264 C 260 284, 256 296, 248 306 C 262 312, 272 310, 278 304 C 270 264, 266 230, 264 196 Z',
+        fill: 'url(#g-anime-hair-shadow)',
+        opacity: 0.52
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 150 158 Q 180 178 210 158 Q 180 184 150 158 Z',
+        fill: 'url(#g-anime-hair-shadow)',
+        opacity: 0.24,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'detail',
+        d: 'M 94 120 C 86 178, 80 242, 74 302 M 266 120 C 274 178, 280 242, 286 302',
+        strokeWidth: 1.15,
+        opacity: 0.68
+      },
+      // Step 4: crisp crown highlight + twintail specular glints + breezy strands
+      {
+        step: 4,
+        kind: 'highlight',
+        d: 'M 136 112 C 154 94, 206 94, 224 112 C 206 102, 154 102, 136 112 Z',
+        fill: '#ffffff',
+        opacity: 0.88
+      },
+      {
+        step: 4,
+        kind: 'highlight',
+        d: 'M 76 184 Q 86 178 96 186 M 66 260 Q 76 254 88 262 M 264 186 Q 274 178 284 184 M 272 262 Q 284 254 294 260',
+        strokeWidth: 4.2,
+        opacity: 0.86,
+        soft: true
+      },
+      {
+        step: 4,
+        kind: 'detail',
+        d: 'M 74 144 Q 60 184 56 232 M 286 144 Q 300 184 304 232',
+        strokeWidth: 1.1,
+        opacity: 0.6
+      }
     ]
   },
   {
-    id: 'n6-mochila-accesorios-kawaii',
+    id: 'n6-cebollas-rodete',
     levelId: 'nivel-6',
-    order: 24,
-    title: 'Accesorios Kawaii: Mochila Gatito y Auriculares',
-    subtitle: 'Formas 3D redondeadas, cierres con profundidad, orejas de gatito y brillo glossy',
-    emoji: '🎧',
-    category: 'outfits',
-    difficulty: 'Intermedio',
-    durationMinutes: 12,
-    materials: ['Lápices HB, 2B y 4B', 'Difumino', 'Goma moldeable', 'Hoja de dibujo'],
+    order: 23,
+    title: 'Cebollas Dobles y Fleco Cuadrado',
+    subtitle: 'Dos rodetes despeinados con mechones sueltos, fleco recto y mechas que enmarcan',
+    emoji: '🍡',
+    category: 'pelos-largos',
+    difficulty: 'Avanzado',
+    durationMinutes: 14,
+    materials: ['Lápices HB y 2B', 'Lápiz celeste pastel (opcional)', 'Goma lápiz', 'Hoja de dibujo'],
+    viewBox: '0 0 360 360',
     steps: [
       {
-        title: 'Guías 3D del set',
-        instruction: 'Con HB encajá el volumen de la mochila y el arco de los auriculares.',
+        title: 'Busto anime y esferas guía de los dos rodetes',
+        instruction:
+          'Con HB trazá el cráneo, la cruz central y dos círculos gorditos apoyados arriba a los costados para las "cebollas" (rodetes dobles). Marcá también dos guías verticales bajando por los costados del rostro y completá el busto.',
+        tip: 'Apoyar los rodetes bien cerquita del borde de la cabeza hace que se sientan parte del peinado y no flotando lejos.',
         action: 'suave'
       },
       {
-        title: 'Cuerpo 3D de la mochila',
-        instruction: 'Con 2B dibujá la manija, el frente redondeado y el costado lateral.',
-        tip: 'Mostrar la franja lateral vuelve 3D la mochila al instante.',
+        title: 'Casquete suave y silueta mullida de las cebollas',
+        instruction:
+          'Dibujá la curva limpia de la cabeza y envolvé cada esfera guía con gajos curvos y esponjosos en vez de un círculo rígido, formando dos rodetes despeinados llenos de volumen.',
+        tip: 'Romper el borde del círculo con 2 o 3 ondas suaves convierte una "pelotita" plana en un rodete de pelo real.',
         action: 'normal'
       },
       {
-        title: 'Orejitas de la mochila',
-        instruction: 'Sumá dos orejitas de gatito arriba y marcá su interior curvo.',
+        title: 'Fleco cuadrado recto, mechas largas y cintas sueltas',
+        instruction:
+          'Trazá el fleco cuadrado bien horizontal con 3 aberturas finas, dejá caer dos mechones largos y curvos enmarcando la mandíbula y sacá mechoncitos finos y curvos abrazando y escapando alrededor de cada rodete.',
+        tip: 'Los mechones sueltos del rodete despeinado siempre siguen una curva suave y se afinan como cintas, ¡nunca como espinas rígidas!',
         action: 'normal'
       },
       {
-        title: 'Bolsillo frontal y cierre',
-        instruction: 'Dibujá el bolsillo delantero redondeado con su cierre y argolla.',
-        action: 'normal'
-      },
-      {
-        title: 'Cierre lateral y correa',
-        instruction: 'Trazá el cierre envolviendo el costado, su tirador y la correa.',
-        tip: 'Seguí la curva lateral para que el cierre abrace el volumen.',
-        action: 'normal'
-      },
-      {
-        title: 'Carita gatito (^ w ^)',
-        instruction: 'Dibujá los ojitos felices, nariz, boquita, bigotes y rubor suave.',
-        action: 'normal'
-      },
-      {
-        title: 'Vincha y orejitas gamer',
-        instruction: 'Trazá el arco doble de los auriculares y sus dos orejitas arriba.',
-        action: 'normal'
-      },
-      {
-        title: 'Almohadillas mullidas',
-        instruction: 'Dibujá ambas copas ovaladas, las almohadillas internas y sus anillos.',
-        action: 'normal'
-      },
-      {
-        title: 'Sombras 3D de la mochila',
-        instruction: 'Con 4B sombreá el costado lateral, bajo el bolsillo y el volumen.',
+        title: 'Sombreado en la unión de los rodetes y bajo el fleco',
+        instruction:
+          'Aplicá la base celeste o gris clarito sobre todo el peinado (incluyendo los mechones sueltos). Oscurecé la unión donde cada rodete se apoya en la cabeza, la panza inferior de las cebollas y la franja bajo el fleco recto.',
+        tip: 'La sombra en el pliegue donde nace cada rodete lo despega de la cabeza y le da volumen esférico 3D.',
         action: 'firme'
       },
       {
-        title: 'Sombras de apoyo',
-        instruction: 'Sombreá el interior de la vincha, las almohadillas y la base en mesa.',
-        tip: 'La sombra de apoyo evita que los objetos parezcan flotar.',
-        action: 'firme'
-      },
-      {
-        title: 'Corazón y detalles',
-        instruction: 'Agregá el corazoncito en el bolsillo y los dientes del cierre.',
-        action: 'normal'
-      },
-      {
-        title: 'Brillos glossy y destellos',
-        instruction: 'Borrá las guías, levantá brillos curvos y sumá dos destellos.',
+        title: 'Brillos redondos en los rodetes y hebras livianas',
+        instruction:
+          'Con la goma levantá un brillo curvo arriba de cada rodete y una banda limpia a lo ancho del fleco cuadrado. Terminá con pelitos finos en espiral alrededor de las cebollas.',
+        tip: 'Un brillo en arco sobre cada rodete confirma su forma redonda al instante.',
         action: 'goma'
       }
     ],
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 108,
+        targetY: 102,
+        labelX: 14,
+        labelY: 38,
+        text: 'esfera base del rodete',
+        align: 'start'
+      },
+      {
+        step: 2,
+        targetX: 282,
+        targetY: 88,
+        labelX: 346,
+        labelY: 38,
+        text: 'mechones sueltos',
+        align: 'end'
+      },
+      {
+        step: 2,
+        targetX: 180,
+        targetY: 148,
+        labelX: 346,
+        labelY: 188,
+        text: 'fleco cuadrado',
+        align: 'end'
+      },
+      {
+        step: 2,
+        targetX: 138,
+        targetY: 222,
+        labelX: 14,
+        labelY: 224,
+        text: 'mechas que enmarcan',
+        align: 'start'
+      }
+    ],
     strokes: [
-      // Step 0: 3D rounded backpack front+side guides & headphone arch guides
-      { step: 0, kind: 'guide', d: 'M 66 122 C 66 64, 102 58, 136 58 C 186 58, 228 74, 228 128 L 230 228 C 230 256, 200 268, 136 268 C 82 268, 64 256, 64 228 Z', hideFromStep: 11 },
-      { step: 0, kind: 'guide', d: 'M 136 56 L 136 268 M 82 172 L 190 172', hideFromStep: 11 },
-      { step: 0, kind: 'guide', d: ellipsePath(308, 166, 48, 64) + ' ' + ellipsePath(268, 210, 18, 30) + ' ' + ellipsePath(348, 210, 18, 30), hideFromStep: 11 },
-      // Step 1: Main 3D backpack body + handle + side depth gusset
-      { step: 1, kind: 'ink', d: 'M 118 68 Q 134 38 154 68 M 125 68 Q 135 50 147 68' },
-      { step: 1, kind: 'ink', d: 'M 68 122 C 66 72, 102 60, 136 60 C 170 60, 204 72, 204 122 L 208 232 C 208 258, 186 268, 136 268 C 86 268, 64 258, 64 232 Z' },
-      { step: 1, kind: 'ink', d: 'M 164 64 C 202 68, 228 84, 228 128 L 232 224 C 232 248, 214 260, 192 264' },
-      // Step 2: Cat ears on backpack
-      { step: 2, kind: 'ink', d: 'M 78 86 Q 74 42 108 66', fill: '#fcfaf5' },
-      { step: 2, kind: 'ink', d: 'M 164 66 Q 198 42 194 86', fill: '#fcfaf5' },
-      { step: 2, kind: 'detail', d: 'M 84 80 Q 84 56 100 68 M 172 68 Q 188 56 188 80', strokeWidth: 1.4, opacity: 0.8 },
-      // Step 3: Front pocket & front zipper
-      { step: 3, kind: 'ink', d: 'M 84 196 Q 84 172 136 172 Q 188 172 188 196 L 190 236 Q 190 254 136 254 Q 82 254 82 236 Z', fill: '#fcfaf5' },
-      { step: 3, kind: 'ink', d: 'M 92 184 Q 136 178 180 184', strokeWidth: 1.6 },
-      { step: 3, kind: 'ink', d: circlePath(178, 191, 4.2), fill: '#fcfaf5', strokeWidth: 1.5 },
-      // Step 4: Side wrapping zipper & peeking padded shoulder strap
-      { step: 4, kind: 'ink', d: 'M 186 70 C 208 82, 218 104, 218 136 L 220 198', strokeWidth: 1.7 },
-      { step: 4, kind: 'ink', d: circlePath(220, 204, 5), fill: '#fcfaf5', strokeWidth: 1.6 },
-      { step: 4, kind: 'ink', d: 'M 66 138 Q 44 158 46 202 Q 48 234 66 244' },
-      // Step 5: Kawaii cat face (^ w ^) & soft blush
-      { step: 5, kind: 'ink', d: 'M 104 126 Q 112 116 120 126 M 152 126 Q 160 116 168 126', strokeWidth: 2.3 },
-      { step: 5, kind: 'ink', d: 'M 132 132 L 140 132 L 136 136 Z', fill: '#1e293b', strokeWidth: 1.2 },
-      { step: 5, kind: 'ink', d: 'M 126 140 Q 131 146 136 140 Q 141 146 146 140', strokeWidth: 1.9 },
-      { step: 5, kind: 'detail', d: 'M 86 132 L 98 134 M 84 140 L 98 140 M 186 132 L 174 134 M 188 140 L 174 140', strokeWidth: 1.35, opacity: 0.78 },
-      { step: 5, kind: 'shade', d: ellipsePath(106, 138, 8, 4.5) + ' ' + ellipsePath(166, 138, 8, 4.5), fill: '#64748b', opacity: 0.34, soft: true },
-      // Step 6: Thick 3D headphone arch + cat ears on headphones
-      { step: 6, kind: 'ink', d: 'M 262 186 C 254 126, 276 102, 308 102 C 340 102, 362 126, 354 186' },
-      { step: 6, kind: 'ink', d: 'M 274 184 C 268 136, 284 116, 308 116 C 332 116, 348 136, 342 184' },
-      { step: 6, kind: 'ink', d: 'M 272 116 Q 266 86 292 104', fill: '#fcfaf5' },
-      { step: 6, kind: 'ink', d: 'M 344 116 Q 350 86 324 104', fill: '#fcfaf5' },
-      { step: 6, kind: 'detail', d: 'M 276 112 Q 274 96 286 105 M 340 112 Q 342 96 330 105', strokeWidth: 1.3, opacity: 0.78 },
-      // Step 7: Plush earcups & inner rings
-      { step: 7, kind: 'ink', d: ellipsePath(268, 210, 18, 30), fill: '#fcfaf5' },
-      { step: 7, kind: 'ink', d: 'M 278 184 C 292 190, 294 230, 278 236' },
-      { step: 7, kind: 'ink', d: ellipsePath(348, 210, 18, 30), fill: '#fcfaf5' },
-      { step: 7, kind: 'ink', d: 'M 338 184 C 324 190, 322 230, 338 236' },
-      { step: 7, kind: 'detail', d: ellipsePath(264, 210, 10, 17) + ' ' + ellipsePath(352, 210, 10, 17), strokeWidth: 1.4, opacity: 0.78 },
-      // Step 8: 3D backpack side depth shading, front pocket cast shadow & spherical volume
-      { step: 8, kind: 'shade', d: 'M 164 64 C 202 68, 228 84, 228 128 L 232 224 C 232 248, 214 260, 192 264 L 208 232 L 204 122 C 204 88, 186 72, 164 64 Z', fill: 'url(#g-lr-soft)', opacity: 0.65, soft: true },
-      { step: 8, kind: 'shade', d: 'M 84 236 Q 136 254 190 236 L 192 256 Q 136 266 80 254 Z', fill: '#0f172a', opacity: 0.45, soft: true },
-      { step: 8, kind: 'shade', d: 'M 68 122 C 66 72, 102 60, 136 60 C 170 60, 204 72, 204 122 L 208 232 C 208 258, 186 268, 136 268 C 86 268, 64 258, 64 232 Z', fill: 'url(#g-sphere)', opacity: 0.24 },
-      // Step 9: Headphone arch/earcup shading & grounded contact shadows
-      { step: 9, kind: 'shade', d: 'M 274 184 C 268 136, 284 116, 308 116 C 332 116, 348 136, 342 184 L 348 184 C 354 132, 336 108, 308 108 C 280 108, 262 132, 268 184 Z', fill: '#334155', opacity: 0.42, soft: true },
-      { step: 9, kind: 'shade', d: 'M 278 184 C 292 190, 294 230, 278 236 Z M 338 184 C 324 190, 322 230, 338 236 Z', fill: '#1e293b', opacity: 0.56, soft: true },
-      { step: 9, kind: 'shade', d: ellipsePath(146, 274, 82, 8) + ' ' + ellipsePath(308, 246, 52, 7), fill: '#0f172a', opacity: 0.28, soft: true },
-      // Step 10: Heart badge on front pocket & subtle zipper teeth
-      { step: 10, kind: 'detail', d: 'M 136 212 C 132 204, 122 206, 124 214 C 126 220, 136 226, 136 226 C 136 226, 146 220, 148 214 C 150 206, 140 204, 136 212 Z', strokeWidth: 1.4, opacity: 0.75 },
-      { step: 10, kind: 'detail', d: 'M 213 108 L 221 108 M 214 122 L 222 122 M 214 136 L 222 136 M 215 150 L 223 150 M 215 164 L 223 164', strokeWidth: 1.1, opacity: 0.65 },
-      // Step 11: glossy specular highlights & sparkles
-      { step: 11, kind: 'highlight', d: 'M 86 104 Q 98 76 132 72', strokeWidth: 5.5, opacity: 0.9, soft: true },
-      { step: 11, kind: 'highlight', d: 'M 94 190 Q 116 178 148 180', strokeWidth: 4, opacity: 0.85, soft: true },
-      { step: 11, kind: 'highlight', d: 'M 272 138 C 276 114, 294 106, 318 108', strokeWidth: 4.5, opacity: 0.92, soft: true },
-      { step: 11, kind: 'highlight', d: 'M 260 196 Q 256 210 260 224 M 346 196 Q 342 210 346 224', strokeWidth: 3.2, opacity: 0.88, soft: true },
-      { step: 11, kind: 'detail', d: 'M 238 78 L 238 90 M 232 84 L 244 84 M 52 96 L 52 106 M 47 101 L 57 101', strokeWidth: 1.25, opacity: 0.65 }
+      ...longHairBustGuides(180, 82),
+      {
+        step: 0,
+        kind: 'guide',
+        d: `${circlePath(108, 104, 26)} ${circlePath(252, 104, 26)} M 136 146 L 142 238 M 224 146 L 218 238`,
+        hideFromStep: 3
+      },
+      ...longHairBustInk(false),
+      // Step 1: head cap + nestled twin fluffy messy buns (faithful to image_2 "CEBOLLAS / FLECO CUADRADO")
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 130 124 C 138 90, 158 80, 180 80 C 202 80, 222 90, 230 124'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 136 96 C 128 74, 104 70, 88 86 C 74 100, 78 124, 98 132 C 112 138, 126 130, 132 120'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 224 96 C 232 74, 256 70, 272 86 C 286 100, 282 124, 262 132 C 248 138, 234 130, 228 120'
+      },
+      // Step 2: crisp square blunt bangs + long framing cheek locks + graceful curved messy-bun ribbons
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 140 148 L 154 148 L 157 136 L 160 148 L 176 148 L 179 135 L 182 148 L 198 148 L 201 137 L 204 148 L 220 148'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 140 124 C 134 156, 130 198, 142 238 C 146 218, 146 184, 144 148 M 220 124 C 226 156, 230 198, 218 238 C 214 218, 214 184, 216 148'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 134 130 C 122 150, 122 172, 132 184 M 226 130 C 238 150, 238 172, 228 184',
+        strokeWidth: 1.75
+      },
+      // Graceful curved sweeping strands off left & right messy buns (matching image_2 #6!)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 104 78 C 102 64, 114 56, 124 56 C 116 64, 116 74, 122 82 M 86 90 C 70 84, 62 96, 60 112 C 68 104, 76 102, 82 104 M 84 114 C 66 122, 62 142, 68 162 C 74 144, 82 134, 94 130 M 102 134 C 92 148, 92 162, 102 172 C 104 158, 110 146, 118 134',
+        strokeWidth: 1.65
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 256 78 C 258 64, 246 56, 236 56 C 244 64, 244 74, 238 82 M 274 90 C 290 84, 298 96, 300 112 C 292 104, 284 102, 278 104 M 276 114 C 294 122, 298 142, 292 162 C 286 144, 278 134, 266 130 M 258 134 C 268 148, 268 162, 258 172 C 256 158, 250 146, 242 134',
+        strokeWidth: 1.65
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 90 96 Q 108 82 126 94 M 86 114 Q 108 100 128 112 M 270 96 Q 252 82 234 94 M 274 114 Q 252 100 232 112 M 152 110 L 150 144 M 170 104 L 169 144 M 190 104 L 191 144 M 208 110 L 210 144',
+        strokeWidth: 1.2,
+        opacity: 0.74
+      },
+      // Step 3: soft bust skin + crisp black straps + pastel blue messy-bun & wisp shading
+      ...longHairBustShading(false, 3),
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 130 124 C 138 90, 158 80, 180 80 C 202 80, 222 90, 230 124 L 226 148 L 218 238 L 214 148 L 146 148 L 142 238 L 134 148 Z',
+        fill: 'url(#g-anime-hair)',
+        opacity: 0.58
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 136 96 C 128 74, 104 70, 88 86 C 74 100, 78 124, 98 132 C 112 138, 126 130, 132 120 Z M 224 96 C 232 74, 256 70, 272 86 C 286 100, 282 124, 262 132 C 248 138, 234 130, 228 120 Z',
+        fill: 'url(#g-anime-hair)',
+        opacity: 0.6
+      },
+      // Fill the messy bun loose strands with matching pastel blue so they blend organically!
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 104 78 C 102 64, 114 56, 124 56 C 116 64, 116 74, 122 82 Z M 86 90 C 70 84, 62 96, 60 112 C 68 104, 76 102, 82 104 Z M 84 114 C 66 122, 62 142, 68 162 C 74 144, 82 134, 94 130 Z M 102 134 C 92 148, 92 162, 102 172 C 104 158, 110 146, 118 134 Z M 256 78 C 258 64, 246 56, 236 56 C 244 64, 244 74, 238 82 Z M 274 90 C 290 84, 298 96, 300 112 C 292 104, 284 102, 278 104 Z M 276 114 C 294 122, 298 142, 292 162 C 286 144, 278 134, 266 130 Z M 258 134 C 268 148, 268 162, 258 172 C 256 158, 250 146, 242 134 Z',
+        fill: 'url(#g-anime-hair)',
+        opacity: 0.56
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 94 116 C 108 122, 122 114, 134 98 L 132 122 C 120 134, 102 138, 88 128 Z M 266 116 C 252 122, 238 114, 226 98 L 228 122 C 240 134, 258 138, 272 128 Z',
+        fill: 'url(#g-anime-hair-shadow)',
+        opacity: 0.58
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 140 148 L 220 148 L 220 157 Q 180 155 140 157 Z M 136 184 L 144 190 L 142 238 L 134 210 Z M 224 184 L 216 190 L 218 238 L 226 210 Z',
+        fill: 'url(#g-anime-hair-shadow)',
+        opacity: 0.34,
+        soft: true
+      },
+      // Step 4: curved highlights on buns & straight bangs + delicate curling flyaway hairs
+      {
+        step: 4,
+        kind: 'highlight',
+        d: 'M 88 92 Q 104 78 122 86 M 238 86 Q 256 78 272 92',
+        strokeWidth: 4.5,
+        opacity: 0.9,
+        soft: true
+      },
+      {
+        step: 4,
+        kind: 'highlight',
+        d: 'M 138 124 C 154 106, 206 106, 222 124 C 206 114, 154 114, 138 124 Z',
+        fill: '#ffffff',
+        opacity: 0.88
+      },
+      {
+        step: 4,
+        kind: 'detail',
+        d: 'M 84 74 Q 72 64 82 56 M 276 74 Q 288 64 278 56 M 74 134 Q 68 152 78 164 M 286 134 Q 292 152 282 164',
+        strokeWidth: 1.05,
+        opacity: 0.62
+      }
+    ]
+  },
+  {
+    id: 'n6-largo-ondulado-trenzas',
+    levelId: 'nivel-6',
+    order: 24,
+    title: 'Cabello Largo Ondulado, Rulos y Trenzas',
+    subtitle: 'Cascada de ondas en "S", rulos en espiral y el ritmo entrelazado en capas',
+    emoji: '✨',
+    category: 'pelos-largos',
+    difficulty: 'Avanzado',
+    durationMinutes: 15,
+    materials: ['Lápices HB y 2B', 'Lápiz celeste pastel (opcional)', 'Goma moldeable o común', 'Hoja de dibujo'],
+    viewBox: '0 0 360 360',
+    steps: [
+      {
+        title: 'Busto anime y guías en "S" largas a cada lado',
+        instruction:
+          'Con HB trazá el cráneo, la raya central arriba y lanzá dos grandes ondas guía en forma de "S" bajando hasta pasar los hombros. Sumá una línea guía finita a la derecha para una trenza lateral y dibujá el busto.',
+        tip: 'Todo peinado largo ondulado se vuelve fácil si primero dibujás el recorrido en "S" antes de pensar en los rulos.',
+        action: 'suave'
+      },
+      {
+        title: 'Silueta de cascada ondulada con volumen abajo',
+        instruction:
+          'Envolvé las curvas en "S" formando una melena larga y mullida que entra suavemente cerca del cuello y se abre en grandes ondas suaves cayendo sobre los hombros y el pecho.',
+        tip: 'Hacé las ondas un poco más grandes y sueltas en las puntas de abajo: ¡eso le da peso romántico de anime!',
+        action: 'normal'
+      },
+      {
+        title: 'Flequillo cortina, rulos en espiral y trenza lateral',
+        instruction:
+          'Abrí el fleco en cortina desde la raya central abrazando las sienes. En las puntas bajas dibujá cintas girando en espiral (rulos) y sobre el lado derecho tejé una trencita fina con gajos alternados en forma de "Y".',
+        tip: 'Para la trenza solo tenés que alternar gotitas a izquierda y derecha afinándolas hacia la punta, ¡como una espiguita!',
+        action: 'normal'
+      },
+      {
+        title: 'Sombreado en los valles de cada onda y detrás del cuello',
+        instruction:
+          'Pintá la base celeste o gris clarito sobre toda la melena y la trenza. Oscurecé el hueco detrás del cuello, la parte hundida de cada onda en "S", el interior de los rulos bajos y cada cruce de la trencita.',
+        tip: 'Alternar valles oscuros y crestas claras es lo que hace que las ondas y los rulos parezcan rebotar en 3D.',
+        action: 'firme'
+      },
+      {
+        title: 'Brillos en las crestas onduladas y mechoncitos románticos',
+        instruction:
+          'Con goma levantá arcos de luz en la coronilla y sobre el lomo más alto de cada onda en "S". Agregá 3 o 4 rulitos sueltos livianos flotando afuera de la melena.',
+        tip: 'Dejar las crestas bien luminosas frente a los valles sombreados hace que el cabello ondulado brille como seda.',
+        action: 'goma'
+      }
+    ],
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 102,
+        targetY: 184,
+        labelX: 14,
+        labelY: 146,
+        text: 'curva guía en S',
+        align: 'start'
+      },
+      {
+        step: 1,
+        targetX: 274,
+        targetY: 234,
+        labelX: 350,
+        labelY: 196,
+        text: 'ondas largas',
+        align: 'end'
+      },
+      {
+        step: 2,
+        targetX: 228,
+        targetY: 186,
+        labelX: 348,
+        labelY: 122,
+        text: 'ritmo de trenza',
+        align: 'end'
+      },
+      {
+        step: 2,
+        targetX: 98,
+        targetY: 294,
+        labelX: 14,
+        labelY: 342,
+        text: 'puntas en rulo',
+        align: 'start'
+      }
+    ],
+    strokes: [
+      ...longHairBustGuides(180, 76),
+      {
+        step: 0,
+        kind: 'guide',
+        d: 'M 134 98 C 102 128, 120 170, 96 208 C 76 242, 108 274, 88 322 M 226 98 C 258 128, 240 170, 264 208 C 284 242, 252 274, 272 322 M 228 150 L 228 258',
+        hideFromStep: 3
+      },
+      ...longHairBustInk(true),
+      // Step 1: lush cascading long wavy silhouette (image_2 "CABELLO LARGO / ONDULADO / RIZO")
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 180 74 C 142 74, 118 98, 112 138 C 106 168, 92 184, 98 214 C 104 236, 76 254, 78 282 C 80 302, 90 318, 98 322 C 110 322, 118 312, 120 304 C 124 316, 132 320, 138 314'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 180 74 C 218 74, 242 98, 248 138 C 254 168, 268 184, 262 214 C 256 236, 284 254, 282 282 C 280 302, 270 318, 262 322 C 250 322, 242 312, 240 304 C 236 316, 228 320, 222 314'
+      },
+      // Step 2: soft curtain bangs + layered spiral curl tips + delicate braided accent lock (image_3 #4 & #6)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 180 86 C 170 116, 152 136, 134 156 C 128 182, 136 204, 126 230 C 116 254, 138 272, 134 314'
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 180 86 C 190 116, 208 136, 226 156 C 232 182, 236 204, 242 230 C 248 254, 234 274, 234 314'
+      },
+      // Delicate curtain forehead wisps softening the hairline (image_2 #9)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 176 92 C 166 112, 156 128, 146 138 M 184 92 C 194 112, 204 128, 214 138',
+        strokeWidth: 1.5
+      },
+      // Left & right overlapping lower ringlet spirals
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 104 226 C 118 242, 94 264, 100 286 C 104 298, 118 300, 124 288 C 128 276, 116 266, 108 272 M 86 276 C 88 292, 102 304, 114 306',
+        strokeWidth: 1.75
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 256 226 C 242 242, 266 264, 260 286 C 256 298, 242 300, 236 288 C 232 276, 244 266, 252 272 M 274 276 C 272 292, 258 304, 246 306',
+        strokeWidth: 1.75
+      },
+      // Delicate braided side accent lock (interlocking teardrop/Y links along x=222..234, y=162..262)
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 222 162 C 228 160, 234 166, 230 176 C 224 178, 220 172, 222 162 Z M 234 172 C 228 170, 222 178, 226 188 C 232 190, 236 182, 234 172 Z M 222 184 C 228 182, 234 190, 230 200 C 224 202, 220 194, 222 184 Z M 234 196 C 228 194, 222 202, 226 212 C 232 214, 236 206, 234 196 Z M 222 208 C 228 206, 234 214, 230 224 C 224 226, 220 218, 222 208 Z M 233 220 C 228 218, 223 226, 226 236 C 231 238, 235 230, 233 220 Z M 224 236 L 232 236 M 225 238 Q 222 250 230 262 Q 234 250 231 238',
+        fill: '#fffdf8',
+        strokeWidth: 1.55
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 164 84 C 142 104, 126 144, 114 194 M 196 84 C 218 104, 234 144, 246 194 M 120 166 C 106 196, 118 228, 98 258 M 240 166 C 254 196, 242 228, 262 258',
+        strokeWidth: 1.2,
+        opacity: 0.72
+      },
+      // Step 3: soft bust skin + black straps + pastel blue wavy mane fill + deep neck, wave & braid shadows
+      ...longHairBustShading(true, 3),
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 180 74 C 142 74, 118 98, 112 138 C 106 168, 92 184, 98 214 C 104 236, 76 254, 78 282 C 80 302, 90 318, 98 322 C 110 322, 118 312, 120 304 C 124 316, 132 320, 134 314 C 138 272, 116 254, 126 230 C 136 204, 128 182, 134 156 C 152 136, 170 116, 180 86 C 190 116, 208 136, 226 156 C 232 182, 236 204, 242 230 C 248 254, 234 274, 234 314 C 236 318, 238 312, 240 304 C 242 312, 250 322, 262 322 C 270 318, 280 302, 282 282 C 284 254, 256 236, 262 214 C 268 184, 254 168, 248 138 C 242 98, 218 74, 180 74 Z',
+        fill: 'url(#g-anime-hair)',
+        opacity: 0.6
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 134 188 C 144 208, 154 214, 162 218 L 160 246 C 148 256, 136 260, 128 264 L 126 230 Z M 226 188 C 216 208, 206 214, 198 218 L 200 246 C 212 256, 224 260, 232 264 L 234 230 Z',
+        fill: 'url(#g-anime-hair-shadow)',
+        opacity: 0.62
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 98 214 C 110 218, 122 214, 128 206 L 126 230 C 114 238, 102 234, 98 214 Z M 82 286 C 94 294, 110 296, 122 288 L 114 306 Q 98 318 86 312 Z M 262 214 C 250 218, 238 214, 232 206 L 234 230 C 246 238, 258 234, 262 214 Z M 278 286 C 266 294, 250 296, 238 288 L 246 306 Q 262 318 274 312 Z',
+        fill: 'url(#g-anime-hair-shadow)',
+        opacity: 0.54
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 225 174 L 231 176 L 227 184 Z M 225 196 L 231 198 L 227 206 Z M 225 220 L 231 222 L 227 230 Z',
+        fill: 'url(#g-anime-hair-shadow)',
+        opacity: 0.65
+      },
+      {
+        step: 3,
+        kind: 'detail',
+        d: 'M 112 184 C 102 202, 114 226, 92 252 M 248 184 C 258 202, 246 226, 268 252',
+        strokeWidth: 1.15,
+        opacity: 0.66
+      },
+      // Step 4: glowing wave-crest highlights + delicate floating curl wisps
+      {
+        step: 4,
+        kind: 'highlight',
+        d: 'M 134 114 Q 154 94 174 102 M 186 102 Q 206 94 226 114',
+        strokeWidth: 4.5,
+        opacity: 0.9,
+        soft: true
+      },
+      {
+        step: 4,
+        kind: 'highlight',
+        d: 'M 104 186 Q 112 174 124 180 M 86 266 Q 98 256 112 264 M 236 180 Q 248 174 256 186 M 248 264 Q 262 256 274 266',
+        strokeWidth: 4.2,
+        opacity: 0.88,
+        soft: true
+      },
+      {
+        step: 4,
+        kind: 'detail',
+        d: 'M 90 198 Q 76 218 82 242 M 270 198 Q 284 218 278 242 M 82 296 Q 74 310 84 322 M 278 296 Q 286 310 276 322',
+        strokeWidth: 1.1,
+        opacity: 0.6
+      }
     ]
   }
 ];

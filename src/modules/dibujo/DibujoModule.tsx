@@ -52,28 +52,28 @@ type CategoryFilter = 'todos' | DrawingCategory;
 
 const FILTER_OPTIONS: Array<{ id: CategoryFilter; label: string; emoji: string }> = [
   { id: 'todos', label: 'Todos los niveles', emoji: '📚' },
-  { id: 'fundamentos', label: 'Bases y Formas', emoji: '🎨' },
-  { id: 'rasgos', label: 'Ojos y Caras Anime', emoji: '✨' },
-  { id: 'angulos', label: 'Roblox y 3/4', emoji: '🎮' },
-  { id: 'pelos', label: 'Pelos Anime', emoji: '🎀' },
-  { id: 'manos', label: 'Manos y Retrato', emoji: '🏆' },
-  { id: 'outfits', label: 'Moda Roblox', emoji: '👗' },
-  { id: 'mascotas', label: 'Mascotas', emoji: '🐾' },
-  { id: 'poses', label: 'Poses', emoji: '💃' },
-  { id: 'mundos', label: 'Mundos Cozy', emoji: '🏡' },
-  { id: 'maestria', label: 'Nivel 10 Cómic', emoji: '👑' }
+  { id: 'cabezas', label: 'Cabezas', emoji: '✏️' },
+  { id: 'expresiones', label: 'Expresiones', emoji: '✨' },
+  { id: 'maniqui', label: 'Maniquí', emoji: '🧍‍♀️' },
+  { id: 'pelos-cortos', label: 'Pelos Cortos', emoji: '💇‍♀️' },
+  { id: 'manos', label: 'Manos y Pies', emoji: '🖐️' },
+  { id: 'pelos-largos', label: 'Pelos Largos', emoji: '🎀' },
+  { id: 'angulos-cuerpo', label: 'Ángulos', emoji: '🔄' },
+  { id: 'poses-base', label: 'Poses Base', emoji: '💃' },
+  { id: 'poses-accion', label: 'Poses Acción', emoji: '⚡' },
+  { id: 'personaje', label: 'Personaje', emoji: '👑' }
 ];
 
 const HOW_IT_WORKS_STEPS = [
   {
     emoji: '📄',
     title: '1. Agarrá tu hoja y lápiz',
-    detail: 'Dibujás en papel real'
+    detail: 'Cuerpos, manos y pelos anime en papel'
   },
   {
     emoji: '✨',
     title: '2. Seguí cada trazo rosa',
-    detail: 'El iPad te guía paso a paso'
+    detail: 'Guías de maniquí y proporción paso a paso'
   },
   {
     emoji: '🐟',
@@ -366,7 +366,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                 className="text-xs font-bold mt-0.5"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                🐾 Atelier en papel con {equippedCat.name}
+                🐾 Atelier anime en papel con {equippedCat.name}
               </div>
             </div>
           </div>
@@ -500,7 +500,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                 >
                   <p className="font-display font-semibold text-base sm:text-lg leading-snug">
                     {pettedRecently
-                      ? `¡Prrr~ 💖 ¡Gracias por las caricias, ${studentName}! Agarrá tu lápiz que hoy dibujamos hermoso.`
+                      ? `¡Prrr~ 💖 ¡Gracias por las caricias, ${studentName}! Agarrá tu lápiz que hoy dibujamos poses, manos y pelos anime.`
                       : pickDrawingGreeting(equippedCat.name, studentName, greetingSeed)}
                   </p>
                   <p
@@ -615,7 +615,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
             <button
               type="button"
               onClick={() => setActiveLesson(nextLesson)}
-              className="group relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-[#fffdf8] border-2 shadow-sm hover:scale-[1.015] transition-transform"
+              className="group relative h-52 w-full rounded-2xl overflow-hidden bg-[#fffdf8] p-2 border-2 shadow-sm hover:scale-[1.015] transition-transform"
               style={{ borderColor: 'var(--surface-border)' }}
               title={`Abrir ${nextLesson.title}`}
             >
@@ -623,7 +623,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                 lesson={nextLesson}
                 currentStep={nextLesson.steps.length - 1}
                 preview
-                className="group-hover:scale-105 transition-transform duration-200"
+                className="group-hover:scale-[1.03] transition-transform duration-200"
               />
               <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-full bg-[#231642]/85 text-[#faf5ff] border border-purple-300/30 text-[11px] font-display font-bold shadow-sm">
                 Clase {nextLesson.order}
@@ -707,7 +707,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
           </button>
         </section>
 
-        {/* 5 Progressive Drawing Levels (Collapsible Accordions) */}
+        {/* 10 Progressive Anime Drawing Levels (Collapsible Accordions) */}
         <div className="space-y-3.5">
           {visibleLevels.map((level) => {
             const completedInLevel = level.lessons.filter((l) =>
@@ -849,14 +849,14 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                           >
                             {/* Live miniature paper SVG preview of the finished drawing */}
                             <div
-                              className="relative aspect-[4/3] w-full bg-[#fffdf8] overflow-hidden border-b"
+                              className="relative h-48 w-full bg-[#fffdf8] p-2 overflow-hidden border-b"
                               style={{ borderColor: 'var(--surface-border)' }}
                             >
                               <DrawingStageSvg
                                 lesson={lesson}
                                 currentStep={lesson.steps.length - 1}
                                 preview
-                                className="group-hover:scale-105 transition-transform duration-200"
+                                className="group-hover:scale-[1.03] transition-transform duration-200"
                               />
                               <div className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-[#231642]/85 text-[#faf5ff] border border-purple-300/30 text-[11px] font-display font-bold shadow-sm">
                                 Clase {lesson.order}

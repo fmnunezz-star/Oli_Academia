@@ -3,34 +3,47 @@ export type StrokeKind = 'guide' | 'ink' | 'detail' | 'shade' | 'highlight';
 export type PencilAction = 'suave' | 'normal' | 'firme' | 'goma';
 
 export type DrawingCategory =
-  | 'fundamentos'
-  | 'rasgos'
-  | 'angulos'
-  | 'pelos'
+  | 'cabezas'
+  | 'expresiones'
+  | 'maniqui'
+  | 'pelos-cortos'
   | 'manos'
-  | 'outfits'
-  | 'mascotas'
-  | 'poses'
-  | 'mundos'
-  | 'maestria';
+  | 'pelos-largos'
+  | 'angulos-cuerpo'
+  | 'poses-base'
+  | 'poses-accion'
+  | 'personaje';
+
+export interface DrawingAnnotation {
+  /** Which 0-based step introduces this proportion/construction callout */
+  step: number;
+  /** Optional 0-based step from which this callout hides */
+  hideFromStep?: number;
+  targetX: number;
+  targetY: number;
+  labelX: number;
+  labelY: number;
+  text: string;
+  align?: 'start' | 'middle' | 'end';
+}
 
 export interface DrawingStroke {
   /** Which 0-based step introduces this stroke */
   step: number;
   /**
    * Visual role:
-   * - guide: cyan dashed construction/Loomis lines
+   * - guide: cyan dashed construction/proportion lines & mannequin ball joints
    * - ink: primary graphite contour / anatomical lines
    * - detail: fine pencil hatching, iris fibers, hair strands, light creases
-   * - shade: soft graphite tonal plane (supports url(#graphite-...) gradients & soft blur)
+   * - shade: soft graphite or pastel anime tonal plane (supports url(#g-...) gradients & soft blur)
    * - highlight: crisp white highlight lifted with kneaded eraser
    */
   kind: StrokeKind;
-  /** SVG path `d` attribute in the lesson's 400x300 viewBox */
+  /** SVG path `d` attribute in the lesson's viewBox */
   d: string;
   /** Optional custom stroke width (defaults based on kind) */
   strokeWidth?: number;
-  /** Optional fill color or gradient id (e.g. "url(#g-mid)", "#1e293b") */
+  /** Optional fill color or gradient id (e.g. "url(#g-anime-hair)", "#1e293b") */
   fill?: string;
   /** Optional stroke color override */
   stroke?: string;
@@ -60,10 +73,11 @@ export interface DrawingLesson {
   difficulty: 'Base' | 'Intermedio' | 'Avanzado' | 'Maestría';
   durationMinutes: number;
   materials: string[];
-  /** Standard coordinate space: "0 0 400 300" */
+  /** Coordinate space, e.g. "0 0 320 440", "0 0 360 360", or "0 0 400 300" */
   viewBox?: string;
   steps: DrawingStep[];
   strokes: DrawingStroke[];
+  annotations?: DrawingAnnotation[];
 }
 
 export interface DrawingLevel {

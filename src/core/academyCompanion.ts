@@ -43,16 +43,16 @@ const HUB_GREETING_TEMPLATES = [
 ] as const;
 
 const DRAWING_GREETING_TEMPLATES = [
-  '¡A dibujar, {name}! Seguí las líneas despacito que {cat} te mira con ojitos brillantes 🎨🐾',
-  '¡Miau! {cat} preparó los colores para vos, {name}. ¡Elegí un dibujo y creá magia! ✨🖍️',
-  '¡Hola artista {name}! Trazá a tu ritmo: con cada obra ganás Pescaditos para {cat} 🐟💜',
-  '¡Qué lindo pintar juntas, {name}! {cat} ronronea feliz viendo tus trazos 🌸🐾'
+  '¡A dibujar, {name}! Seguí cada guía de maniquí y trazo suave que {cat} te mira con ojitos brillantes 🎨🐾',
+  '¡Miau! {cat} preparó tu hoja para crear poses, manos y pelos anime, {name}. ¡Elegí tu clase! ✨✏️',
+  '¡Hola artista {name}! Armá tus personajes anime paso a paso: con cada obra ganás Pescaditos para {cat} 🐟💜',
+  '¡Qué lindo dibujar juntas, {name}! {cat} ronronea feliz viendo tus líneas y proporciones 🌸🐾'
 ] as const;
 
 const DRAWING_CELEBRATION_BY_STARS: Record<1 | 2 | 3, string> = {
-  3: '¡Miau-ravilloso, {name}! ¡Tres estrellas brillantes! {cat} aplaude tu obra de arte con sus patitas 🌟🎨💜',
-  2: '¡Te quedó precioso, {name}! {cat} está ronroneando súper orgullosa de cómo dibujás ✨🐾',
-  1: '¡Lo lograste, {name}! Terminaste el dibujo entero y {cat} te manda un abrazo gigante de gatito 💖🐱'
+  3: '¡Miau-ravilloso, {name}! ¡Tres estrellas brillantes! {cat} aplaude tu dibujo anime con sus patitas 🌟🎨💜',
+  2: '¡Te quedó precioso, {name}! {cat} está ronroneando súper orgullosa de tus trazos y poses ✨🐾',
+  1: '¡Lo lograste, {name}! Terminaste la lámina entera y {cat} te manda un abrazo gigante de gatito 💖🐱'
 };
 
 function formatCompanionPhrase(template: string, catName: string, studentName: string): string {

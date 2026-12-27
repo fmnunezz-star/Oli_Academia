@@ -3,979 +3,902 @@ import { circlePath, ellipsePath } from './svgHelpers';
 
 export const LEVEL_1_LESSONS: DrawingLesson[] = [
   {
-    id: 'n1-escala-tonal-esfera',
+    id: 'n1-cabeza-frontal',
     levelId: 'nivel-1',
     order: 1,
-    title: 'Esfera de Cristal Gatito (Luz y Sombra)',
-    subtitle: 'Escala de 5 tonos (HB → 6B), luz reflejada y brillo de cristal con orejitas',
-    emoji: '🔮',
-    category: 'fundamentos',
+    title: 'Cabeza Anime Frontal',
+    subtitle: 'Cráneo grande y redondo, cruz +, mentón suave, orejas pequeñas y cuello estilizado',
+    emoji: '🫧',
+    category: 'cabezas',
     difficulty: 'Base',
     durationMinutes: 10,
-    materials: ['Lápices HB, 2B y 4B/6B', 'Goma blanca o moldeable', 'Papel tissue o difumino', 'Hoja de dibujo'],
+    materials: ['Lápiz HB y 2B', 'Goma blanca o moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 360 360',
     steps: [
       {
-        title: 'Círculo y luz guía',
-        instruction: 'Trazá el círculo base, su cruz central y las flechas de luz.',
-        tip: 'Usá lápiz HB suave así las guías se borran fácil.',
+        title: 'Esfera craneal grande y cruz central (+)',
+        instruction:
+          'Con lápiz HB bien suavecito trazá un círculo grande y parejo para el cráneo. Después marcá la cruz + en el centro-abajo: una línea vertical de simetría que baja hasta el mentón y una horizontal para la altura de los ojos.',
+        tip: 'En el estilo anime el cráneo es amplio y redondeado: no lo achiques demasiado, así después entra bien el cabello.',
         action: 'suave'
       },
       {
-        title: 'Orejitas y mesa',
-        instruction: 'Dibujá las dos orejitas redondeadas y la línea de la mesa.',
+        title: 'Mandíbula en ángulo y mentón suave',
+        instruction:
+          'Desde los costados de la esfera bajá dos líneas apenas curvas hacia adentro, quebrá suavemente a la altura de la mandíbula y unilas en un mentón delicado y apenas redondeado sobre el eje vertical.',
+        tip: 'Fijate que el mentón no sea un pico duro: un giro suave hace que el rostro se vea armónico y moderno.',
         action: 'normal'
       },
       {
-        title: 'Escala de 5 tonos',
-        instruction: 'Dibujá la barra arriba y pintá los tonos de claro a oscuro.',
-        tip: 'Dejá el primer casillero blanco y apretá más hacia la derecha.',
+        title: 'Orejas pequeñas, cuello fino y clavículas',
+        instruction:
+          'Dibujá dos orejitas redondeadas entre la línea de los ojos y la nariz. Debajo del mentón trazá un cuello estilizado (más angosto que la mandíbula) que se abre en hombros apenas más anchos que la cabeza y marcá las clavículas.',
+        tip: 'Mirando el maniquí anime, los hombros suaves son apenas un poquito más anchos que el cráneo.',
         action: 'normal'
       },
       {
-        title: 'Sombra base suave',
-        instruction: 'Marcá la curva donde termina la luz y sombreá suave esfera y orejas.',
-        action: 'normal'
-      },
-      {
-        title: 'Sombra de núcleo',
-        instruction: 'Con 4B oscurecé la banda más profunda en el lado derecho.',
-        tip: 'Dejá el borde abajo apenas claro para la luz reflejada.',
+        title: 'Contorno limpio y sombras suaves de volumen',
+        instruction:
+          'Repasá con 2B el contorno definitivo de la cabeza, las orejas y el cuello. Sumá una sombra suave bajo el mentón sobre el cuello, una penumbra sutil en el costado derecho y la cruz + prolija de referencia.',
+        tip: 'La sombra triangular debajo del mentón separa al instante la cabeza del cuello y da sensación 3D.',
         action: 'firme'
       },
       {
-        title: 'Sombra en la mesa',
-        instruction: 'Sombreá la sombra proyectada, bien oscura justo bajo la base.',
-        action: 'firme'
-      },
-      {
-        title: 'Ojitos y orejas',
-        instruction: 'Sumá el centro de las orejas, los ojitos felices (^ ^) y el rubor.',
-        action: 'normal'
-      },
-      {
-        title: 'Nariz, boca y bigotes',
-        instruction: 'Agregá la naricita, la boquita en forma de "ω" y los bigotes.',
-        action: 'normal'
-      },
-      {
-        title: 'Contorno y brillos',
-        instruction: 'Repasá el borde de la esfera y levantá los brillos con la goma.',
-        action: 'goma'
-      },
-      {
-        title: 'Estrellitas mágicas',
-        instruction: 'Terminá decorando con estrellitas mágicas y puntitos alrededor.',
-        action: 'normal'
-      }
-    ],
-    strokes: [
-      // 5-value scale box (Step 2)
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 80 18 L 320 18 L 320 40 L 80 40 Z M 128 18 L 128 40 M 176 18 L 176 40 M 224 18 L 224 40 M 272 18 L 272 40',
-        strokeWidth: 1.3,
-        opacity: 0.78
-      },
-      // Step 0: circle guide, cross axes & light rays
-      { step: 0, kind: 'guide', d: circlePath(196, 174, 68), hideFromStep: 8 },
-      { step: 0, kind: 'guide', d: 'M 196 106 L 196 242 M 128 174 L 264 174', hideFromStep: 6 },
-      {
-        step: 0,
-        kind: 'guide',
-        d: 'M 48 70 L 92 102 M 82 102 L 92 102 L 90 92 M 72 56 L 106 82 M 96 82 L 106 82 L 104 72',
-        hideFromStep: 8
-      },
-      // Step 1: desk horizon & cat ears outer contour
-      { step: 1, kind: 'ink', d: 'M 40 226 L 146 226 M 246 226 L 360 226', strokeWidth: 1.5, opacity: 0.65 },
-      {
-        step: 1,
-        kind: 'ink',
-        d: 'M 142 133 Q 130 92 142 84 Q 154 78 175 109 M 250 133 Q 262 92 250 84 Q 238 78 217 109',
-        strokeWidth: 2.2
-      },
-      // Step 2: 5-value scale fills
-      { step: 2, kind: 'shade', d: 'M 128 18 L 176 18 L 176 40 L 128 40 Z', fill: '#cbd5e1', opacity: 0.75 },
-      { step: 2, kind: 'shade', d: 'M 176 18 L 224 18 L 224 40 L 176 40 Z', fill: '#94a3b8', opacity: 0.85 },
-      { step: 2, kind: 'shade', d: 'M 224 18 L 272 18 L 272 40 L 224 40 Z', fill: '#475569', opacity: 0.9 },
-      { step: 2, kind: 'shade', d: 'M 272 18 L 320 18 L 320 40 L 272 40 Z', fill: '#0f172a', opacity: 0.95 },
-      // Step 3: radial orb base shading + ear depth + terminator guide
-      { step: 3, kind: 'shade', d: circlePath(196, 174, 68), fill: 'url(#g-sphere)', opacity: 0.76 },
-      {
-        step: 3,
-        kind: 'shade',
-        d: 'M 148 122 Q 141 98 147 93 Q 154 91 166 112 Z',
-        fill: '#94a3b8',
-        opacity: 0.35,
-        soft: true
-      },
-      {
-        step: 3,
-        kind: 'shade',
-        d: 'M 244 122 Q 251 98 245 93 Q 238 91 226 112 Z',
-        fill: '#475569',
-        opacity: 0.55,
-        soft: true
-      },
-      { step: 3, kind: 'guide', d: 'M 234 118 Q 204 182 144 216', hideFromStep: 8 },
-      // Step 4: core shadow
-      {
-        step: 4,
-        kind: 'shade',
-        d: 'M 244 126 A 66 66 0 0 1 154 226 Q 214 212 238 168 Q 248 148 244 126 Z',
-        fill: '#1e293b',
-        opacity: 0.42,
-        soft: true
-      },
-      // Step 5: cast shadow + contact occlusion
-      { step: 5, kind: 'shade', d: ellipsePath(250, 246, 78, 15), fill: '#334155', opacity: 0.48, soft: true },
-      { step: 5, kind: 'shade', d: ellipsePath(206, 243, 34, 6.5), fill: '#0f172a', opacity: 0.85, soft: true },
-      // Step 6: blush + inner ears + happy eyes
-      {
-        step: 6,
-        kind: 'shade',
-        d: ellipsePath(161, 188, 8.5, 4.5) + ' ' + ellipsePath(231, 188, 8.5, 4.5),
-        fill: '#64748b',
-        opacity: 0.28,
-        soft: true
-      },
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 149 121 Q 142 99 148 94 Q 154 92 165 111 M 243 121 Q 250 99 244 94 Q 238 92 227 111',
-        strokeWidth: 1.5
-      },
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 164 176 Q 173 165 182 176 M 210 176 Q 219 165 228 176',
-        strokeWidth: 2.3
-      },
-      // Step 7: nose + cat mouth + whiskers
-      {
-        step: 7,
-        kind: 'ink',
-        d: ellipsePath(196, 181, 2.3, 1.6),
-        fill: '#1e293b',
-        strokeWidth: 0.6
-      },
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 185 189 Q 190.5 196 196 189 Q 201.5 196 207 189',
-        strokeWidth: 2
-      },
-      {
-        step: 7,
-        kind: 'detail',
-        d: 'M 139 179 L 152 181 M 140 189 L 153 188 M 253 179 L 240 181 M 252 189 L 239 188',
-        strokeWidth: 1.4
-      },
-      // Step 8: crisp orb outline + rubber crystal highlights + reflected rim
-      { step: 8, kind: 'ink', d: circlePath(196, 174, 68), strokeWidth: 1.8, opacity: 0.86 },
-      { step: 8, kind: 'highlight', d: ellipsePath(162, 140, 15, 10), fill: '#ffffff', opacity: 0.94, soft: true },
-      { step: 8, kind: 'highlight', d: circlePath(147, 156, 4.2), fill: '#ffffff', opacity: 0.96 },
-      {
-        step: 8,
-        kind: 'highlight',
-        d: 'M 248 200 A 60 60 0 0 1 188 234',
-        strokeWidth: 4,
-        opacity: 0.65,
-        soft: true
-      },
-      // Step 9: floating stars & dots
-      {
-        step: 9,
-        kind: 'detail',
-        d: 'M 86 112 Q 87 123 98 124 Q 87 125 86 136 Q 85 125 74 124 Q 85 123 86 112 Z M 308 98 Q 309 111 322 112 Q 309 113 308 126 Q 307 113 294 112 Q 307 111 308 98 Z M 320 166 Q 321 173 328 174 Q 321 175 320 182 Q 319 175 312 174 Q 319 173 320 166 Z',
-        strokeWidth: 1.4,
-        fill: '#f8fafc'
-      },
-      {
-        step: 9,
-        kind: 'detail',
-        d: circlePath(104, 168, 2.4) + ' ' + circlePath(292, 80, 2.2) + ' ' + circlePath(82, 182, 1.8),
-        fill: '#475569',
-        strokeWidth: 0.6
-      }
-    ]
-  },
-  {
-    id: 'n1-loomis-frontal',
-    levelId: 'nivel-1',
-    order: 2,
-    title: 'Cabeza Anime de Frente (Círculo y Cruz)',
-    subtitle: 'Círculo base, cruz de simetría, ojos grandes anime y flequillo bob',
-    emoji: '✨',
-    category: 'fundamentos',
-    difficulty: 'Base',
-    durationMinutes: 12,
-    materials: ['Lápiz HB y 2B', 'Hoja blanca', 'Goma limpia'],
-    steps: [
-      {
-        title: 'Círculo base',
-        instruction: 'Dibujá el círculo base bien suave en el centro de la hoja.',
-        tip: 'Apretá suave el lápiz HB así después borrás la guía.',
-        action: 'suave'
-      },
-      {
-        title: 'Cruz y guías',
-        instruction: 'Trazá el eje vertical, la franja de ojos y la marca del mentón.',
-        action: 'suave'
-      },
-      {
-        title: 'Mentón anime',
-        instruction: 'Bajá desde los costados del círculo formando un mentón suave en V.',
-        action: 'normal'
-      },
-      {
-        title: 'Orejas y cuello',
-        instruction: 'Sumá las orejas a la altura de los ojos, el cuello y los hombros.',
-        action: 'normal'
-      },
-      {
-        title: 'Pestañas y párpados',
-        instruction: 'Dibujá los arcos gruesos de pestañas, las puntas y el párpado.',
-        tip: 'Dejá un ojo de distancia entre ambos para lograr simetría.',
-        action: 'firme'
-      },
-      {
-        title: 'Iris y brillitos',
-        instruction: 'Pintá los iris, agregá las pupilas oscuras y dos brillitos blancos.',
-        action: 'normal'
-      },
-      {
-        title: 'Cejas, nariz y boca',
-        instruction: 'Trazá las cejas suaves, una naricita mínima y la sonrisa dulce.',
-        action: 'normal'
-      },
-      {
-        title: 'Flequillo anime',
-        instruction: 'Dibujá los mechones del flequillo y los que enmarcan las mejillas.',
-        action: 'normal'
-      },
-      {
-        title: 'Corte bob',
-        instruction: 'Armá el corte bob con volumen por fuera del círculo guía.',
-        tip: 'El pelo siempre despega del cráneo para tener volumen real.',
-        action: 'normal'
-      },
-      {
-        title: 'Sombras y rubor',
-        instruction: 'Sombreá el pelo, debajo del mentón y agregá un rubor suave.',
-        action: 'firme'
-      },
-      {
-        title: 'Brillo y destellos',
-        instruction: 'Levantá el brillo curvo en el pelo con goma y sumá destellitos.',
+        title: 'Toques de luz con goma y acabado de cuaderno',
+        instruction:
+          'Levantá con la goma un brillo suave en la parte superior izquierda del cráneo y un reflejo sutil en la mejilla y clavícula. Dejá el trazo exterior firme y las líneas internas bien delicadas.',
+        tip: '¡Genial, Oli! Esta cabeza base es el punto de partida de casi todos tus personajes anime.',
         action: 'goma'
       }
     ],
-    strokes: [
-      // Step 0 & Step 1: Loomis-style anime circle + cross + eye band + chin mark
-      { step: 0, kind: 'guide', d: circlePath(200, 126, 66), hideFromStep: 9 },
-      { step: 1, kind: 'guide', d: 'M 200 40 L 200 242', hideFromStep: 9 },
-      { step: 1, kind: 'guide', d: 'M 122 134 L 278 134 M 128 168 L 272 168', hideFromStep: 9 },
-      { step: 1, kind: 'guide', d: 'M 178 224 L 222 224', hideFromStep: 9 },
-      // Step 2: soft tapered anime chin
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 4,
+        targetX: 224,
+        targetY: 84,
+        labelX: 256,
+        labelY: 64,
+        text: 'Cráneo grande',
+        align: 'start'
+      },
+      {
+        step: 0,
+        hideFromStep: 4,
+        targetX: 180,
+        targetY: 158,
+        labelX: 98,
+        labelY: 138,
+        text: 'Cruz + al centro',
+        align: 'end'
+      },
+      {
+        step: 1,
+        hideFromStep: 4,
+        targetX: 180,
+        targetY: 230,
+        labelX: 102,
+        labelY: 242,
+        text: 'Mentón suave',
+        align: 'end'
+      },
       {
         step: 2,
-        kind: 'ink',
-        d: 'M 136 144 Q 137 182 158 206 Q 180 223 200 225 Q 220 223 242 206 Q 263 182 264 144',
-        strokeWidth: 2.2
-      },
-      // Step 3: ears + neck & collar
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 136 150 Q 123 150 124 168 Q 126 184 140 183 M 264 150 Q 277 150 276 168 Q 274 184 260 183',
-        strokeWidth: 1.9
-      },
-      {
-        step: 3,
-        kind: 'detail',
-        d: 'M 133 159 Q 129 167 135 174 M 267 159 Q 271 167 265 174',
-        strokeWidth: 1.2
-      },
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 183 218 L 181 252 M 217 218 L 219 252 M 181 250 Q 154 256 134 276 M 219 250 Q 246 256 266 276 M 176 252 Q 200 268 224 252',
-        strokeWidth: 2
-      },
-      // Step 5 (iris & pupils stay earlier in array so lashes layer cleanly on top)
-      {
-        step: 5,
-        kind: 'shade',
-        d: ellipsePath(167, 155, 11.2, 13) + ' ' + ellipsePath(233, 155, 11.2, 13),
-        fill: 'url(#g-iris)',
-        opacity: 0.92
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: ellipsePath(167, 156, 4.4, 5.4) + ' ' + ellipsePath(233, 156, 4.4, 5.4),
-        fill: '#0f172a',
-        strokeWidth: 0.6
-      },
-      // Step 4: thick upper lashes, outer lashes, lower lid & eyelid crease
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 147 148 Q 165 133 184 147 M 216 147 Q 235 133 253 148',
-        strokeWidth: 3.4
-      },
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 148 148 L 142 143 M 151 144 L 146 139 M 252 148 L 258 143 M 249 144 L 254 139 M 153 168 Q 167 172 180 167 M 220 167 Q 233 172 247 168',
-        strokeWidth: 1.5
-      },
-      {
-        step: 4,
-        kind: 'detail',
-        d: 'M 152 135 Q 166 128 180 135 M 220 135 Q 234 128 248 135',
-        strokeWidth: 1.2
-      },
-      // Step 6: eyebrows
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 152 125 Q 167 119 182 124 M 218 124 Q 233 119 248 125',
-        strokeWidth: 1.7
-      },
-      // Step 5: eye catchlights
-      {
-        step: 5,
-        kind: 'highlight',
-        d: circlePath(161, 148, 3.8) + ' ' + circlePath(227, 148, 3.8),
-        fill: '#ffffff',
-        opacity: 0.98
-      },
-      {
-        step: 5,
-        kind: 'highlight',
-        d: circlePath(173, 162, 2) + ' ' + circlePath(239, 162, 2),
-        fill: '#ffffff',
-        opacity: 0.96
-      },
-      // Step 6: cute nose dot + sweet smile
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 198 178 Q 200 181 202 178 M 189 197 Q 200 206 211 197',
-        strokeWidth: 1.9
-      },
-      // Step 9: hair & neck shading + cheek blush (placed before hair ink to keep outlines crisp on top)
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 200 42 Q 130 44 114 118 Q 106 180 128 228 Q 146 238 160 224 Q 144 196 140 144 Q 146 130 160 120 Q 170 132 176 124 Q 186 112 198 134 Q 210 118 222 128 Q 232 114 244 124 Q 254 134 260 144 Q 256 196 240 224 Q 254 238 272 228 Q 294 180 286 118 Q 270 44 200 42 Z',
-        fill: 'url(#g-hair-sheen)',
-        opacity: 0.3
-      },
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 142 184 L 182 218 L 180 246 L 136 228 Z M 258 184 L 218 218 L 220 246 L 264 228 Z',
-        fill: '#1e293b',
-        opacity: 0.42,
-        soft: true
-      },
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 182 218 Q 200 236 218 218 L 219 238 Q 200 246 181 238 Z',
-        fill: '#334155',
-        opacity: 0.42,
-        soft: true
-      },
-      {
-        step: 9,
-        kind: 'shade',
-        d: ellipsePath(154, 177, 8, 4) + ' ' + ellipsePath(246, 177, 8, 4),
-        fill: '#64748b',
-        opacity: 0.24,
-        soft: true
-      },
-      // Step 8: bob outer volume
-      {
-        step: 8,
-        kind: 'ink',
-        d: 'M 200 42 Q 130 44 114 118 Q 106 180 128 228 Q 146 238 160 224 Q 148 206 144 184',
-        strokeWidth: 2.3
-      },
-      {
-        step: 8,
-        kind: 'ink',
-        d: 'M 200 42 Q 270 44 286 118 Q 294 180 272 228 Q 254 238 240 224 Q 252 206 256 184',
-        strokeWidth: 2.3
-      },
-      // Step 7: bangs + side framing strands
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 137 146 Q 134 114 156 96 Q 149 118 156 132 Q 166 116 174 92 Q 173 116 182 130 Q 190 110 198 86 Q 196 116 203 136 Q 214 114 218 90 Q 222 114 230 128 Q 238 112 244 96 Q 252 116 246 132 Q 262 118 263 146',
-        strokeWidth: 2
-      },
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 136 142 Q 130 178 144 206 M 264 142 Q 270 178 256 206',
-        strokeWidth: 1.7
-      },
-      // Step 10: crown highlight
-      {
-        step: 10,
-        kind: 'highlight',
-        d: 'M 142 82 Q 200 66 258 82',
-        strokeWidth: 6.5,
-        opacity: 0.72,
-        soft: true
-      },
-      // Step 8: hair flow detail
-      {
-        step: 8,
-        kind: 'detail',
-        d: 'M 184 54 Q 144 82 128 156 M 216 54 Q 256 82 272 156 M 198 42 Q 202 58 198 76',
-        strokeWidth: 1.3,
-        opacity: 0.68
-      },
-      // Step 10: floating sparkles
-      {
-        step: 10,
-        kind: 'detail',
-        d: 'M 90 92 Q 91 100 99 101 Q 91 102 90 110 Q 89 102 81 101 Q 89 100 90 92 Z M 310 118 Q 311 125 318 126 Q 311 127 310 134 Q 309 127 302 126 Q 309 125 310 118 Z',
-        strokeWidth: 1.3,
-        fill: '#f8fafc'
-      }
-    ]
-  },
-  {
-    id: 'n1-mano-bloque',
-    levelId: 'nivel-1',
-    order: 3,
-    title: 'Avatar Roblox / Chibi en Bloques 3D',
-    subtitle: 'Construcción con bloques geométricos antes de dibujar buzo, auris y zapatillas',
-    emoji: '🧱',
-    category: 'fundamentos',
-    difficulty: 'Base',
-    durationMinutes: 12,
-    materials: ['Lápiz HB y 2B', 'Hoja blanca', 'Goma'],
-    steps: [
-      {
-        title: 'Eje y bloques base',
-        instruction: 'Trazá el eje, el piso y los bloques de cabeza, torso y pollera.',
-        tip: 'Los bloques simples mantienen a tu avatar bien equilibrado.',
-        action: 'suave'
-      },
-      {
-        title: 'Brazos y piernas',
-        instruction: 'Sumá los bloques inclinados para brazos y dos bloques para piernas.',
-        action: 'suave'
-      },
-      {
-        title: 'Cabeza y buzo',
-        instruction: 'Contorneá la cabeza, las mangas anchas del buzo y las manitos.',
-        action: 'normal'
-      },
-      {
-        title: 'Pollera y zapatillas',
-        instruction: 'Dibujá el cuerpo del buzo, la pollera acampanada y las zapatillas.',
-        tip: 'Dejá que la ropa sobresalga un poco de los bloques guía.',
-        action: 'normal'
-      },
-      {
-        title: 'Auriculares gatito',
-        instruction: 'Armá la vincha de los auriculares, almohadillas y orejitas.',
-        action: 'normal'
-      },
-      {
-        title: 'Flequillo y mechones',
-        instruction: 'Sumá el flequillo chibi y dos mechoncitos a los costados.',
-        action: 'normal'
-      },
-      {
-        title: 'Carita chibi',
-        instruction: 'Pintá los ojos oscuros con su puntito blanco y trazá la sonrisa.',
-        action: 'firme'
-      },
-      {
-        title: 'Estrella y pliegues',
-        instruction: 'Agregá la estrella del buzo, cordones, pliegues y suelas.',
-        action: 'normal'
-      },
-      {
-        title: 'Sombreado 3D',
-        instruction: 'Sombreá el lado derecho del buzo, pollera, auri y estrella.',
-        action: 'firme'
-      },
-      {
-        title: 'Sombra y cordones',
-        instruction: 'Marcá la sombra del piso, el rubor, cordones y centro de orejas.',
-        tip: 'La sombra ovalada en el piso hace que el avatar parezca parado.',
-        action: 'firme'
-      },
-      {
-        title: 'Brillos y destellos',
-        instruction: 'Sacá brillos en la vincha y zapatillas, y sumá estrellitas.',
-        action: 'goma'
+        targetX: 252,
+        targetY: 174,
+        labelX: 260,
+        labelY: 146,
+        text: 'Oreja ojo-nariz',
+        align: 'start'
       }
     ],
     strokes: [
-      // Step 0: balance line + head, torso & skirt construction blocks
-      { step: 0, kind: 'guide', d: 'M 200 18 L 200 282 M 126 276 L 274 276', hideFromStep: 9 },
+      // Step 0: Big anime cranial sphere + symmetry cross + proportion ticks
+      { step: 0, kind: 'guide', d: circlePath(180, 128, 66), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 180 54 L 180 242', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 110 158 L 250 158', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 164 186 L 196 186 M 168 206 L 192 206', hideFromStep: 3 },
+      // Initial top dome silhouette
       {
         step: 0,
-        kind: 'guide',
-        d: 'M 162 72 Q 162 49 200 49 Q 238 49 238 72 L 238 94 Q 238 115 200 115 Q 162 115 162 94 Z M 164 86 L 236 86',
-        hideFromStep: 9
+        kind: 'ink',
+        d: 'M 116 146 C 110 100 135 62 180 62 C 225 62 250 100 244 146',
+        strokeWidth: 2.1
       },
-      {
-        step: 0,
-        kind: 'guide',
-        d: 'M 174 120 L 226 120 L 240 184 L 160 184 Z M 164 184 L 236 184 L 248 216 L 152 216 Z',
-        hideFromStep: 9
-      },
-      // Step 1: arm & leg blocks
+
+      // Step 1: Angled anime jawline meeting a soft pointed chin
       {
         step: 1,
         kind: 'guide',
-        d: 'M 172 124 L 152 128 L 130 178 L 150 182 Z M 228 124 L 248 128 L 270 178 L 250 182 Z',
-        hideFromStep: 9
+        d: 'M 126 198 L 234 198',
+        hideFromStep: 3
       },
       {
         step: 1,
+        kind: 'ink',
+        d: 'M 116 146 C 116 170 120 186 126 198 Q 148 219 180 230 Q 212 219 234 198 C 240 186 244 170 244 146',
+        strokeWidth: 2.2
+      },
+
+      // Step 2: Small rounded ears, slender neck, collarbones & subtle shoulder slope
+      {
+        step: 2,
         kind: 'guide',
-        d: 'M 168 216 L 190 216 L 190 268 L 164 268 Z M 210 216 L 232 216 L 236 268 L 210 268 Z',
-        hideFromStep: 9
-      },
-      // Step 2: head, wide hoodie sleeves & chibi hands
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 162 76 L 162 94 Q 162 115 200 115 Q 238 115 238 94 L 238 76',
-        strokeWidth: 2.2
+        d: 'M 102 158 L 116 158 M 102 192 L 122 192 M 244 158 L 258 158 M 238 192 L 258 192',
+        hideFromStep: 4
       },
       {
         step: 2,
         kind: 'ink',
-        d: 'M 174 116 Q 200 130 226 116 M 172 118 Q 152 122 145 138 L 128 178 Q 134 185 148 184 L 160 152 M 228 118 Q 248 122 255 138 L 272 178 Q 266 185 252 184 L 240 152',
-        strokeWidth: 2.2
+        d: 'M 117 159 C 102 156 99 173 106 186 C 110 194 118 195 123 190 M 243 159 C 258 156 261 173 254 186 C 250 194 242 195 237 190',
+        strokeWidth: 2.0
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 114 167 Q 108 175 113 184 M 246 167 Q 252 175 247 184',
+        strokeWidth: 1.25
       },
       {
         step: 2,
         kind: 'ink',
-        d: 'M 132 181 Q 129 193 139 194 Q 147 194 147 184 M 268 181 Q 271 193 261 194 Q 253 194 253 184',
-        strokeWidth: 2
-      },
-      // Step 3: hoodie body, skirt, legs & chunky sneakers
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 161 148 L 158 182 Q 200 190 242 182 L 239 148 M 162 184 L 152 214 Q 200 223 248 214 L 238 184',
-        strokeWidth: 2.2
-      },
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 169 217 L 166 254 M 191 218 L 190 254 M 209 218 L 210 254 M 231 217 L 234 254',
+        d: 'M 161 222 C 161 242 159 258 156 270 C 138 276 112 284 94 294 C 86 299 84 312 85 326 M 199 222 C 199 242 201 258 204 270 C 222 276 248 284 266 294 C 274 299 276 312 275 326',
         strokeWidth: 2.1
       },
       {
+        step: 2,
+        kind: 'detail',
+        d: 'M 172 284 Q 152 280 134 284 M 188 284 Q 208 280 226 284 M 166 248 Q 174 268 178 280 M 194 248 Q 186 268 182 280',
+        strokeWidth: 1.2,
+        opacity: 0.72
+      },
+
+      // Step 3: Soft mannequin shading, chin cast shadow, clean anime crosshair detail
+      {
         step: 3,
-        kind: 'ink',
-        d: 'M 165 252 Q 154 256 152 268 Q 152 276 164 276 L 190 276 Q 194 276 194 268 L 191 252 Z M 209 252 L 206 268 Q 206 276 210 276 L 236 276 Q 248 276 248 268 Q 246 256 235 252 Z',
-        strokeWidth: 2.2
-      },
-      // Step 4: cat-ear headphones
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 154 78 Q 154 32 200 32 Q 246 32 246 78 M 162 76 Q 162 42 200 42 Q 238 42 238 76',
-        strokeWidth: 2.2
-      },
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 162 48 L 154 22 Q 156 18 162 21 L 180 36 M 238 48 L 246 22 Q 244 18 238 21 L 220 36',
-        strokeWidth: 2.1
-      },
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 154 72 Q 144 72 144 88 Q 144 104 154 104 L 162 104 L 162 72 Z M 246 72 Q 256 72 256 88 Q 256 104 246 104 L 238 104 L 238 72 Z',
-        strokeWidth: 2.1
-      },
-      // Step 5: chibi bangs & side hair locks
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 162 75 Q 174 68 184 56 Q 186 68 194 74 Q 202 64 206 54 Q 214 66 224 72 Q 232 66 238 75',
-        strokeWidth: 2
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 158 104 Q 152 114 158 122 Q 165 117 167 109 M 242 104 Q 248 114 242 122 Q 235 117 233 109',
-        strokeWidth: 1.8
-      },
-      // Step 6: chibi eyes, highlights & smile
-      {
-        step: 6,
-        kind: 'ink',
-        d: ellipsePath(181, 87, 5.5, 6.8) + ' ' + ellipsePath(219, 87, 5.5, 6.8),
-        fill: '#1e293b',
-        strokeWidth: 0.6
-      },
-      {
-        step: 6,
-        kind: 'highlight',
-        d: circlePath(179, 84, 2.2) + ' ' + circlePath(217, 84, 2.2),
-        fill: '#ffffff',
-        opacity: 0.98
-      },
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 193 98 Q 200 105 207 98',
-        strokeWidth: 1.9
-      },
-      // Step 7: hoodie star, cords, cuffs, skirt pleats, socks & soles
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 200 141 L 204 151 L 214 151 L 206 158 L 209 168 L 200 163 L 191 168 L 194 158 L 186 151 L 196 151 Z',
-        strokeWidth: 1.8
-      },
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 190 124 L 188 142 M 210 124 L 212 142 M 160 174 Q 200 181 240 174 M 131 171 L 149 176 M 269 171 L 251 176',
-        strokeWidth: 1.5
-      },
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 176 187 L 170 217 M 192 188 L 190 219 M 208 188 L 210 219 M 224 187 L 230 217 M 168 236 Q 179 239 190 236 M 210 236 Q 221 239 232 236 M 153 269 L 193 269 M 207 269 L 247 269',
-        strokeWidth: 1.5
-      },
-      // Step 9: ground shadow (kept in original z-order)
-      { step: 9, kind: 'shade', d: ellipsePath(200, 277, 66, 9), fill: '#334155', opacity: 0.42, soft: true },
-      // Step 8: 3D block shading on hoodie, skirt, ear pad & star
-      {
-        step: 8,
         kind: 'shade',
-        d: 'M 216 122 L 239 148 L 242 182 Q 226 186 214 186 Z M 242 126 L 255 138 L 272 178 Q 262 184 252 184 L 240 152 Z',
-        fill: '#475569',
+        d: 'M 116 146 C 110 100 135 62 180 62 C 225 62 250 100 244 146 C 244 170 240 186 234 198 Q 212 219 180 230 Q 148 219 126 198 C 120 186 116 170 116 146 Z',
+        fill: 'url(#g-skin-soft)',
+        opacity: 0.42
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 161 222 Q 180 234 199 222 L 204 270 C 222 276 248 284 266 294 L 275 326 L 85 326 L 94 294 C 112 284 138 276 156 270 Z',
+        fill: 'url(#g-skin-soft)',
+        opacity: 0.36
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 196 66 C 230 74 248 106 243 146 C 242 170 239 186 233 197 Q 212 218 180 229 Q 206 210 218 184 C 228 156 226 100 196 66 Z',
+        fill: 'url(#g-lr-soft)',
         opacity: 0.34,
         soft: true
       },
       {
-        step: 8,
+        step: 3,
         kind: 'shade',
-        d: 'M 208 188 L 238 184 L 248 214 L 210 219 Z M 162 184 L 176 187 L 170 217 L 152 214 Z',
-        fill: '#334155',
-        opacity: 0.32,
+        d: 'M 161 223 Q 180 233 199 223 L 200 246 Q 180 258 160 246 Z',
+        fill: 'url(#g-tb-soft)',
+        opacity: 0.56,
         soft: true
       },
       {
-        step: 8,
-        kind: 'shade',
-        d: 'M 246 72 Q 256 72 256 88 Q 256 104 246 104 L 238 104 L 238 72 Z M 200 141 L 204 151 L 214 151 L 206 158 L 209 168 L 200 163 L 191 168 L 194 158 L 186 151 L 196 151 Z',
-        fill: '#64748b',
-        opacity: 0.32
-      },
-      // Step 9: cheek blush & headphone/sneaker details
-      {
-        step: 9,
-        kind: 'shade',
-        d: ellipsePath(171, 96, 4.5, 2.5) + ' ' + ellipsePath(229, 96, 4.5, 2.5),
-        fill: '#64748b',
-        opacity: 0.25,
-        soft: true
-      },
-      {
-        step: 9,
+        step: 3,
         kind: 'detail',
-        d: 'M 164 42 L 159 28 L 173 37 Z M 236 42 L 241 28 L 227 37 Z M 168 258 L 182 258 M 166 263 L 180 263 M 218 258 L 232 258 M 220 263 L 234 263',
-        strokeWidth: 1.3
+        d: 'M 180 124 L 180 194 M 146 158 L 214 158',
+        strokeWidth: 1.35,
+        opacity: 0.62
       },
-      // Step 10: highlights & sparkles
       {
-        step: 10,
+        step: 3,
+        kind: 'ink',
+        d: 'M 116 146 C 110 100 135 62 180 62 C 225 62 250 100 244 146 C 244 170 240 186 234 198 Q 212 219 180 230 Q 148 219 126 198 C 120 186 116 170 116 146',
+        strokeWidth: 2.3
+      },
+
+      // Step 4: Crisp highlights on cranium, cheek & collarbone
+      {
+        step: 4,
         kind: 'highlight',
-        d: 'M 170 40 Q 190 34 210 38 M 158 264 Q 164 258 172 258 M 228 258 Q 236 258 242 264',
-        strokeWidth: 2.6,
-        opacity: 0.85
+        d: 'M 134 94 Q 152 74 178 72',
+        strokeWidth: 3.4,
+        opacity: 0.85,
+        soft: true
       },
       {
-        step: 10,
-        kind: 'detail',
-        d: 'M 106 86 Q 107 94 115 95 Q 107 96 106 104 Q 105 96 97 95 Q 105 94 106 86 Z M 298 124 Q 299 131 306 132 Q 299 133 298 140 Q 297 133 290 132 Q 297 131 298 124 Z',
-        strokeWidth: 1.3,
-        fill: '#f8fafc'
+        step: 4,
+        kind: 'highlight',
+        d: ellipsePath(146, 184, 10, 6),
+        fill: '#ffffff',
+        opacity: 0.52,
+        soft: true
+      },
+      {
+        step: 4,
+        kind: 'highlight',
+        d: 'M 142 280 Q 156 277 168 281',
+        strokeWidth: 2.2,
+        opacity: 0.72
       }
     ]
   },
   {
-    id: 'n1-masas-cabello',
+    id: 'n1-cabeza-tres-cuartos',
     levelId: 'nivel-1',
-    order: 4,
-    title: 'Casita Cozy de Heartopia (Formas y Volumen)',
-    subtitle: 'Grandes siluetas primero (techo, casa, arbustos) y después profundidad con luz y sombra',
-    emoji: '🏡',
-    category: 'fundamentos',
+    order: 2,
+    title: 'Cabeza Anime en 3/4',
+    subtitle: 'Esfera girada, eje central curvo, mejilla anime suave, ojo lejano en escorzo y oreja',
+    emoji: '💫',
+    category: 'cabezas',
     difficulty: 'Base',
     durationMinutes: 12,
-    materials: ['Lápiz HB, 2B y 4B', 'Hoja blanca', 'Goma'],
+    materials: ['Lápiz HB y 2B', 'Goma blanca o moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 360 360',
     steps: [
       {
-        title: 'Masas grandes guía',
-        instruction: 'Encajá suave las masas de casa, techo, arbustos, nube y loma.',
-        tip: 'Ubicar primero las formas grandes hace que todo entre cómodo.',
+        title: 'Esfera craneal y plano lateral girado',
+        instruction:
+          'Trazá la esfera del cráneo y dibujá un óvalo a la derecha (plano lateral donde va la oreja). Después curvando sobre la superficie izquierda, marcá el eje central y la línea curva de los ojos.',
+        tip: 'Como la cabeza gira hacia la izquierda, el eje central ya no es recto: abraza la curva de la esfera.',
         action: 'suave'
       },
       {
-        title: 'Techo y paredes',
-        instruction: 'Dibujá el techo curvo con alero gruesito y bajá las paredes.',
+        title: 'Contorno de mejilla anime y mandíbula en 3/4',
+        instruction:
+          'Del lado lejano (izquierda) entrá un poquito en la sien, sacá una mejilla redondeada y bajá suave al mentón. Del lado cercano (derecha) trazá una mandíbula más larga y fluida que sube hacia la oreja.',
+        tip: 'Fijate en esa curvita dulce de la mejilla izquierda: ¡es la marca clásica del estilo anime en 3/4!',
         action: 'normal'
       },
       {
-        title: 'Chimenea con corazón',
-        instruction: 'Sumá la chimenea con su corazoncito y las nubecitas de humo.',
+        title: 'Oreja, cuello en ángulo y encaje de ojos en escorzo',
+        instruction:
+          'Ubicá la oreja en la parte inferior del óvalo lateral y sacá el cuello inclinado suavemente desde detrás del mentón y la nuca. Marcá la ubicación de los ojos: el lejano más angosto por perspectiva y el cercano más ancho.',
+        tip: 'El ojo más alejado se acorta a lo ancho, pero mantiene la misma altura sobre la línea curva.',
         action: 'normal'
       },
       {
-        title: 'Nube y arbustos',
-        instruction: 'Contorneá la nube del cielo y los arbustos mullidos a los lados.',
-        action: 'normal'
-      },
-      {
-        title: 'Puerta con arco',
-        instruction: 'Dibujá la puerta con arco, las tablas de madera y el picaporte.',
-        action: 'normal'
-      },
-      {
-        title: 'Ventanas cozy',
-        instruction: 'Agregá la ventana redonda del ático y dos ventanitas con maceteros.',
-        action: 'normal'
-      },
-      {
-        title: 'Caminito de piedras',
-        instruction: 'Trazá el caminito de piedras más grandes adelante y chicas atrás.',
-        tip: 'Achicar las piedras al fondo crea sensación de profundidad.',
-        action: 'normal'
-      },
-      {
-        title: 'Sombra bajo el techo',
-        instruction: 'Con 4B marcá la sombra bajo el alero y el lado derecho de la casa.',
-        tip: 'La sombra oscura bajo el techo despega la casita en 3D.',
+        title: 'Volumen, sombra lateral y repaso de contorno',
+        instruction:
+          'Sombreá suavemente el plano derecho del cráneo y la sombra proyectada bajo la mandíbula sobre el cuello. Repasá con 2B el perfil de la cara, la oreja y las marcas sutiles de nariz y boca.',
+        tip: 'El cuello nunca sale totalmente recto en 3/4: la curva de la nuca le da elegancia al instante.',
         action: 'firme'
       },
       {
-        title: 'Vidrios y arbustos',
-        instruction: 'Sombreá el vidrio de las ventanas y la base curva de los arbustos.',
-        action: 'normal'
-      },
-      {
-        title: 'Tejas, flores y luz',
-        instruction: 'Terminá con tejas, florcitas, pastito y brillos de sol con goma.',
+        title: 'Luces con goma en frente y pómulo',
+        instruction:
+          'Levantá un brillo suave en la frente izquierda, en la curva de la mejilla cercana y en el borde superior del cráneo para destacar el giro tridimensional.',
+        tip: 'El ángulo 3/4 es el favorito del manga porque muestra profundidad y personalidad al mismo tiempo.',
         action: 'goma'
       }
     ],
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 136,
+        targetY: 118,
+        labelX: 112,
+        labelY: 84,
+        text: 'Eje central curvo',
+        align: 'end'
+      },
+      {
+        step: 1,
+        hideFromStep: 4,
+        targetX: 118,
+        targetY: 178,
+        labelX: 94,
+        labelY: 192,
+        text: 'Mejilla anime',
+        align: 'end'
+      },
+      {
+        step: 2,
+        targetX: 126,
+        targetY: 156,
+        labelX: 94,
+        labelY: 146,
+        text: 'Ojo lejano fino',
+        align: 'end'
+      },
+      {
+        step: 2,
+        targetX: 235,
+        targetY: 176,
+        labelX: 262,
+        labelY: 176,
+        text: 'Oreja en plano',
+        align: 'start'
+      }
+    ],
     strokes: [
-      // Step 0: big silhouette guide masses + soft garden hill
+      // Step 0: Cranial sphere + side plane oval + curved center & eye line
+      { step: 0, kind: 'guide', d: circlePath(186, 128, 66), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: ellipsePath(214, 134, 28, 44), hideFromStep: 3 },
       {
         step: 0,
         kind: 'guide',
-        d: 'M 122 152 L 278 152 L 278 236 L 122 236 Z M 90 156 L 200 58 L 310 156 Z',
-        hideFromStep: 8
+        d: 'M 156 66 Q 126 120 132 182 Q 137 208 149 230',
+        hideFromStep: 3
       },
       {
         step: 0,
         kind: 'guide',
-        d: ellipsePath(90, 218, 42, 24) + ' ' + ellipsePath(310, 218, 42, 24) + ' ' + ellipsePath(72, 60, 34, 16),
-        hideFromStep: 8
+        d: 'M 116 154 Q 152 165 216 156',
+        hideFromStep: 3
       },
       {
         step: 0,
         kind: 'ink',
-        d: 'M 28 242 Q 112 232 178 236 M 222 236 Q 290 232 372 240',
-        strokeWidth: 1.5,
-        opacity: 0.65
+        d: 'M 126 118 C 134 80 162 62 190 62 C 232 62 254 96 251 138 C 249 162 243 178 234 192',
+        strokeWidth: 2.1
       },
-      // Step 1: curved cottage roof & walls
+
+      // Step 1: Classic 3/4 anime far-cheek contour & near jawline
       {
         step: 1,
         kind: 'ink',
-        d: 'M 90 154 Q 144 116 200 56 Q 256 116 310 154 Q 304 166 288 164 Q 242 136 200 88 Q 158 136 112 164 Q 96 166 90 154 Z',
-        strokeWidth: 2.3
-      },
-      {
-        step: 1,
-        kind: 'ink',
-        d: 'M 122 158 L 122 236 L 278 236 L 278 158',
+        d: 'M 126 118 C 122 134 120 144 121 154 C 115 168 115 184 123 198 C 130 211 139 223 149 230 Q 178 225 204 205 Q 214 196 218 182',
         strokeWidth: 2.2
       },
-      // Step 2: heart chimney + smoke puffs
+
+      // Step 2: Ear, tilted 3/4 neck, shoulders & foreshortened eye placement cues
       {
         step: 2,
         kind: 'ink',
-        d: 'M 248 104 L 248 70 L 276 70 L 276 126 M 243 70 L 281 70 L 281 62 L 243 62 Z',
+        d: 'M 218 164 C 232 154 244 167 237 185 C 232 196 221 198 214 190',
+        strokeWidth: 2.0
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 222 170 Q 231 174 226 186',
+        strokeWidth: 1.25
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 159 227 C 161 246 162 262 162 276 C 142 282 118 289 102 299 C 94 305 92 316 93 326 M 224 196 C 219 222 220 250 226 272 C 244 278 264 286 278 298 C 284 304 286 315 285 326',
         strokeWidth: 2.1
       },
       {
         step: 2,
-        kind: 'ink',
-        d: 'M 262 94 C 254 88 254 80 259 80 C 261 80 262 82 262 83 C 262 82 263 80 265 80 C 270 80 270 88 262 94 Z',
-        strokeWidth: 1.6
+        kind: 'detail',
+        d: 'M 176 286 Q 158 282 142 288 M 196 286 Q 218 282 238 286',
+        strokeWidth: 1.2,
+        opacity: 0.72
+      },
+      // Foreshortened far eye vs full near eye placement arcs + tiny anime nose & smile
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 121 153 Q 128 147 135 154 M 153 156 Q 170 146 188 157 M 122 165 Q 128 167 134 165 M 157 169 Q 170 172 184 168',
+        strokeWidth: 1.65
       },
       {
         step: 2,
-        kind: 'ink',
-        d: circlePath(266, 50, 6.5) + ' ' + ellipsePath(283, 36, 10.5, 8) + ' M 298 26 Q 296 16 306 16 Q 312 10 322 14 Q 332 14 332 24 Q 334 32 322 32 L 304 32 Q 296 32 298 26 Z',
-        strokeWidth: 1.6
+        kind: 'detail',
+        d: 'M 121 142 Q 128 138 135 142 M 154 142 Q 171 135 190 143 M 136 178 Q 133 182 137 185 M 137 202 Q 147 206 158 201',
+        strokeWidth: 1.35,
+        opacity: 0.85
       },
-      // Step 3: sky cloud & fluffy bushes
+
+      // Step 3: Shading planes + crisp final ink
       {
         step: 3,
-        kind: 'ink',
-        d: 'M 44 74 Q 36 74 36 66 Q 36 57 46 56 Q 50 44 64 44 Q 76 44 82 53 Q 92 50 98 58 Q 106 60 106 68 Q 106 74 96 74 Z',
-        strokeWidth: 1.7
-      },
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 52 240 Q 42 230 50 216 Q 56 202 72 204 Q 84 188 104 194 Q 122 196 126 212 Q 134 222 128 238 Z M 272 238 Q 266 222 274 212 Q 278 196 296 194 Q 316 188 328 204 Q 344 202 350 216 Q 358 230 348 240 Z',
-        strokeWidth: 2.1
-      },
-      // Step 5: round attic window (kept in original array order)
-      {
-        step: 5,
-        kind: 'ink',
-        d: circlePath(200, 132, 15.5) + ' ' + circlePath(200, 132, 11.5) + ' M 200 120.5 L 200 143.5 M 188.5 132 L 211.5 132',
-        strokeWidth: 1.7
-      },
-      // Step 4: arched wooden door
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 176 236 L 176 198 A 24 24 0 0 1 224 198 L 224 236 M 181 236 L 181 199 A 19 19 0 0 1 219 199 L 219 236',
-        strokeWidth: 2
-      },
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 194 182 L 194 236 M 206 182 L 206 236 ' + circlePath(211, 212, 2.3),
-        strokeWidth: 1.4
-      },
-      // Step 5: side cottage windows
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 136 178 L 162 178 L 162 204 L 136 204 Z M 149 178 L 149 204 M 136 191 L 162 191 M 132 204 L 166 204 L 164 211 L 134 211 Z',
-        strokeWidth: 1.7
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 238 178 L 264 178 L 264 204 L 238 204 Z M 251 178 L 251 204 M 238 191 L 264 191 M 234 204 L 268 204 L 266 211 L 236 211 Z',
-        strokeWidth: 1.7
-      },
-      // Step 6: stepping stone path
-      {
-        step: 6,
-        kind: 'ink',
-        d:
-          ellipsePath(199, 246, 16, 5) +
-          ' ' +
-          ellipsePath(190, 259, 19, 6) +
-          ' ' +
-          ellipsePath(206, 273, 21, 6.5) +
-          ' ' +
-          ellipsePath(178, 283, 17, 5),
-        strokeWidth: 1.7
-      },
-      // Step 7: eaves occlusion & right-side volume shading
-      {
-        step: 7,
         kind: 'shade',
-        d: 'M 200 56 Q 256 116 310 154 Q 304 166 288 164 Q 242 136 200 88 Z',
-        fill: '#475569',
-        opacity: 0.34
-      },
-      {
-        step: 7,
-        kind: 'shade',
-        d: 'M 122 158 Q 160 136 200 90 Q 240 136 278 158 L 278 174 Q 240 152 200 106 Q 160 152 122 174 Z',
-        fill: '#1e293b',
-        opacity: 0.36,
-        soft: true
-      },
-      {
-        step: 7,
-        kind: 'shade',
-        d: 'M 228 158 L 278 158 L 278 236 L 228 236 Z',
-        fill: 'url(#g-lr-soft)',
-        opacity: 0.25,
-        soft: true
-      },
-      // Step 8: window glass & bush depth shading
-      {
-        step: 8,
-        kind: 'shade',
-        d: circlePath(200, 132, 11.5) + ' M 136 178 L 162 178 L 162 204 L 136 204 Z M 238 178 L 264 178 L 264 204 L 238 204 Z',
-        fill: 'url(#g-tb-soft)',
+        d: 'M 126 118 C 134 80 162 62 190 62 C 232 62 254 96 251 138 C 249 162 243 178 234 192 L 218 182 Q 214 196 204 205 Q 178 225 149 230 C 139 223 130 211 123 198 C 115 184 115 168 121 154 C 120 144 122 134 126 118 Z',
+        fill: 'url(#g-skin-soft)',
         opacity: 0.42
       },
       {
-        step: 8,
+        step: 3,
         kind: 'shade',
-        d: 'M 54 224 Q 90 232 128 222 Q 132 232 128 238 L 52 240 Z M 272 222 Q 310 232 348 224 L 348 240 L 272 238 Z',
-        fill: '#334155',
-        opacity: 0.36,
+        d: 'M 159 227 Q 186 220 224 196 C 219 222 220 250 226 272 C 244 278 264 286 278 298 L 285 326 L 93 326 L 102 299 C 118 289 142 282 162 276 Z',
+        fill: 'url(#g-skin-soft)',
+        opacity: 0.35
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 206 66 C 238 76 254 106 250 140 C 248 164 242 180 232 194 L 216 184 Q 214 198 202 206 Q 204 156 196 106 Q 200 80 206 66 Z',
+        fill: 'url(#g-lr-soft)',
+        opacity: 0.42,
         soft: true
       },
-      // Step 9: roof shingles, flowers, grass & sunlight glints
       {
-        step: 9,
+        step: 3,
+        kind: 'shade',
+        d: 'M 159 227 Q 186 220 212 204 L 216 232 Q 188 252 161 250 Z',
+        fill: 'url(#g-tb-soft)',
+        opacity: 0.56,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'ink',
+        d: 'M 126 118 C 122 134 120 144 121 154 C 115 168 115 184 123 198 C 130 211 139 223 149 230 Q 178 225 204 205 Q 214 196 218 182',
+        strokeWidth: 2.35
+      },
+
+      // Step 4: Highlights on forehead, cheek & cranium dome
+      {
+        step: 4,
+        kind: 'highlight',
+        d: 'M 142 92 Q 160 74 184 72',
+        strokeWidth: 3.4,
+        opacity: 0.84,
+        soft: true
+      },
+      {
+        step: 4,
+        kind: 'highlight',
+        d: ellipsePath(146, 184, 11, 7),
+        fill: '#ffffff',
+        opacity: 0.54,
+        soft: true
+      }
+    ]
+  },
+  {
+    id: 'n1-cabeza-perfil',
+    levelId: 'nivel-1',
+    order: 3,
+    title: 'Cabeza Anime de Perfil y Cuello',
+    subtitle: 'Esfera craneal + cuña facial, nariz y labios delicados, oreja centrada y cuello natural',
+    emoji: '🌙',
+    category: 'cabezas',
+    difficulty: 'Base',
+    durationMinutes: 12,
+    materials: ['Lápiz HB y 2B', 'Goma blanca o moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 360 360',
+    steps: [
+      {
+        title: 'Esfera del cráneo y cuña facial al frente',
+        instruction:
+          'Dibujá la esfera craneal y bajá una línea vertical tangente por su borde izquierdo. Agregá la línea de ojos y una diagonal suave desde la base del mentón hasta el centro inferior del círculo para formar la cuña de la cara.',
+        tip: 'De perfil la cabeza es un poquito más profunda hacia atrás: respetá bien la redondez de la nuca.',
+        action: 'suave'
+      },
+      {
+        title: 'Silueta anime: frente, nariz chiquita, labios y mentón',
+        instruction:
+          'Bajá la frente con curva suave, entrá apenas a la altura del ojo y sacá una naricita pequeña y delicada. Debajo dibujá el labio superior un pelín más salido que el inferior y cerrá en un mentón prolijo.',
+        tip: 'En anime la nariz de perfil es chiquita y elegante; los labios se insinúan con curvas cortas y limpias.',
+        action: 'normal'
+      },
+      {
+        title: 'Oreja en el centro, ojo de perfil y cuello inclinado',
+        instruction:
+          'Colocá la oreja justo detrás de la línea media de la esfera (entre ojo y nariz) y un ojo triangular curvo apenas metido detrás del puente nasal. Sacá el cuello con inclinación natural hacia adelante desde la nuca y la garganta.',
+        tip: '¡Fijate en la nuca! El cuello anime nunca cae como un tubo recto: se inclina suave hacia el frente.',
+        action: 'normal'
+      },
+      {
+        title: 'Sombra bajo la mandíbula y volumen craneal',
+        instruction:
+          'Sombreá la parte posterior del cráneo y proyectá la sombra de la mandíbula sobre la garganta con lápiz 2B. Repasá la silueta del perfil para que quede nítida y expresiva.',
+        tip: 'Una línea apenas más firme en la pestaña y debajo del mentón hace que el perfil cobre vida.',
+        action: 'firme'
+      },
+      {
+        title: 'Brillo sutil en frente, nariz y coronilla',
+        instruction:
+          'Usá la goma para levantar un toque de luz en la curva de la frente, la puntita de la nariz y la parte superior de la cabeza.',
+        tip: 'Practicar perfiles te va a ayudar muchísimo cuando dibujes cuerpos enteros caminando o mirando de lado.',
+        action: 'goma'
+      }
+    ],
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 128,
+        targetY: 112,
+        labelX: 98,
+        labelY: 90,
+        text: 'Cuña facial',
+        align: 'end'
+      },
+      {
+        step: 1,
+        hideFromStep: 4,
+        targetX: 112,
+        targetY: 174,
+        labelX: 92,
+        labelY: 174,
+        text: 'Nariz delicada',
+        align: 'end'
+      },
+      {
+        step: 2,
+        targetX: 204,
+        targetY: 174,
+        labelX: 266,
+        labelY: 162,
+        text: 'Oreja al centro',
+        align: 'start'
+      },
+      {
+        step: 2,
+        targetX: 224,
+        targetY: 236,
+        labelX: 250,
+        labelY: 244,
+        text: 'Cuello inclinado',
+        align: 'start'
+      }
+    ],
+    strokes: [
+      // Step 0: Cranial sphere + front vertical tangent + jaw diagonal wedge + horizontal guides
+      { step: 0, kind: 'guide', d: circlePath(194, 126, 66), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 194 56 L 194 204 M 128 88 L 128 232', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 112 156 L 236 156 M 112 186 L 220 186 M 134 228 L 194 192', hideFromStep: 3 },
+      // Cranial dome & back silhouette
+      {
+        step: 0,
+        kind: 'ink',
+        d: 'M 134 100 C 146 70 170 60 196 60 C 236 60 261 92 260 130 C 259 162 246 184 231 196',
+        strokeWidth: 2.1
+      },
+
+      // Step 1: Delicate anime profile silhouette (forehead -> nose -> lips -> chin -> jaw)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 134 100 C 128 118 126 134 127 148 C 124 156 122 162 113 174 C 111 177 114 181 125 184 C 126 188 122 192 121 195 C 123 197 128 198 131 198 C 126 200 123 203 124 206 C 126 209 128 211 127 215 C 127 222 131 227 139 228 C 154 228 168 224 178 217 Q 188 208 192 194',
+        strokeWidth: 2.2
+      },
+
+      // Step 2: Profile ear, recessed anime eye, brow & natural slanted neck
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 194 160 C 209 152 220 165 214 184 C 210 196 198 198 192 190',
+        strokeWidth: 2.0
+      },
+      {
+        step: 2,
         kind: 'detail',
-        d: 'M 184 82 Q 192 88 200 80 Q 208 88 216 82 M 156 112 Q 166 118 174 108 M 226 108 Q 234 118 244 112 M 126 138 Q 136 144 146 134 M 254 134 Q 264 144 274 138',
-        strokeWidth: 1.3,
+        d: 'M 198 168 Q 208 172 203 185',
+        strokeWidth: 1.25
+      },
+      // Recessed profile eye & brow
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 134 154 Q 144 150 154 156 M 136 168 Q 146 169 153 166',
+        strokeWidth: 2.0
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 137 154 C 134 159 135 165 139 167 M 131 143 Q 142 139 154 143',
+        strokeWidth: 1.5
+      },
+      // Slanted natural neck & shoulder curve
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 154 226 C 160 242 164 260 164 282 C 150 292 138 306 132 326 M 231 196 C 221 220 222 250 234 274 C 246 286 258 302 264 326',
+        strokeWidth: 2.1
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 204 200 Q 194 242 174 278 M 164 282 Q 178 292 196 292',
+        strokeWidth: 1.2,
+        opacity: 0.65
+      },
+
+      // Step 3: Warm base tone, occiput & jaw-cast shading, crisp silhouette
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 134 100 C 146 70 170 60 196 60 C 236 60 261 92 260 130 C 259 162 246 184 231 196 L 192 194 Q 188 208 178 217 C 168 224 154 228 139 228 C 131 227 127 222 127 215 C 128 211 126 209 124 206 C 123 203 126 200 131 198 C 128 198 123 197 121 195 C 122 192 126 188 125 184 C 114 181 111 177 113 174 C 122 162 124 156 127 148 C 126 134 128 118 134 100 Z',
+        fill: 'url(#g-skin-soft)',
+        opacity: 0.42
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 154 226 Q 190 218 231 196 C 221 220 222 250 234 274 C 246 286 258 302 264 326 L 132 326 C 138 306 150 292 164 282 C 164 260 160 242 154 226 Z',
+        fill: 'url(#g-skin-soft)',
+        opacity: 0.35
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 212 64 C 244 74 261 102 259 134 C 257 162 245 184 230 196 L 214 190 C 222 164 224 112 212 64 Z',
+        fill: 'url(#g-lr-soft)',
+        opacity: 0.38,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 154 226 Q 178 220 192 200 L 198 228 Q 180 248 161 246 Z',
+        fill: 'url(#g-tb-soft)',
+        opacity: 0.56,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'ink',
+        d: 'M 134 100 C 128 118 126 134 127 148 C 124 156 122 162 113 174 C 111 177 114 181 125 184 C 126 188 122 192 121 195 C 123 197 128 198 131 198 C 126 200 123 203 124 206 C 126 209 128 211 127 215 C 127 222 131 227 139 228 C 154 228 168 224 178 217 Q 188 208 192 194',
+        strokeWidth: 2.35
+      },
+
+      // Step 4: Highlights on forehead, nose tip & crown
+      {
+        step: 4,
+        kind: 'highlight',
+        d: 'M 148 86 Q 168 70 192 68',
+        strokeWidth: 3.2,
+        opacity: 0.84,
+        soft: true
+      },
+      {
+        step: 4,
+        kind: 'highlight',
+        d: circlePath(117, 174, 2.6),
+        fill: '#ffffff',
+        opacity: 0.85
+      }
+    ]
+  },
+  {
+    id: 'n1-cabeza-inclinada',
+    levelId: 'nivel-1',
+    order: 4,
+    title: 'Cabeza Mirando Arriba y Abajo',
+    subtitle: 'Curvatura de la línea de ojos, plano bajo el mentón, coronilla amplia y unión del cuello',
+    emoji: '⬆️',
+    category: 'cabezas',
+    difficulty: 'Intermedio',
+    durationMinutes: 14,
+    materials: ['Lápiz HB y 2B', 'Goma blanca o moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 360 360',
+    steps: [
+      {
+        title: 'Dos esferas y el arco de ojos (arriba vs. abajo)',
+        instruction:
+          'Dibujá dos esferas parejas lado a lado. En la izquierda trazá la línea de ojos curvada hacia ARRIBA; en la derecha, curvada hacia ABAJO. Fijate cómo ese solo arco ya cambia hacia dónde mira la cabeza.',
+        tip: 'Pensá la cabeza como una pelota con una banda elástica alrededor: si inclinás la pelota, la banda se curva.',
+        action: 'suave'
+      },
+      {
+        title: 'Mandíbula elevada y mentón agachado',
+        instruction:
+          'En la cabeza izquierda levantá la mandíbula y dibujá el plano triangular que se ve debajo del mentón. En la derecha alargá un poco la coronilla arriba y escondé el mentón bien cerca del pecho.',
+        tip: 'Cuando alguien mira hacia arriba se ve la parte de abajo de la mandíbula y el cuello luce más largo.',
+        action: 'normal'
+      },
+      {
+        title: 'Regla de las orejas y unión del cuello',
+        instruction:
+          '¡Truco clave! Al mirar arriba (izquierda) las orejas BAJAN respecto a los ojos; al mirar abajo (derecha) las orejas SUBEN. Conectá el cuello cilíndrico a la izquierda y dejalo casi oculto tras el mentón a la derecha.',
+        tip: 'Recordá la regla inversa: cara sube → orejas bajan; cara baja → orejas suben.',
+        action: 'normal'
+      },
+      {
+        title: 'Sombreado de planos y rasgos de guía',
+        instruction:
+          'Oscurecé suavemente el plano debajo del mentón en la cabeza izquierda (recibe menos luz) y la zona inferior de las mejillas en la derecha. Sumá las cruces curvas y referencias suaves de ojos.',
+        tip: 'Sombrear el plano inferior de la mandíbula hace que la cabeza mirando arriba se lea al instante.',
+        action: 'firme'
+      },
+      {
+        title: 'Brillos en la frente y la coronilla',
+        instruction:
+          'Levantá con la goma la luz principal sobre el borde superior de la frente a la izquierda y un brillo amplio en toda la coronilla de la cabeza que mira hacia abajo.',
+        tip: '¡Dominás los 4 ángulos básicos! Ya podés inclinar la cabeza de tus personajes en cualquier pose.',
+        action: 'goma'
+      }
+    ],
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 4,
+        targetX: 102,
+        targetY: 140,
+        labelX: 102,
+        labelY: 54,
+        text: 'Arriba: arco sube',
+        align: 'middle'
+      },
+      {
+        step: 0,
+        hideFromStep: 4,
+        targetX: 258,
+        targetY: 186,
+        labelX: 258,
+        labelY: 54,
+        text: 'Abajo: arco baja',
+        align: 'middle'
+      },
+      {
+        step: 2,
+        targetX: 60,
+        targetY: 180,
+        labelX: 98,
+        labelY: 326,
+        text: 'Orejas bajan y cuello largo',
+        align: 'middle'
+      },
+      {
+        step: 2,
+        targetX: 258,
+        targetY: 232,
+        labelX: 262,
+        labelY: 326,
+        text: 'Mentón tapa el cuello',
+        align: 'middle'
+      }
+    ],
+    strokes: [
+      // Step 0: Divider + two cranial spheres + upward/downward eye arcs
+      { step: 0, kind: 'guide', d: 'M 180 76 L 180 296', hideFromStep: 4 },
+      // Left head (looking UP)
+      { step: 0, kind: 'guide', d: circlePath(102, 152, 46), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 102 100 L 102 214', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 56 150 Q 102 126 148 150', hideFromStep: 3 },
+      // Right head (looking DOWN)
+      { step: 0, kind: 'guide', d: circlePath(258, 152, 46), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 258 102 L 258 242', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 212 174 Q 258 198 304 174', hideFromStep: 3 },
+      // Top cranium contours
+      {
+        step: 0,
+        kind: 'ink',
+        d: 'M 58 156 C 55 124 74 106 102 106 C 130 106 149 124 146 156',
+        strokeWidth: 2.0
+      },
+      {
+        step: 0,
+        kind: 'ink',
+        d: 'M 212 162 C 209 124 228 104 258 104 C 288 104 307 124 304 162',
+        strokeWidth: 2.0
+      },
+
+      // Step 1: Jaw contours (left lifted + underside chin plane; right tucked down chin)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 58 156 C 59 174 63 186 72 194 Q 87 204 102 206 Q 117 204 132 194 C 141 186 145 174 146 156',
+        strokeWidth: 2.15
+      },
+      // Underside plane of jaw visible when looking up
+      {
+        step: 1,
+        kind: 'detail',
+        d: 'M 72 194 Q 102 218 132 194',
+        strokeWidth: 1.5
+      },
+      // Right head jawline tucked low
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 212 162 C 213 188 218 206 227 216 Q 242 229 258 234 Q 274 229 289 216 C 298 206 303 188 304 162',
+        strokeWidth: 2.15
+      },
+
+      // Step 2: Ears (low on left, high on right) & necks/shoulders
+      // Left head: ears low (y = 166..192) & long visible neck cylinder
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 59 166 C 48 166 47 180 54 190 C 57 194 63 194 66 190 M 145 166 C 156 166 157 180 150 190 C 147 194 141 194 138 190',
+        strokeWidth: 1.9
+      },
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 87 207 C 87 228 85 246 82 260 C 68 266 52 273 42 284 M 117 207 C 117 228 119 246 122 260 C 136 266 152 273 162 284',
+        strokeWidth: 2.0
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 94 268 Q 78 264 66 268 M 110 268 Q 126 264 138 268',
+        strokeWidth: 1.15,
         opacity: 0.72
       },
+      // Right head: ears high (y = 148..174) & short tucked neck
       {
-        step: 9,
-        kind: 'detail',
-        d:
-          circlePath(74, 218, 3.2) +
-          ' ' +
-          circlePath(104, 208, 3.5) +
-          ' ' +
-          circlePath(112, 226, 2.8) +
-          ' ' +
-          circlePath(292, 210, 3.4) +
-          ' ' +
-          circlePath(322, 220, 3.2) +
-          ' ' +
-          circlePath(306, 228, 2.6),
-        fill: '#f8fafc',
-        strokeWidth: 1.3
+        step: 2,
+        kind: 'ink',
+        d: 'M 213 150 C 202 146 200 160 206 171 C 209 175 213 175 215 171 M 303 150 C 314 146 316 160 310 171 C 307 175 303 175 301 171',
+        strokeWidth: 1.9
       },
       {
-        step: 9,
+        step: 2,
+        kind: 'ink',
+        d: 'M 238 224 L 236 248 C 222 255 206 264 198 278 M 278 224 L 280 248 C 294 255 310 264 318 278',
+        strokeWidth: 2.0
+      },
+      // Subtle orientation cross & eye-arc hints
+      {
+        step: 2,
         kind: 'detail',
-        d: 'M 146 254 L 150 246 L 153 254 M 252 256 L 255 248 L 259 256 M 120 266 L 124 259 L 128 266',
-        strokeWidth: 1.3,
-        opacity: 0.7
+        d: 'M 74 143 Q 84 137 92 142 M 112 142 Q 120 137 130 143 M 99 162 L 105 162 M 94 178 Q 102 175 110 178',
+        strokeWidth: 1.35,
+        opacity: 0.76
       },
       {
-        step: 9,
+        step: 2,
+        kind: 'detail',
+        d: 'M 230 183 Q 239 189 248 185 M 268 185 Q 277 189 286 183 M 255 204 L 261 204 M 250 216 Q 258 220 266 216',
+        strokeWidth: 1.35,
+        opacity: 0.76
+      },
+
+      // Step 3: Shading planes highlighting tilt
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 58 156 C 55 124 74 106 102 106 C 130 106 149 124 146 156 C 145 174 141 186 132 194 Q 117 204 102 206 Q 87 204 72 194 C 63 186 59 174 58 156 Z',
+        fill: 'url(#g-skin-soft)',
+        opacity: 0.42
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 72 194 Q 102 206 132 194 Q 102 218 72 194 Z',
+        fill: 'url(#g-tb-soft)',
+        opacity: 0.65,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 87 207 Q 102 216 117 207 L 119 238 Q 102 246 85 238 Z',
+        fill: 'url(#g-lr-soft)',
+        opacity: 0.42,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 212 162 C 209 124 228 104 258 104 C 288 104 307 124 304 162 C 303 188 298 206 289 216 Q 274 229 258 234 Q 242 229 227 216 C 218 206 213 188 212 162 Z',
+        fill: 'url(#g-skin-soft)',
+        opacity: 0.42
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 216 186 Q 258 214 300 186 C 298 204 294 212 288 217 Q 274 229 258 234 Q 242 229 228 217 C 222 212 218 204 216 186 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.45,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 237 228 Q 258 240 279 228 L 280 250 Q 258 260 236 250 Z',
+        fill: 'url(#g-tb-soft)',
+        opacity: 0.62,
+        soft: true
+      },
+
+      // Step 4: Highlights on forehead (left) and large crown (right)
+      {
+        step: 4,
         kind: 'highlight',
-        d: 'M 106 146 Q 152 112 194 66 M 194 126 L 200 122 M 140 186 L 146 181 M 242 186 L 248 181',
-        strokeWidth: 2.8,
-        opacity: 0.85
+        d: 'M 76 122 Q 96 112 120 116',
+        strokeWidth: 3.0,
+        opacity: 0.82,
+        soft: true
+      },
+      {
+        step: 4,
+        kind: 'highlight',
+        d: ellipsePath(252, 134, 22, 13),
+        fill: '#ffffff',
+        opacity: 0.6,
+        soft: true
       }
     ]
   }

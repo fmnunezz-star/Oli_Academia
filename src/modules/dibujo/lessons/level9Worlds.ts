@@ -3,1710 +3,997 @@ import { circlePath, ellipsePath } from './svgHelpers';
 
 export const LEVEL_9_LESSONS: DrawingLesson[] = [
   {
-    id: 'n9-habitacion-cozy-perspectiva',
+    id: 'n9-pose-salto-alegria',
     levelId: 'nivel-9',
     order: 33,
-    title: 'Tu Habitación Cozy de Heartopia (Perspectiva)',
-    subtitle: 'Punto de fuga central, cama con peluche, ventana con lucecitas y alfombra',
-    emoji: '🛏️',
-    category: 'mundos',
+    title: 'Salto Dinámico de Cuerpo Entero',
+    subtitle: 'Gran curva en C, rodilla recogida en el aire, brazos abiertos y sombra lejana en el suelo',
+    emoji: '✨',
+    category: 'poses-accion',
     difficulty: 'Avanzado',
     durationMinutes: 16,
-    materials: ['Lápices HB, 2B y 4B', 'Regla para las guías', 'Difumino', 'Goma moldeable', 'Hoja de dibujo'],
+    materials: ['Lápiz HB, 2B y 4B', 'Goma moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 320 440',
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 156,
+        targetY: 162,
+        labelX: 232,
+        labelY: 160,
+        text: 'Línea de\nacción C',
+        align: 'start'
+      },
+      {
+        step: 1,
+        hideFromStep: 3,
+        targetX: 102,
+        targetY: 262,
+        labelX: 78,
+        labelY: 274,
+        text: 'Rodilla\nrecogida',
+        align: 'end'
+      },
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 164,
+        targetY: 414,
+        labelX: 230,
+        labelY: 404,
+        text: 'Sombra\nlejana',
+        align: 'start'
+      }
+    ],
     steps: [
       {
-        title: 'Horizonte y punto de fuga',
-        instruction: 'Trazá suave el horizonte, el punto central y las diagonales de fuga.',
-        tip: 'Todo lo que va hacia el fondo apunta al mismo punto.',
+        title: 'Línea de acción en C y altura del salto',
+        instruction:
+          'Con HB suave trazá una gran curva en C que atraviese todo el cuerpo en el aire: desde la mano derecha estirada al cielo, por el pecho arqueado, hasta el pie trasero. Marcá las articulaciones circulares y dibujá el óvalo de sombra bien abajo en el piso.',
+        tip: 'Cuanto mayor sea el espacio vacío entre los pies y la sombra del suelo, más alto se siente el salto.',
         action: 'suave'
       },
       {
-        title: 'La caja del cuarto',
-        instruction: 'Dibujá el marco, la pared del fondo y uní las cuatro esquinas.',
+        title: 'Maniquí suspendido con piernas asimétricas',
+        instruction:
+          'Con 2B armá la cabeza mirando hacia arriba, el torso arqueado, los brazos bien abiertos para equilibrar, la rodilla izquierda recogida bien arriba y la derecha estirada atrás con los pies en punta.',
+        tip: 'Nunca dobles las dos piernas igual en un salto: una recogida y otra estirada crean una silueta llena de energía.',
         action: 'normal'
       },
       {
-        title: 'Ventana arqueada al fondo',
-        instruction: 'Armá la ventana con arco, sus vidrios, la luna y el alféizar.',
-        action: 'normal'
-      },
-      {
-        title: 'Cortinas y guirnalda',
-        instruction: 'Sumá las cortinas abiertas, el barral y las lucecitas colgantes.',
-        action: 'normal'
-      },
-      {
-        title: 'Cama en perspectiva',
-        instruction: 'Encajá el respaldo, el colchón y la frazada siguiendo las fugas.',
-        tip: 'Los lados de la cama apuntan al punto de fuga.',
-        action: 'normal'
-      },
-      {
-        title: 'Almohada, peluche y póster',
-        instruction: 'Dibujá la almohada, el gatito peluche y el cuadrito de la pared.',
-        action: 'normal'
-      },
-      {
-        title: 'Escritorio a la derecha',
-        instruction: 'Trazá la tapa del escritorio en fuga, el frente y las patas.',
-        action: 'normal'
-      },
-      {
-        title: 'Lámpara, plantita y estante',
-        instruction: 'Agregá la lámpara, la maceta, tu cuaderno y el estante con libros.',
-        action: 'normal'
-      },
-      {
-        title: 'Alfombra ovalada central',
-        instruction: 'Dibujá la alfombra ovalada en el centro del piso con sus anillos.',
-        action: 'normal'
-      },
-      {
-        title: 'Ambiente de paredes y cielo',
-        instruction: 'Sombreá suave las paredes, el techo y el cielo nocturno.',
-        action: 'suave'
-      },
-      {
-        title: 'Sombras bajo los muebles',
-        instruction: 'Oscurecé los costados y apoyos debajo de la cama y el escritorio.',
-        tip: 'La sombra de contacto hace que los muebles pesen en el piso.',
+        title: 'Contorno fluido, manos abiertas y aire',
+        instruction:
+          'Definí las líneas curvas del cuerpo con seguridad, abrí bien los dedos de ambas manos celebrando el salto, y sumá dos arcos livianos debajo de los pies para mostrar el impulso.',
+        tip: 'Los pies apuntando hacia abajo siguen la dirección de la gravedad y hacen el salto mucho más elegante.',
         action: 'firme'
       },
       {
-        title: 'Tablas del piso y pliegues',
-        instruction: 'Trazá las tablas del piso fugando al centro y pliegues de cortina.',
-        action: 'normal'
-      },
-      {
-        title: 'Luces y brillos con goma',
-        instruction: 'Levantá con goma los halos de lucecitas, reflejos y brillos suaves.',
+        title: 'Volumen, sombra distante y brillos',
+        instruction:
+          'Sombreá la parte inferior del torso, brazos y piernas con `url(#g-mannequin-tone)`, pintá la sombra flotante en el piso bien suave y levantá brillos en el borde superior con goma moldeable.',
+        tip: '¡Una sombra suave y chica en el suelo le avisa al ojo al instante que el personaje está volando!',
         action: 'goma'
       }
     ],
     strokes: [
-      // Step 0: 1-point perspective VP (200, 132), horizon & converging room rays
-      {
-        step: 0,
-        kind: 'guide',
-        d: 'M 18 132 L 382 132 M 200 120 L 200 144 ' + circlePath(200, 132, 4.5),
-        hideFromStep: 12
-      },
-      {
-        step: 0,
-        kind: 'guide',
-        d: 'M 200 132 L 28 14 M 200 132 L 372 14 M 200 132 L 20 242 M 200 132 L 380 242',
-        hideFromStep: 12
-      },
-      {
-        step: 0,
-        kind: 'guide',
-        d: 'M 200 132 L 121 201 M 200 132 L 290 167 M 200 132 L 116 286 M 200 132 L 284 286',
-        hideFromStep: 12
-      },
-      // Step 1: Room outer frame, back wall (x: 92..308, y: 58..198) & 4 perspective corners
-      {
-        step: 1,
-        kind: 'ink',
-        d: 'M 20 14 L 380 14 L 380 286 L 20 286 Z',
-        strokeWidth: 2
-      },
+      // Step 0: Sweeping C-curve Line of Action, tilted head, arched torso, wide arms, airborne legs & far ground shadow
+      { step: 0, kind: 'guide', d: 'M 268 48 Q 166 108 156 184 Q 162 260 264 328', strokeWidth: 1.9, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: ellipsePath(162, 70, 25, 29), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 170 42 Q 178 68 164 96 M 142 64 Q 168 58 188 62', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 124 122 L 190 108 M 132 214 L 188 220', strokeWidth: 1.5, hideFromStep: 3 },
+      // Arms flung wide
+      { step: 0, kind: 'guide', d: 'M 190 108 L 228 84 L 264 56 M 124 122 L 84 134 L 50 156', hideFromStep: 3 },
+      // Airborne legs (tucked front knee + trailing back leg)
+      { step: 0, kind: 'guide', d: 'M 142 218 L 102 262 L 134 326 M 178 222 L 210 286 L 252 320', hideFromStep: 3 },
+      // Ball-joint circles
+      { step: 0, kind: 'guide', d: circlePath(124, 122, 8.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(190, 108, 8.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(84, 134, 6.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(228, 84, 6.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(50, 156, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(264, 56, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(102, 262, 8), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(210, 286, 8), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(134, 326, 5.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(252, 320, 5.5), hideFromStep: 3 },
+      // Distant ground shadow guide
+      { step: 0, kind: 'guide', d: ellipsePath(164, 414, 58, 9), hideFromStep: 3 },
+
+      // Step 1: Head looking slightly up, arched torso, wide arms & airborne mannequin legs
       {
         step: 1,
         kind: 'ink',
-        d: 'M 92 58 L 308 58 L 308 198 L 92 198 Z',
-        strokeWidth: 2
+        d: 'M 138 66 C 140 42 154 36 168 40 C 182 44 190 56 186 78 C 182 90 172 96 152 98 C 138 88 136 78 138 66 Z',
+        fill: '#fcfaf5'
       },
+      { step: 1, kind: 'ink', d: 'M 137 68 Q 130 70 132 79 Q 135 82 140 80' },
+      { step: 1, kind: 'detail', d: 'M 168 50 L 164 80 M 152 64 Q 168 60 182 62', strokeWidth: 1.1, opacity: 0.45 },
+      // Neck & arched boxy-heart torso
+      { step: 1, kind: 'ink', d: 'M 150 96 L 148 112 L 122 116 M 164 96 L 166 108 L 190 102' },
       {
         step: 1,
         kind: 'ink',
-        d: 'M 92 58 L 28 14 M 308 58 L 372 14 M 92 198 L 20 242 M 308 198 L 380 242',
-        strokeWidth: 1.9
+        d: 'M 130 126 Q 136 156 140 180 Q 158 188 176 182 Q 182 152 184 116',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'detail', d: circlePath(148, 144, 13.5), opacity: 0.38 },
+      { step: 1, kind: 'detail', d: circlePath(172, 138, 13), opacity: 0.38 },
+      // Pelvis brief
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 140 180 Q 128 198 130 218 L 158 240 L 166 240 L 190 222 Q 186 202 176 182 Q 158 188 140 180 Z',
+        fill: '#fcfaf5'
+      },
+      // Right arm shooting up-right
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 190 102 Q 210 92 224 78 Q 242 66 260 52 L 268 60 Q 250 76 234 90 Q 212 108 186 118',
+        fill: '#fcfaf5'
+      },
+      // Left arm flung wide-left
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 122 116 Q 100 122 82 128 Q 64 138 46 152 L 54 162 Q 70 150 88 142 Q 108 138 128 132',
+        fill: '#fcfaf5'
+      },
+      // Tucked front leg (viewer's left)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 130 218 Q 106 236 94 260 Q 94 276 112 298 L 128 328 L 140 324 Q 130 296 122 278 Q 116 268 112 262 Q 136 250 158 240',
+        fill: '#fcfaf5'
+      },
+      // Trailing back leg (viewer's right)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 166 240 Q 182 266 202 288 Q 220 306 248 324 L 256 314 Q 236 296 222 284 Q 214 276 214 268 Q 204 242 190 222',
+        fill: '#fcfaf5'
       },
 
-      // Step 2: Arched window centered on back wall (x: 162..238, y: 74..158)
+      // Step 2: Open joyful hands, pointed airborne feet, subtle joints & jump arcs
+      // Raised right hand open
       {
         step: 2,
         kind: 'ink',
-        d: 'M 162 158 L 162 108 A 38 34 0 0 1 238 108 L 238 158 Z',
-        fill: '#fffdf8',
-        strokeWidth: 2
+        d: 'M 260 52 Q 266 38 274 40 Q 274 46 284 42 Q 286 48 278 52 Q 284 56 276 60 Q 272 62 268 60 Z',
+        fill: '#fcfaf5'
       },
-      // Inner window frame, mullions, crescent moon & puffy cloud outside
+      // Flung left hand open
       {
         step: 2,
         kind: 'ink',
-        d: 'M 168 154 L 168 109 A 32 28 0 0 1 232 109 L 232 154 M 200 81 L 200 154 M 168 122 L 232 122',
-        strokeWidth: 1.4
+        d: 'M 46 152 Q 34 150 32 158 Q 38 160 32 166 Q 38 170 46 164 Q 50 164 54 162 Z',
+        fill: '#fcfaf5'
       },
-      {
-        step: 2,
-        kind: 'detail',
-        d: 'M 218 94 A 7 7 0 1 0 224 106 A 5.5 5.5 0 1 1 218 94 Z M 174 114 Q 178 108 184 111 Q 189 107 193 114 Z',
-        strokeWidth: 1.2
-      },
-      // Windowsill ledge
+      // Pointed tucked foot
       {
         step: 2,
         kind: 'ink',
-        d: 'M 155 158 L 245 158 L 245 164 L 155 164 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.8
+        d: 'M 128 328 Q 124 342 128 352 Q 138 352 144 342 Q 144 332 140 324 Z',
+        fill: '#fcfaf5'
       },
-      // Step 3: Soft parted curtains, rod & fairy lights
+      // Pointed trailing foot
       {
-        step: 3,
+        step: 2,
         kind: 'ink',
-        d: 'M 154 74 L 168 74 Q 166 112 158 134 Q 168 148 164 176 L 148 176 Q 150 144 152 132 Q 148 104 154 74 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.7
+        d: 'M 248 324 Q 260 332 276 334 Q 280 326 270 318 Q 262 314 256 314 Z',
+        fill: '#fcfaf5'
       },
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 246 74 L 232 74 Q 234 112 242 134 Q 232 148 236 176 L 252 176 Q 250 144 248 132 Q 252 104 246 74 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.7
-      },
-      // Curtain rod + tiebacks
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 142 74 L 258 74 M 149 133 L 160 133 M 240 133 L 251 133',
-        strokeWidth: 1.7
-      },
-      // Fairy lights draped along upper back wall + bulbs
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 95 66 Q 146 88 200 68 Q 254 88 305 66',
-        strokeWidth: 1.3
-      },
-      {
-        step: 3,
-        kind: 'ink',
-        d:
-          circlePath(116, 75, 2.6) +
-          ' ' +
-          circlePath(146, 79, 2.6) +
-          ' ' +
-          circlePath(176, 75, 2.6) +
-          ' ' +
-          circlePath(224, 75, 2.6) +
-          ' ' +
-          circlePath(254, 79, 2.6) +
-          ' ' +
-          circlePath(284, 75, 2.6),
-        fill: '#fffdf8',
-        strokeWidth: 1.2
-      },
-      // Step 5 (kept in original render order): Left-wall framed kitty poster in 1-point perspective
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 40 72 L 76 89 L 76 135 L 40 136 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.7
-      },
-      {
-        step: 5,
-        kind: 'detail',
-        d: 'M 48 112 Q 58 96 68 112 M 50 105 L 52 96 L 56 102 M 66 106 L 64 98 L 60 103',
-        strokeWidth: 1.2
-      },
-      // Step 4: Cozy bed on the left in exact 1-point perspective
-      // Wooden rounded headboard against back-left wall
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 94 198 L 94 150 Q 123 138 152 150 L 152 198 Z',
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
-      // Mattress top & cozy quilt plane (back y=174, front y=201; left x=94->27, right x=152->121)
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 94 174 L 152 174 L 121 201 L 27 201 Z',
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
-      // Bed front panel + right side receding toward VP (y_front_floor = 240)
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 27 201 L 121 201 L 121 240 L 27 240 Z',
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 121 201 L 152 174 L 152 200 L 121 240 Z',
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
-      // Draped puffy duvet fold over the bed front & side
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 27 216 Q 54 224 78 218 Q 102 225 121 217 Q 138 202 152 186',
-        strokeWidth: 1.7
-      },
-      // Step 5: Fluffy pillow + adorable cat plushie sitting against the headboard
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 98 175 Q 98 158 118 158 Q 144 158 147 175 Q 123 179 98 175 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.7
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 111 174 Q 108 160 115 153 L 116 146 L 122 151 Q 127 150 131 151 L 136 146 L 137 153 Q 143 160 139 174 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.7
-      },
-      {
-        step: 5,
-        kind: 'detail',
-        d: 'M 119 161 Q 121 159 123 161 M 129 161 Q 131 159 133 161 M 124 164 Q 126 166 128 164',
-        strokeWidth: 1.2
-      },
-      // Step 6: Cozy desk on the right in exact 1-point perspective
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 256 154 L 306 154 L 370 167 L 290 167 Z',
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
-      // Desk front apron, drawer, and vertical legs
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 290 167 L 370 167 L 370 183 L 290 183 Z M 290 183 L 290 238 M 298 183 L 298 238 M 362 183 L 362 238 M 370 183 L 370 238 M 256 154 L 256 198 M 263 161 L 263 198',
-        fill: '#fffdf8',
-        strokeWidth: 1.9
-      },
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 256 154 L 290 167 L 290 183 L 256 166 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.8
-      },
-      // Step 7: Desk lamp, succulent, sketchbook & floating shelf with books
-      {
-        step: 7,
-        kind: 'ink',
-        d: circlePath(330, 175, 2.5) + ' M 332 162 L 348 162 M 340 162 L 340 144 M 328 144 Q 340 128 352 144 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.6
-      },
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 272 158 L 284 158 L 282 148 L 274 148 Z M 278 148 Q 272 140 276 138 Q 279 143 280 137 Q 284 140 280 148',
-        fill: '#fffdf8',
-        strokeWidth: 1.4
-      },
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 296 163 L 320 163 L 312 155 L 289 155 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.3
-      },
-      // Right-wall floating shelf in perspective with tiny books
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 326 98 L 366 86 L 366 92 L 326 103 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.6
-      },
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 334 95 L 334 78 L 342 75 L 342 93 M 342 93 L 342 72 L 351 69 L 351 90 M 351 90 L 351 77 L 359 74 L 359 88',
-        fill: '#fffdf8',
-        strokeWidth: 1.4
-      },
-      // Step 8: Cozy round rug in the center of the floor
-      {
-        step: 8,
-        kind: 'ink',
-        d: ellipsePath(204, 248, 66, 22),
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
-      {
-        step: 8,
-        kind: 'detail',
-        d: ellipsePath(204, 248, 52, 16) + ' ' + ellipsePath(204, 248, 34, 10),
-        strokeWidth: 1.2
-      },
+      // Subtle joints & air-motion arcs
+      { step: 2, kind: 'detail', d: circlePath(102, 262, 7.5), opacity: 0.48 },
+      { step: 2, kind: 'detail', d: circlePath(210, 286, 7.5), opacity: 0.48 },
+      { step: 2, kind: 'detail', d: 'M 94 334 Q 112 362 146 368 M 228 340 Q 256 352 284 344', strokeWidth: 1.4, opacity: 0.58 },
 
-      // Step 9: Soft side-wall, ceiling & window night sky shading
+      // Step 3: Shading on underside of limbs, distant floor shadow & bright highlights
       {
-        step: 9,
+        step: 3,
         kind: 'shade',
-        d: 'M 20 14 L 92 58 L 92 198 L 20 242 Z',
-        fill: 'url(#g-lr-soft)',
+        d: 'M 134 148 Q 138 168 140 180 L 176 182 Q 160 166 134 148 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.45,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 130 218 L 158 240 L 166 240 L 186 226 Q 162 224 130 218 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.48,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 98 264 Q 108 282 128 328 L 136 324 Q 124 294 114 268 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.46,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 176 244 Q 192 268 206 288 Q 224 306 248 324 L 252 318 Q 226 298 208 280 Q 194 260 182 242 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.46,
+        soft: true
+      },
+      // Distant ground shadow way down at y = 414!
+      { step: 3, kind: 'shade', d: ellipsePath(164, 414, 56, 8.5), fill: '#334155', opacity: 0.32, soft: true },
+      // Highlights on top edges catching light
+      { step: 3, kind: 'highlight', d: 'M 150 44 Q 164 40 176 48 M 196 102 Q 222 86 254 58', strokeWidth: 3.2, opacity: 0.86, soft: true },
+      { step: 3, kind: 'highlight', d: 'M 122 228 Q 106 242 98 258 M 190 232 Q 204 256 212 276', strokeWidth: 2.6, opacity: 0.8, soft: true }
+    ]
+  },
+  {
+    id: 'n9-pose-corriendo',
+    levelId: 'nivel-9',
+    order: 34,
+    title: 'Carrera en Diagonal (Impulso)',
+    subtitle: 'Columna inclinada hacia adelante, codos bombeando a 90° y zancada explosiva',
+    emoji: '🏃‍♀️',
+    category: 'poses-accion',
+    difficulty: 'Avanzado',
+    durationMinutes: 16,
+    materials: ['Lápiz HB, 2B y 4B', 'Goma moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 320 440',
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 190,
+        targetY: 148,
+        labelX: 98,
+        labelY: 94,
+        text: 'Torso\ninclinado',
+        align: 'end'
+      },
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 244,
+        targetY: 166,
+        labelX: 244,
+        labelY: 204,
+        text: 'Codo a\n90°',
+        align: 'start'
+      },
+      {
+        step: 1,
+        hideFromStep: 3,
+        targetX: 66,
+        targetY: 362,
+        labelX: 112,
+        labelY: 406,
+        text: 'Empuje\ntrasero',
+        align: 'start'
+      }
+    ],
+    steps: [
+      {
+        title: 'Eje diagonal de velocidad y articulaciones',
+        instruction:
+          'Con HB trazá una diagonal fuerte desde la cabeza inclinada hasta el pie trasero que empuja: esa línea recta manda todo el impulso. Marcá los círculos articulares con los codos doblados a 90° y la rodilla delantera subiendo con fuerza.',
+        tip: 'Cuanto más inclinado esté el torso hacia adelante, más rápida se siente la carrera.',
+        action: 'suave'
+      },
+      {
+        title: 'Maniquí en plena zancada',
+        instruction:
+          'Con 2B construí la cabeza mirando decidida hacia la derecha, el torso diagonal, el brazo cercano bombeando hacia atrás, el lejano hacia adelante, y las piernas abiertas en gran zancada.',
+        tip: 'Acordate del cruce opuesto: la rodilla cercana sube adelante y el brazo cercano empuja hacia atrás.',
+        action: 'normal'
+      },
+      {
+        title: 'Contorno dinámico, puños y líneas de impulso',
+        instruction:
+          'Definí las líneas limpias de las piernas, los puños semicerrados de carrera, el pie trasero empujando en punta y unas pocas líneas diagonales de velocidad detrás de la espalda.',
+        tip: 'Extender casi por completo la pierna trasera en línea con la columna hace que el sprint se vea profesional.',
+        action: 'firme'
+      },
+      {
+        title: 'Separación de planos, sombra y brillos',
+        instruction:
+          'Oscurecé con `url(#g-mannequin-tone)` el brazo y la pierna más lejanos para dar profundidad, agregá la sombra alargada en el piso y levantá brillos rápidos en la cabeza y muslo delantero.',
+        tip: 'Contrastar los planos cercanos (claros) con los lejanos (sombreados) evita que la pose se confunda.',
+        action: 'goma'
+      }
+    ],
+    strokes: [
+      // Step 0: Diagonal sprint thrust line, tilted head, pumping 90-deg arms, explosive stride & ball-joints
+      { step: 0, kind: 'guide', d: 'M 228 60 L 184 166 L 146 232 L 62 366', strokeWidth: 1.9, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: ellipsePath(216, 76, 24, 28), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 228 50 Q 238 76 226 102 M 202 74 Q 226 78 240 76', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 174 132 L 218 124 M 136 218 L 176 226', strokeWidth: 1.5, hideFromStep: 3 },
+      // Arms: near pumps back, far pumps forward
+      { step: 0, kind: 'guide', d: 'M 174 132 L 126 158 L 96 128 M 218 124 L 244 166 L 278 150', hideFromStep: 3 },
+      // Legs: near drives knee forward, far pushes fully extended back
+      { step: 0, kind: 'guide', d: 'M 164 226 L 228 266 L 200 344 M 142 222 L 106 294 L 64 362', hideFromStep: 3 },
+      // Ball-joint circles
+      { step: 0, kind: 'guide', d: circlePath(174, 132, 8.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(218, 124, 7.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(126, 158, 6.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(244, 166, 6), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(96, 128, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(278, 150, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(228, 266, 8), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(106, 294, 7.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(200, 344, 5.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(64, 362, 5.5), hideFromStep: 3 },
+
+      // Step 1: Far arm & far leg first, then head, torso, pelvis, near leg & near arm
+      // Far forward-pumping arm
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 220 118 Q 238 140 250 166 Q 266 160 282 152 L 276 142 Q 260 150 246 156 Q 234 134 216 116',
+        fill: '#fcfaf5'
+      },
+      // Far back-pushing leg (long diagonal extension)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 134 222 Q 116 258 98 292 Q 78 326 58 358 L 69 365 Q 92 336 112 308 Q 116 300 118 292 Q 138 262 156 232',
+        fill: '#fcfaf5'
+      },
+      // Head leaning forward-right
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 194 70 C 198 48 212 44 226 48 C 240 52 246 66 240 86 C 236 96 226 104 212 106 C 198 98 190 86 194 70 Z',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'ink', d: 'M 194 72 Q 187 72 188 81 Q 191 85 196 83' },
+      { step: 1, kind: 'detail', d: 'M 228 60 L 222 90 M 212 76 Q 228 79 238 77', strokeWidth: 1.1, opacity: 0.45 },
+      // Neck & forward-leaning torso
+      { step: 1, kind: 'ink', d: 'M 200 98 L 190 116 L 172 126 M 214 104 L 208 118 L 220 120' },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 176 134 Q 166 162 154 186 Q 170 198 188 194 Q 204 166 214 134',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'detail', d: circlePath(186, 154, 13), opacity: 0.38 },
+      { step: 1, kind: 'detail', d: circlePath(206, 152, 12), opacity: 0.35 },
+      // Pelvis brief
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 154 186 Q 140 202 134 222 L 158 246 L 184 234 Q 192 214 188 194 Q 170 198 154 186 Z',
+        fill: '#fcfaf5'
+      },
+      // Near front-driving leg (high knee thrust!)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 152 232 Q 186 254 218 274 Q 208 308 194 342 L 206 346 Q 222 316 232 288 Q 238 274 236 262 Q 214 242 184 226',
+        fill: '#fcfaf5'
+      },
+      // Near back-pumping arm (90-degree bend!)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 172 126 Q 146 138 122 152 Q 108 138 92 122 L 84 132 Q 104 152 126 168 Q 154 156 180 142',
+        fill: '#fcfaf5'
+      },
+
+      // Step 2: Running fists, pushing feet, subtle joints & speed lines
+      // Near back fist
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 84 132 Q 76 124 80 116 Q 88 112 96 120 Q 98 126 92 130 Z',
+        fill: '#fcfaf5'
+      },
+      // Far forward fist
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 276 142 Q 288 136 294 144 Q 294 152 284 156 Q 278 156 276 150 Z',
+        fill: '#fcfaf5'
+      },
+      // Front airborne/landing foot
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 194 342 Q 192 356 198 364 Q 216 368 228 360 Q 222 352 206 346 Z',
+        fill: '#fcfaf5'
+      },
+      // Back pushing toe-off foot
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 58 358 Q 44 366 40 378 Q 48 386 64 380 Q 70 374 69 365 Z',
+        fill: '#fcfaf5'
+      },
+      { step: 2, kind: 'detail', d: circlePath(228, 266, 7.5), opacity: 0.48 },
+      { step: 2, kind: 'detail', d: circlePath(106, 294, 7), opacity: 0.42 },
+      { step: 2, kind: 'detail', d: circlePath(126, 158, 6), opacity: 0.48 },
+      // Speed / momentum lines
+      { step: 2, kind: 'detail', d: 'M 54 114 L 84 108 M 42 204 L 88 196 M 32 302 L 72 294', strokeWidth: 1.4, opacity: 0.52 },
+
+      // Step 3: Depth shading on far limbs, torso shadow, elongated ground shadow & highlights
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 220 118 Q 238 140 250 166 Q 266 160 282 152 L 276 142 Q 260 150 246 156 Q 234 134 216 116 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.56,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 134 222 Q 116 258 98 292 Q 78 326 58 358 L 69 365 Q 92 336 112 308 Q 116 300 118 292 Q 138 262 156 232 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.62,
+        soft: true
+      },
+      {
+        step: 3,
+        kind: 'shade',
+        d: 'M 154 186 Q 170 198 188 194 L 184 234 L 158 246 L 134 222 Q 144 202 154 186 Z',
+        fill: 'url(#g-mannequin-tone)',
         opacity: 0.34,
         soft: true
       },
       {
-        step: 9,
+        step: 3,
         kind: 'shade',
-        d: 'M 308 58 L 380 14 L 380 242 L 308 198 Z',
-        fill: '#64748b',
-        opacity: 0.24,
+        d: 'M 152 232 Q 186 254 218 274 L 222 264 Q 190 244 162 228 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.36,
         soft: true
       },
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 28 14 L 372 14 L 308 58 L 92 58 Z',
-        fill: 'url(#g-tb-soft)',
-        opacity: 0.25,
-        soft: true
-      },
-      // Night sky tone inside window panes
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 168 154 L 168 109 A 32 28 0 0 1 232 109 L 232 154 Z',
-        fill: '#334155',
-        opacity: 0.35
-      },
-      // Step 10: Furniture shadows & deep contact shadows
-      {
-        step: 10,
-        kind: 'shade',
-        d: 'M 121 201 L 152 174 L 152 200 L 121 240 Z',
-        fill: '#475569',
-        opacity: 0.45,
-        soft: true
-      },
-      {
-        step: 10,
-        kind: 'shade',
-        d: 'M 27 216 Q 54 224 78 218 Q 102 225 121 217 L 121 240 L 27 240 Z',
-        fill: '#64748b',
-        opacity: 0.32,
-        soft: true
-      },
-      // Desk interior shadow & underside shadow
-      {
-        step: 10,
-        kind: 'shade',
-        d: 'M 256 166 L 290 183 L 370 183 L 370 238 L 290 238 L 256 198 Z',
-        fill: '#334155',
-        opacity: 0.38,
-        soft: true
-      },
-      // Deep contact shadows grounding the bed, desk legs & rug
-      {
-        step: 10,
-        kind: 'shade',
-        d: 'M 24 240 L 126 240 L 156 202 L 152 198 L 121 240 L 27 240 Z',
-        fill: '#0f172a',
-        opacity: 0.52,
-        soft: true
-      },
-      {
-        step: 10,
-        kind: 'shade',
-        d: 'M 284 238 L 374 238 L 374 245 L 284 245 Z',
-        fill: '#0f172a',
-        opacity: 0.48,
-        soft: true
-      },
-      // Step 11: Converging wooden floorboards + curtain folds
-      {
-        step: 11,
-        kind: 'detail',
-        d: 'M 128 198 L 56 266 M 164 198 L 136 244 M 200 198 L 200 226 M 236 198 L 264 244 M 272 198 L 348 268 M 200 270 L 200 286 M 148 270 L 116 286 M 252 270 L 284 286',
-        strokeWidth: 1.1,
-        opacity: 0.5
-      },
-      {
-        step: 11,
-        kind: 'detail',
-        d: 'M 155 86 Q 154 112 153 130 M 157 142 Q 156 160 155 174 M 245 86 Q 246 112 247 130 M 243 142 Q 244 160 245 174',
-        strokeWidth: 1.1,
-        opacity: 0.55
-      },
-
-      // Step 12: Glowing fairy lights, window sheen, cozy bed & lamp highlights
-      {
-        step: 12,
-        kind: 'highlight',
-        d:
-          circlePath(116, 75, 6) +
-          ' ' +
-          circlePath(146, 79, 6) +
-          ' ' +
-          circlePath(176, 75, 6) +
-          ' ' +
-          circlePath(224, 75, 6) +
-          ' ' +
-          circlePath(254, 79, 6) +
-          ' ' +
-          circlePath(284, 75, 6),
-        fill: '#ffffff',
-        opacity: 0.85,
-        soft: true
-      },
-      {
-        step: 12,
-        kind: 'highlight',
-        d: 'M 176 146 L 194 128 M 206 148 L 226 128 M 176 106 L 192 90',
-        strokeWidth: 3.5,
-        opacity: 0.78
-      },
-      {
-        step: 12,
-        kind: 'highlight',
-        d: 'M 42 196 L 108 196 M 104 164 Q 122 160 140 164 M 332 138 Q 340 132 348 138',
-        strokeWidth: 3.5,
-        opacity: 0.82,
-        soft: true
-      },
-      {
-        step: 12,
-        kind: 'highlight',
-        d: ellipsePath(204, 248, 30, 9),
-        fill: '#ffffff',
-        opacity: 0.55,
-        soft: true
-      }
+      { step: 3, kind: 'shade', d: ellipsePath(142, 392, 92, 9), fill: '#334155', opacity: 0.32, soft: true },
+      { step: 3, kind: 'highlight', d: 'M 206 54 Q 222 50 232 60 M 184 232 Q 208 246 226 262', strokeWidth: 3.2, opacity: 0.86, soft: true },
+      { step: 3, kind: 'highlight', d: 'M 164 134 L 128 152 M 224 282 Q 214 312 204 338', strokeWidth: 2.5, opacity: 0.78, soft: true }
     ]
   },
   {
-    id: 'n9-cafe-gatitos-heartopia',
+    id: 'n9-pose-giro-cabello',
     levelId: 'nivel-9',
-    order: 34,
-    title: 'Cafetería de Gatitos con Cupcakes',
-    subtitle: 'Simetría de fachada, toldo a rayas, vidriera con cupcakes y luz interior cálida',
-    emoji: '🧁',
-    category: 'mundos',
+    order: 35,
+    title: 'Giro Elegante con Cabello en Movimiento',
+    subtitle: 'Torsión en la cintura, brazos livianos y cabello anime largo volando en curva S',
+    emoji: '🌀',
+    category: 'poses-accion',
     difficulty: 'Avanzado',
-    durationMinutes: 16,
-    materials: ['Lápices HB, 2B y 4B', 'Difumino', 'Goma moldeable', 'Hoja de dibujo'],
+    durationMinutes: 17,
+    materials: ['Lápiz HB y 2B', 'Lápiz celeste pastel (opcional)', 'Goma moldeable'],
+    viewBox: '0 0 320 440',
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 162,
+        targetY: 180,
+        labelX: 234,
+        labelY: 196,
+        text: 'Torsión en\ncintura',
+        align: 'start'
+      },
+      {
+        step: 2,
+        hideFromStep: 4,
+        targetX: 64,
+        targetY: 204,
+        labelX: 62,
+        labelY: 268,
+        text: 'Pelo en\narco S',
+        align: 'middle'
+      },
+      {
+        step: 1,
+        hideFromStep: 4,
+        targetX: 174,
+        targetY: 404,
+        labelX: 228,
+        labelY: 392,
+        text: 'Pie de\npivote',
+        align: 'start'
+      }
+    ],
     steps: [
       {
-        title: 'Eje central y guías',
-        instruction: 'Trazá el eje de simetría y los bloques de puerta y vidriera.',
-        tip: 'El eje central te ayuda a que todo quede parejo.',
+        title: 'Espiral de torsión y curva guía del cabello',
+        instruction:
+          'Con HB suave trazá el eje vertical con una curva de giro en la cintura: los hombros rotan hacia adelante-derecha mientras la cadera gira hacia la izquierda. Sumá una gran curva en S saliendo de la cabeza para el vuelo del cabello.',
+        tip: 'Girar el torso y la cadera en direcciones distintas le da elegancia de bailarina a cualquier personaje.',
         action: 'suave'
       },
       {
-        title: 'Fachada, vereda y toldo',
-        instruction: 'Dibujá la caja del local, la cornisa, la vereda y el toldo.',
+        title: 'Maniquí en torsión y pie de pivote',
+        instruction:
+          'Con 2B dibujá la cabeza mirando con gracia hacia adelante, los brazos livianos abriéndose como cintas, la cintura afinada por el giro y la pierna derecha actuando como pivote mientras la izquierda roza el suelo.',
+        tip: 'Mantené las manos sueltas y con dedos suaves: en un giro, las muñecas acompañan el movimiento con retraso.',
         action: 'normal'
       },
       {
-        title: 'Cartel de gatito arriba',
-        instruction: 'Armá el cartel con orejas de gato y dibujale la carita dormida.',
+        title: 'Gran masa de cabello en arco S',
+        instruction:
+          'Envolvé la cabeza dejando volumen sobre el cráneo, trazá un flequillo ligero en puntas y dibujá los mechones largos abriéndose en una cinta en S que barre detrás del hombro izquierdo.',
+        tip: 'El cabello siempre llega un segundo tarde en un giro: eso hace que vuele hacia el lado opuesto de la rotación.',
         action: 'normal'
       },
       {
-        title: 'Ondas y franjas del toldo',
-        instruction: 'Dividí el toldo en franjas y cerrá el borde con ondas suaves.',
-        action: 'normal'
-      },
-      {
-        title: 'Puerta con cartelito',
-        instruction: 'Construí la puerta arqueada, el cartel colgante y el picaporte.',
-        action: 'normal'
-      },
-      {
-        title: 'Vidriera, lámpara y torre',
-        instruction: 'Trazá la vidriera grande, el zócalo, la lámpara y el pie doble.',
-        action: 'normal'
-      },
-      {
-        title: 'Cupcakes y gatito dulce',
-        instruction: 'Dibujá los tres cupcakes abajo y el cupcake gatito en la cima.',
-        tip: 'Hacé la base angosta y los rulos de crema cada vez más chicos.',
-        action: 'normal'
-      },
-      {
-        title: 'Gatito espiando adentro',
-        instruction: 'Sumá un gatito curioso asomándose en la esquina de la vidriera.',
-        action: 'normal'
-      },
-      {
-        title: 'Macetas a los costados',
-        instruction: 'Dibujá las dos macetas simétricas con arbustos a cada lado.',
-        action: 'normal'
-      },
-      {
-        title: 'Rayas y fondo de vidriera',
-        instruction: 'Pintá las rayas del toldo, su sombra abajo y el interior oscuro.',
-        tip: 'La sombra pegada al toldo hace que sobresalga hacia la calle.',
+        title: 'Tono celeste anime y sombras del giro',
+        instruction:
+          'Pintá el cabello con `url(#g-anime-hair)` y agregá sombras frescas con `url(#g-anime-hair-shadow)` en los mechones internos y detrás del cuello. Sumá volumen `url(#g-mannequin-tone)` al maniquí.',
+        tip: 'Oscurecer la capa interna del pelo que pasa por detrás del cuerpo crea al instante profundidad y movimiento.',
         action: 'firme'
       },
       {
-        title: 'Sombras, flores y vereda',
-        instruction: 'Sombreá macetas, zócalos y vereda; sumá florcitas y adoquines.',
-        action: 'firme'
-      },
-      {
-        title: 'Reflejos y luz cálida',
-        instruction: 'Levantá reflejos diagonales en el vidrio y brillo en la lámpara.',
+        title: 'Hebras sueltas, halo de giro y brillos',
+        instruction:
+          'Agregá mechoncitos finos sueltos siguiendo la curva del viento, un arco suave de giro alrededor del pie de pivote y brillos luminosos en el arco superior del cabello.',
+        tip: '¡Tres o cuatro hebras finas despegadas del bloque principal le dan vida mágica al cabello en movimiento!',
         action: 'goma'
       }
     ],
     strokes: [
-      // Step 0: Symmetry axis & horizontal architectural guides
-      {
-        step: 0,
-        kind: 'guide',
-        d: 'M 200 14 L 200 286 M 36 82 L 364 82 M 36 122 L 364 122 M 36 236 L 364 236',
-        hideFromStep: 10
-      },
-      {
-        step: 0,
-        kind: 'guide',
-        d: 'M 86 138 L 152 138 L 152 266 L 86 266 Z M 172 138 L 314 138 L 314 236 L 172 236 Z',
-        hideFromStep: 10
-      },
-      // Step 1: Storefront main facade, sidewalk & cornice
-      {
-        step: 1,
-        kind: 'ink',
-        d: 'M 68 58 L 332 58 L 332 266 L 68 266 Z',
-        strokeWidth: 2.1
-      },
-      {
-        step: 1,
-        kind: 'ink',
-        d: 'M 20 266 L 380 266',
-        strokeWidth: 2.2
-      },
-      // Roof cornice trim
+      // Step 0: Twisting spine, counter-rotated shoulders/hips, graceful arms, pivot legs & S-arc hair guide
+      { step: 0, kind: 'guide', d: 'M 170 34 Q 178 118 162 180 Q 152 246 174 396', strokeWidth: 1.8, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: ellipsePath(170, 66, 25, 29), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 136 122 L 198 114 M 130 212 L 188 220', strokeWidth: 1.5, hideFromStep: 3 },
+      // Spiral waist twist indicator
+      { step: 0, kind: 'guide', d: 'M 138 168 Q 162 182 184 172', strokeWidth: 1.3, hideFromStep: 3 },
+      // Sweeping S-arc hair motion guide
+      { step: 0, kind: 'guide', d: 'M 164 42 Q 112 52 94 126 Q 82 186 48 228', strokeWidth: 1.7, hideFromStep: 4 },
+      // Arms & legs skeleton
+      { step: 0, kind: 'guide', d: 'M 136 122 L 100 152 L 72 126 M 198 114 L 236 146 L 266 174', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 174 222 L 176 314 L 174 392 M 142 220 L 134 308 L 116 386', hideFromStep: 3 },
+      // Ball-joint circles
+      { step: 0, kind: 'guide', d: circlePath(136, 122, 8), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(198, 114, 8), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(100, 152, 6), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(236, 146, 6), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(72, 126, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(266, 174, 4.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(176, 314, 7.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(134, 308, 7.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(174, 392, 5.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(116, 386, 5.5), hideFromStep: 3 },
+
+      // Step 2 back hair mass placed in Step 2/3, so let's build Step 1 mannequin cleanly first!
+      // Step 1: Head, twisting torso, graceful arms, pivot & trailing legs
       {
         step: 1,
         kind: 'ink',
-        d: 'M 60 52 L 340 52 L 336 60 L 64 60 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.9
+        d: 'M 146 66 C 146 42 158 36 172 36 C 186 36 196 46 195 68 C 194 82 186 90 170 96 C 154 90 146 80 146 66 Z',
+        fill: '#fcfaf5'
       },
-      // Step 2 (kept in original render order): Cat-ear storefront sign perched centered on top
+      { step: 1, kind: 'detail', d: 'M 176 52 L 174 82 M 160 68 Q 176 70 190 67', strokeWidth: 1.1, opacity: 0.42 },
+      // Neck & twisting boxy-heart torso
+      { step: 1, kind: 'ink', d: 'M 162 94 L 160 110 L 134 116 M 176 94 L 178 108 L 200 108' },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 142 124 Q 146 154 146 180 Q 164 188 180 180 Q 186 150 192 120',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'detail', d: circlePath(158, 144, 13), opacity: 0.36 },
+      { step: 1, kind: 'detail', d: circlePath(182, 140, 13), opacity: 0.36 },
+      // Pelvis rotated opposite
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 146 180 Q 134 198 130 214 L 158 242 L 166 242 L 190 220 Q 188 200 180 180 Q 164 188 146 180 Z',
+        fill: '#fcfaf5'
+      },
+      // Left graceful arm lifting softly
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 134 116 Q 114 132 96 146 Q 84 136 74 122 L 66 130 Q 82 146 100 160 Q 120 146 140 132',
+        fill: '#fcfaf5'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 66 130 Q 56 122 54 112 Q 62 110 66 116 Q 68 110 74 114 Q 76 120 74 122 Z',
+        fill: '#fcfaf5'
+      },
+      // Right graceful arm floating outward
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 200 108 Q 220 124 240 142 Q 254 156 270 170 L 262 178 Q 246 164 232 152 Q 214 138 192 124',
+        fill: '#fcfaf5'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 270 170 Q 282 176 286 186 Q 278 190 272 184 Q 266 186 262 178 Z',
+        fill: '#fcfaf5'
+      },
+      // Trailing/sweeping leg (viewer's left)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 130 214 Q 124 256 126 306 Q 116 336 110 384 L 122 386 Q 130 354 140 326 Q 144 316 142 306 Q 154 270 158 242',
+        fill: '#fcfaf5'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 110 384 Q 100 396 98 406 Q 108 410 120 402 Q 124 394 122 386 Z',
+        fill: '#fcfaf5'
+      },
+      // Pivot leg (viewer's right)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 166 242 Q 166 278 168 314 Q 166 346 168 392 L 180 392 Q 186 356 188 334 Q 186 320 184 312 Q 194 268 190 220',
+        fill: '#fcfaf5'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 168 392 Q 164 404 166 414 Q 180 416 188 410 Q 186 400 180 392 Z',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'detail', d: circlePath(176, 314, 7.2), opacity: 0.45 },
+      { step: 1, kind: 'detail', d: circlePath(134, 308, 7.2), opacity: 0.42 },
+
+      // Step 2: Sweeping S-arc anime hair silhouette + layered bangs framing face
+      // Back sweeping S-curve ribbon (viewer's left)
       {
         step: 2,
         kind: 'ink',
-        d: 'M 148 40 L 158 18 L 178 36 Q 200 33 222 36 L 242 18 L 252 40 Q 264 46 264 58 Q 264 74 246 74 L 154 74 Q 136 74 136 58 Q 136 46 148 40 Z',
-        fill: '#fffdf8',
-        strokeWidth: 2.1
+        d: 'M 148 48 Q 112 52 90 102 Q 72 146 58 184 Q 44 218 38 232 Q 56 228 72 208 Q 68 234 82 246 Q 98 224 108 186 Q 118 144 134 114 Q 144 96 156 88 Z',
+        fill: 'url(#g-anime-hair)'
       },
-      // Step 1: Awning top silhouette trapezoid
+      // Secondary trailing tail curling behind right shoulder
       {
-        step: 1,
+        step: 2,
         kind: 'ink',
-        d: 'M 68 82 L 332 82 L 344 118 L 56 118 Z',
-        fill: '#fffdf8',
-        strokeWidth: 2
+        d: 'M 192 52 Q 214 68 214 102 Q 204 124 190 132 Q 194 104 188 86 Z',
+        fill: 'url(#g-anime-hair)'
+      },
+      // Top crown + wispy bangs framing the face
+      {
+        step: 2,
+        kind: 'ink',
+        d: 'M 142 66 Q 138 34 170 28 Q 202 30 202 64 Q 198 84 192 94 Q 192 74 190 58 Q 182 68 176 74 Q 174 60 168 54 Q 162 66 156 76 Q 152 64 150 56 Q 146 72 146 88 Q 140 78 142 66 Z',
+        fill: 'url(#g-anime-hair)'
       },
 
-      // Step 2: Inner cat ears & adorable sleeping kitty face on storefront sign
-      {
-        step: 2,
-        kind: 'detail',
-        d: 'M 155 37 L 160 25 L 171 36 M 245 37 L 240 25 L 229 36',
-        strokeWidth: 1.3
-      },
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 183 54 Q 188 49 193 54 M 207 54 Q 212 49 217 54 M 196 59 Q 200 63 204 59 M 166 54 L 176 56 M 165 60 L 176 60 M 224 56 L 234 54 M 224 60 L 235 60',
-        strokeWidth: 1.6
-      },
-      // Step 3: 8 awning stripe ribs + 8 scalloped valance loops
+      // Step 3: Cool pastel hair shadows + mannequin shading
       {
         step: 3,
-        kind: 'ink',
-        d: 'M 101 82 L 92 118 M 134 82 L 128 118 M 167 82 L 164 118 M 200 82 L 200 118 M 233 82 L 236 118 M 266 82 L 272 118 M 299 82 L 308 118',
-        strokeWidth: 1.6
-      },
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 56 118 A 18 12 0 0 0 92 118 A 18 12 0 0 0 128 118 A 18 12 0 0 0 164 118 A 18 12 0 0 0 200 118 A 18 12 0 0 0 236 118 A 18 12 0 0 0 272 118 A 18 12 0 0 0 308 118 A 18 12 0 0 0 344 118',
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
-      // Step 4: Left café door with arched glass pane, hanging OPEN sign & lower panel
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 86 138 L 152 138 L 152 266 L 86 266 Z',
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 96 208 L 96 168 A 23 20 0 0 1 142 168 L 142 208 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.7
-      },
-      // Hanging sign + door handle + bottom door panel
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 119 166 L 109 178 M 119 166 L 129 178 M 106 178 L 132 178 L 132 192 L 106 192 Z ' + circlePath(145, 214, 3),
-        fill: '#fffdf8',
-        strokeWidth: 1.4
-      },
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 96 220 L 142 220 L 142 256 L 96 256 Z',
-        strokeWidth: 1.5
-      },
-      // Step 5: Display window, sill, wainscoting, pendant lamp & 2-tier cupcake stand
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 172 138 L 314 138 L 314 236 L 172 236 Z',
-        fill: '#fffdf8',
-        strokeWidth: 2.1
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 166 236 L 320 236 L 320 244 L 166 244 Z M 176 250 L 240 250 L 240 262 L 176 262 Z M 248 250 L 310 250 L 310 262 L 248 262 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.7
-      },
-      // Hanging pendant lamp inside window
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 250 138 L 250 148 M 238 156 Q 250 144 262 156 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.5
-      },
-      // 2-tier bakery cupcake stand inside the display window (cx = 250)
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 206 218 L 294 218 L 290 223 L 210 223 Z M 246 223 L 244 235 M 254 223 L 256 235 M 234 235 L 266 235 M 224 190 L 276 190 L 273 194 L 227 194 Z M 248 194 L 248 218 M 252 194 L 252 218',
-        fill: '#fffdf8',
-        strokeWidth: 1.6
-      },
-      // Step 6: Lower tier 3 cupcakes + top tier signature kitty cupcake
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 212 208 L 228 208 L 225 218 L 215 218 Z M 211 208 Q 211 200 220 199 Q 229 200 229 208 Z ' + circlePath(220, 197, 2.4),
-        fill: '#fffdf8',
-        strokeWidth: 1.4
-      },
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 242 208 L 258 208 L 255 218 L 245 218 Z M 241 208 Q 241 200 250 199 Q 259 200 259 208 Z ' + circlePath(250, 197, 2.4),
-        fill: '#fffdf8',
-        strokeWidth: 1.4
-      },
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 272 208 L 288 208 L 285 218 L 275 218 Z M 271 208 Q 271 200 280 199 Q 289 200 289 208 Z ' + circlePath(280, 197, 2.4),
-        fill: '#fffdf8',
-        strokeWidth: 1.4
-      },
-      // Top tier: signature Heartopia kitty cupcake! (cx = 250, y = 166..190)
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 239 179 L 261 179 L 258 190 L 242 190 Z M 237 179 Q 237 169 243 168 L 244 162 L 248 167 Q 250 166 252 167 L 256 162 L 257 168 Q 263 169 263 179 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.5
-      },
-      // Step 7: Cute kitten peeking from bottom-left of bakery window
-      {
-        step: 7,
-        kind: 'ink',
-        d: 'M 176 236 Q 175 222 181 217 L 182 209 L 188 215 Q 192 214 195 215 L 201 209 L 202 217 Q 207 222 206 236 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.6
-      },
-      {
-        step: 7,
-        kind: 'detail',
-        d: circlePath(186, 224, 1.5) + ' ' + circlePath(196, 224, 1.5) + ' M 189 228 Q 191 230 193 228',
-        fill: '#1e293b',
-        strokeWidth: 1
-      },
-      // Step 8: Symmetric potted plants flanking left & right of storefront
-      {
-        step: 8,
-        kind: 'ink',
-        d: 'M 32 240 L 60 240 L 56 266 L 36 266 Z M 29 235 L 63 235 L 62 241 L 30 241 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.8
-      },
-      {
-        step: 8,
-        kind: 'ink',
-        d: 'M 33 235 Q 24 222 34 214 Q 36 202 46 204 Q 56 202 58 214 Q 68 222 59 235 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.7
-      },
-      {
-        step: 8,
-        kind: 'ink',
-        d: 'M 340 240 L 368 240 L 364 266 L 344 266 Z M 337 235 L 371 235 L 370 241 L 338 241 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.8
-      },
-      {
-        step: 8,
-        kind: 'ink',
-        d: 'M 341 235 Q 332 222 342 214 Q 344 202 354 204 Q 364 202 366 214 Q 376 222 367 235 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.7
-      },
-
-      // Step 9: Alternating striped awning, awning cast shadow & deep interior glass backdrops
-      {
-        step: 9,
         kind: 'shade',
-        d: 'M 68 82 L 101 82 L 92 118 L 56 118 Z M 134 82 L 167 82 L 164 118 L 128 118 Z M 200 82 L 233 82 L 236 118 L 200 118 Z M 266 82 L 299 82 L 308 118 L 272 118 Z',
-        fill: '#334155',
-        opacity: 0.62
-      },
-      // Matching scalloped alternating shading
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 56 118 A 18 12 0 0 0 92 118 Z M 128 118 A 18 12 0 0 0 164 118 Z M 200 118 A 18 12 0 0 0 236 118 Z M 272 118 A 18 12 0 0 0 308 118 Z',
-        fill: '#1e293b',
-        opacity: 0.68
-      },
-      // Cast shadow directly beneath awning across upper storefront wall
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 68 124 L 332 124 L 332 142 L 68 142 Z',
-        fill: '#0f172a',
-        opacity: 0.45,
-        soft: true
-      },
-      // Deep interior backdrop inside bakery window & door glass so cupcakes glow!
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 173 139 L 313 139 L 313 235 L 173 235 Z',
-        fill: 'url(#g-tb-soft)',
-        opacity: 0.48
-      },
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 97 207 L 97 168 A 22 19 0 0 1 141 168 L 141 207 Z',
-        fill: 'url(#g-tb-soft)',
-        opacity: 0.44
-      },
-      // Step 10: Potted plants, lower wall panels, sidewalk shadow & cobblestone details
-      {
-        step: 10,
-        kind: 'shade',
-        d: 'M 33 235 Q 48 224 59 235 L 56 266 L 44 266 Z M 341 235 Q 356 224 367 235 L 364 266 L 352 266 Z',
-        fill: '#475569',
-        opacity: 0.42,
-        soft: true
-      },
-      {
-        step: 10,
-        kind: 'shade',
-        d: 'M 176 250 L 240 250 L 240 262 L 176 262 Z M 248 250 L 310 250 L 310 262 L 248 262 Z M 96 220 L 142 220 L 142 256 L 96 256 Z',
-        fill: '#64748b',
-        opacity: 0.28
-      },
-      // Sidewalk shadow & cobblestone details + tiny flowers on potted bushes
-      {
-        step: 10,
-        kind: 'shade',
-        d: 'M 32 266 L 368 266 L 364 274 L 36 274 Z',
-        fill: '#0f172a',
-        opacity: 0.35,
-        soft: true
-      },
-      {
-        step: 10,
-        kind: 'detail',
-        d: 'M 42 216 L 46 212 L 50 216 M 38 225 L 42 222 M 350 216 L 354 212 L 358 216 M 348 225 L 352 222 M 74 278 L 106 278 M 148 280 L 188 280 M 230 278 L 274 278 M 306 280 L 340 280',
-        strokeWidth: 1.2,
-        opacity: 0.55
-      },
-
-      // Step 11: Warm pendant lamp glow, crisp diagonal glass reflections & cupcake frosting highlights
-      {
-        step: 11,
-        kind: 'highlight',
-        d: circlePath(250, 160, 18),
-        fill: '#ffffff',
+        d: 'M 134 114 Q 118 144 108 186 Q 98 224 82 246 Q 82 216 94 176 Q 108 134 128 98 Z',
+        fill: 'url(#g-anime-hair-shadow)',
         opacity: 0.65,
         soft: true
       },
       {
-        step: 11,
-        kind: 'highlight',
-        d: 'M 182 178 L 216 144 M 186 192 L 232 146 M 278 228 L 306 200 M 102 184 L 124 162',
-        strokeWidth: 4,
-        opacity: 0.82
-      },
-      {
-        step: 11,
-        kind: 'highlight',
-        d:
-          circlePath(220, 203, 3.2) +
-          ' ' +
-          circlePath(250, 203, 3.2) +
-          ' ' +
-          circlePath(280, 203, 3.2) +
-          ' ' +
-          circlePath(250, 173, 4.5),
-        fill: '#ffffff',
-        opacity: 0.86,
+        step: 3,
+        kind: 'shade',
+        d: 'M 148 56 Q 168 62 192 58 Q 184 74 176 74 Q 168 64 156 76 Z',
+        fill: 'url(#g-anime-hair-shadow)',
+        opacity: 0.55,
         soft: true
       },
       {
-        step: 11,
-        kind: 'highlight',
-        d: 'M 152 44 Q 200 38 248 44 M 72 86 L 328 86',
-        strokeWidth: 2.5,
-        opacity: 0.85
-      }
-    ]
-  },
-  {
-    id: 'n9-jardin-nocturno-luciernagas',
-    levelId: 'nivel-9',
-    order: 35,
-    title: 'Jardín Mágico con Puente, Luna y Luciérnagas',
-    subtitle: '3 planos de profundidad, puente arqueado, reflejo lunar y luces con goma',
-    emoji: '🌙',
-    category: 'mundos',
-    difficulty: 'Maestría',
-    durationMinutes: 17,
-    materials: ['Lápices HB, 2B, 4B y 6B', 'Difumino o algodón', 'Goma moldeable con punta fina', 'Hoja de dibujo'],
-    steps: [
-      {
-        title: 'Marco y los tres planos',
-        instruction: 'Trazá el recuadro y las guías del horizonte, el puente y la luna.',
-        tip: 'Dividir en fondo, centro y frente da profundidad de película.',
-        action: 'suave'
-      },
-      {
-        title: 'Luna, colinas y estanque',
-        instruction: 'Dibujá el disco de la luna, las colinas suaves y las orillas.',
-        action: 'normal'
-      },
-      {
-        title: 'Puente arqueado y baranda',
-        instruction: 'Armá el arco del puente, las barandas curvas y los postes.',
-        action: 'normal'
-      },
-      {
-        title: 'Farol, gatito y nenúfares',
-        instruction: 'Sumá el farolito colgante, el gatito mirando la luna y nenúfares.',
-        action: 'normal'
-      },
-      {
-        title: 'Hojas en primer plano',
-        instruction: 'Enmarcá las esquinas con ramas y hojas tapando apenas los bordes.',
-        action: 'normal'
-      },
-      {
-        title: 'Cielo nocturno y cráteres',
-        instruction: 'Sombreá parejo el cielo, dejá la luna clara y marcá sus cráteres.',
-        action: 'firme'
-      },
-      {
-        title: 'Colinas y agua oscura',
-        instruction: 'Oscurecé la silueta de las colinas y cubrí todo el estanque.',
-        action: 'firme'
-      },
-      {
-        title: 'Puente y reflejo en agua',
-        instruction: 'Sombreá el puente, su reflejo invertido y ondas en el estanque.',
-        action: 'firme'
-      },
-      {
-        title: 'Siluetas oscuras con 6B',
-        instruction: 'Rellená con 6B firme todas las hojas de las esquinas.',
-        tip: 'Más suave atrás y bien oscuro adelante multiplica el espacio.',
-        action: 'firme'
-      },
-      {
-        title: 'Reflejo lunar y farol',
-        instruction: 'Levantá con goma el reflejo en el agua y el brillo del farolito.',
-        action: 'goma'
-      },
-      {
-        title: 'Luciérnagas y estrellas',
-        instruction: 'Sacá puntitos brillantes con la punta de la goma por el jardín.',
-        tip: 'Girar apenas la goma sobre lo oscuro enciende cada luciérnaga.',
-        action: 'goma'
-      }
-    ],
-    strokes: [
-      // Step 0: 3 depth layer guides + outer scene frame
-      {
-        step: 0,
-        kind: 'guide',
-        d: 'M 18 184 L 382 184 M 76 196 Q 200 108 324 196 ' + circlePath(264, 84, 42),
-        hideFromStep: 9
-      },
-      {
-        step: 0,
-        kind: 'guide',
-        d: 'M 18 192 L 106 286 M 382 192 L 294 286',
-        hideFromStep: 9
-      },
-      // Landscape frame
-      {
-        step: 0,
-        kind: 'ink',
-        d: 'M 18 16 L 382 16 L 382 284 L 18 284 Z',
-        strokeWidth: 2
-      },
-      // Step 1: Full moon, distant hills & pond banks
-      {
-        step: 1,
-        kind: 'ink',
-        d: circlePath(264, 84, 42),
-        strokeWidth: 1.8
-      },
-      // Distant rolling hills & garden treeline along horizon
-      {
-        step: 1,
-        kind: 'ink',
-        d: 'M 18 166 Q 68 142 128 160 Q 178 148 228 164 Q 294 146 382 162',
-        strokeWidth: 1.5
-      },
-      // Pond water banks curving around left & right
-      {
-        step: 1,
-        kind: 'ink',
-        d: 'M 18 184 Q 76 184 104 206 Q 88 232 18 244 M 382 184 Q 324 184 296 206 Q 312 232 382 244',
-        strokeWidth: 1.8
-      },
-      // Step 2: Arched garden bridge deck, handrail, posts & finials
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 80 198 Q 200 122 320 198 M 88 210 Q 200 136 312 210',
-        strokeWidth: 2.1
-      },
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 78 172 Q 200 94 322 172 M 82 184 Q 200 108 318 184',
-        strokeWidth: 1.9
-      },
-      // Bridge posts + round finials
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 84 166 L 84 208 M 126 144 L 126 180 M 164 130 L 164 162 M 200 124 L 200 156 M 236 130 L 236 162 M 274 144 L 274 180 M 316 166 L 316 208',
-        strokeWidth: 1.7
-      },
-      {
-        step: 2,
-        kind: 'ink',
-        d:
-          circlePath(84, 163, 3.2) +
-          ' ' +
-          circlePath(126, 141, 3.2) +
-          ' ' +
-          circlePath(274, 141, 3.2) +
-          ' ' +
-          circlePath(316, 163, 3.2),
-        fill: '#fffdf8',
-        strokeWidth: 1.4
-      },
-      // Step 3: Garden lantern, tiny sitting cat gazing at moon & lily pads
-      {
         step: 3,
-        kind: 'ink',
-        d: 'M 126 138 Q 134 132 138 140 M 133 142 L 143 142 L 142 154 L 134 154 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.4
-      },
-      // Tiny cat silhouette sitting on the bridge watching the moon (cx = 216, cy = 148)
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 210 158 Q 208 149 213 144 L 213 139 L 216 142 Q 218 141 220 142 L 222 139 L 222 144 Q 226 149 224 158 Z M 224 156 Q 233 154 231 146',
-        fill: '#1e293b',
-        strokeWidth: 1.2
-      },
-      // Floating lily pads on the quiet pond
-      {
-        step: 3,
-        kind: 'ink',
-        d: ellipsePath(142, 238, 16, 5) + ' ' + ellipsePath(168, 252, 12, 4) + ' ' + ellipsePath(306, 248, 14, 4.5),
-        fill: '#fffdf8',
-        strokeWidth: 1.4
-      },
-      // Step 4: Foreground framing leaves (top-left, bottom-left & right clusters)
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 18 16 Q 58 26 88 58 Q 62 56 36 42 M 18 32 Q 48 56 64 94 Q 44 82 28 58 M 48 16 Q 76 34 104 42 Q 86 24 66 16',
-        strokeWidth: 1.7
-      },
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 18 214 Q 52 216 74 246 Q 48 250 18 240 Z M 26 246 Q 74 238 112 266 Q 78 282 26 284 Z M 18 252 Q 56 266 86 284 L 18 284 Z',
-        strokeWidth: 1.8
-      },
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 382 16 Q 348 28 324 54 Q 350 52 382 38 Z M 382 218 Q 346 220 322 250 Q 348 256 382 246 Z M 374 248 Q 332 242 296 272 Q 332 284 382 284 L 382 248 Z',
-        strokeWidth: 1.8
-      },
-
-      // Step 5: Night sky tonal wash, preserved moon & lunar craters
-      {
-        step: 5,
         kind: 'shade',
-        d: 'M 18 16 L 382 16 L 382 184 L 18 184 Z',
-        fill: '#1e293b',
-        opacity: 0.64
-      },
-      {
-        step: 5,
-        kind: 'shade',
-        d: 'M 18 16 L 382 16 L 382 104 L 18 104 Z',
-        fill: 'url(#g-tb-soft)',
+        d: 'M 192 64 Q 210 82 204 116 L 190 132 Q 196 102 188 84 Z',
+        fill: 'url(#g-anime-hair-shadow)',
         opacity: 0.52,
         soft: true
       },
-      // Preserve luminous moon surface + subtle lunar maria craters
+      // Mannequin shading
       {
-        step: 5,
+        step: 3,
         kind: 'shade',
-        d: circlePath(264, 84, 41.5),
-        fill: '#fffdf8',
-        opacity: 0.94
-      },
-      {
-        step: 5,
-        kind: 'shade',
-        d: ellipsePath(252, 74, 11, 8) + ' ' + ellipsePath(276, 94, 13, 9) + ' ' + circlePath(248, 96, 6),
-        fill: '#94a3b8',
-        opacity: 0.34,
-        soft: true
-      },
-      // Step 6: Distant silhouetted hills & deep calm night pond water
-      {
-        step: 6,
-        kind: 'shade',
-        d: 'M 18 166 Q 68 142 128 160 Q 178 148 228 164 Q 294 146 382 162 L 382 184 L 18 184 Z',
-        fill: '#1e293b',
-        opacity: 0.62,
-        soft: true
-      },
-      {
-        step: 6,
-        kind: 'shade',
-        d: 'M 18 184 L 382 184 L 382 284 L 18 284 Z',
-        fill: '#1e293b',
-        opacity: 0.72
-      },
-      // Step 7: Bridge structure tone + mirrored arch reflection in water
-      {
-        step: 7,
-        kind: 'shade',
-        d: 'M 80 198 Q 200 122 320 198 L 312 210 Q 200 136 88 210 Z',
-        fill: '#334155',
-        opacity: 0.85
-      },
-      {
-        step: 7,
-        kind: 'shade',
-        d: 'M 88 210 Q 200 264 312 210 L 302 204 Q 200 248 98 204 Z',
-        fill: '#0f172a',
-        opacity: 0.45,
-        soft: true
-      },
-      // Step 8: Richest 6B dark foreground framing foliage (highest contrast for 3-layer depth!)
-      {
-        step: 8,
-        kind: 'shade',
-        d: 'M 18 16 Q 58 26 88 58 Q 62 56 36 42 L 18 32 Q 48 56 64 94 Q 44 82 28 58 L 18 68 Z',
-        fill: '#0f172a',
-        opacity: 0.88
-      },
-      {
-        step: 8,
-        kind: 'shade',
-        d: 'M 18 214 Q 52 216 74 246 Q 94 252 112 266 Q 90 282 86 284 L 18 284 Z',
-        fill: '#0f172a',
-        opacity: 0.9
-      },
-      {
-        step: 8,
-        kind: 'shade',
-        d: 'M 382 16 Q 348 28 324 54 Q 350 52 382 38 Z M 382 218 Q 346 220 322 250 Q 308 258 296 272 L 310 284 L 382 284 Z',
-        fill: '#0f172a',
-        opacity: 0.9
-      },
-      // Step 7 (kept in original render order): Fine water ripple texture lines
-      {
-        step: 7,
-        kind: 'detail',
-        d: 'M 118 216 L 146 216 M 182 222 L 218 222 M 266 220 L 296 220 M 148 266 L 194 266',
-        strokeWidth: 1.1,
-        opacity: 0.4
-      },
-
-      // Step 9: Moon halo, shimmering pond reflection, bridge rim light & lantern glow
-      {
-        step: 9,
-        kind: 'highlight',
-        d: circlePath(264, 84, 54),
-        fill: '#ffffff',
-        opacity: 0.24,
-        soft: true
-      },
-      // Shimmering broken horizontal moonlight reflection ripples across pond
-      {
-        step: 9,
-        kind: 'highlight',
-        d: 'M 232 194 L 296 194 M 228 202 L 298 202 M 236 210 L 290 210 M 240 218 L 288 218 M 244 227 L 282 227 M 248 236 L 278 236 M 252 246 L 274 246 M 256 256 L 270 256 M 259 266 L 267 266',
-        strokeWidth: 3.4,
-        opacity: 0.92
-      },
-      // Rim moonlight catching the top edge of the arched bridge handrail & lantern glow
-      {
-        step: 9,
-        kind: 'highlight',
-        d: 'M 128 144 Q 200 100 284 146',
-        strokeWidth: 2.4,
-        opacity: 0.85,
-        soft: true
-      },
-      {
-        step: 9,
-        kind: 'highlight',
-        d: circlePath(138, 148, 12),
-        fill: '#ffffff',
-        opacity: 0.62,
-        soft: true
-      },
-      // Step 10: Magical glowing fireflies (soft outer halos + crisp eraser cores & stars)
-      {
-        step: 10,
-        kind: 'highlight',
-        d:
-          circlePath(76, 134, 7) +
-          ' ' +
-          circlePath(112, 102, 6.5) +
-          ' ' +
-          circlePath(158, 114, 6) +
-          ' ' +
-          circlePath(186, 178, 7) +
-          ' ' +
-          circlePath(122, 218, 6.5) +
-          ' ' +
-          circlePath(298, 152, 6) +
-          ' ' +
-          circlePath(338, 132, 7) +
-          ' ' +
-          circlePath(330, 198, 6.5) +
-          ' ' +
-          circlePath(224, 248, 6) +
-          ' ' +
-          circlePath(94, 246, 6.5),
-        fill: '#ffffff',
+        d: 'M 142 124 Q 146 154 146 180 L 160 184 Q 158 154 154 124 Z',
+        fill: 'url(#g-mannequin-tone)',
         opacity: 0.42,
         soft: true
       },
       {
-        step: 10,
-        kind: 'highlight',
-        d:
-          circlePath(76, 134, 2.6) +
-          ' ' +
-          circlePath(112, 102, 2.3) +
-          ' ' +
-          circlePath(158, 114, 2.1) +
-          ' ' +
-          circlePath(186, 178, 2.6) +
-          ' ' +
-          circlePath(122, 218, 2.4) +
-          ' ' +
-          circlePath(298, 152, 2.1) +
-          ' ' +
-          circlePath(338, 132, 2.6) +
-          ' ' +
-          circlePath(330, 198, 2.3) +
-          ' ' +
-          circlePath(224, 248, 2.2) +
-          ' ' +
-          circlePath(94, 246, 2.5) +
-          ' ' +
-          circlePath(68, 76, 1.4) +
-          ' ' +
-          circlePath(146, 52, 1.5) +
-          ' ' +
-          circlePath(192, 42, 1.3) +
-          ' ' +
-          circlePath(342, 66, 1.4),
-        fill: '#ffffff',
-        opacity: 0.98
-      }
+        step: 3,
+        kind: 'shade',
+        d: 'M 130 214 Q 124 256 126 306 Q 116 336 110 384 L 120 385 Q 128 346 138 310 Q 144 268 148 232 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.45,
+        soft: true
+      },
+      { step: 3, kind: 'shade', d: ellipsePath(150, 415, 52, 7.5), fill: '#334155', opacity: 0.34, soft: true },
+
+      // Step 4: Fine flowing hair strands, twirl arc at pivot foot & luminous highlights
+      {
+        step: 4,
+        kind: 'detail',
+        d: 'M 132 60 Q 100 84 82 146 Q 68 188 52 216 M 118 82 Q 96 128 84 198 M 102 68 Q 74 102 58 144',
+        strokeWidth: 1.3,
+        stroke: '#334155',
+        opacity: 0.72
+      },
+      {
+        step: 4,
+        kind: 'detail',
+        d: 'M 64 198 Q 48 214 42 242 M 94 220 Q 98 242 110 250',
+        strokeWidth: 1.2,
+        stroke: '#475569',
+        opacity: 0.65
+      },
+      // Subtle spin motion arc around pivot foot
+      {
+        step: 4,
+        kind: 'detail',
+        d: 'M 138 408 Q 168 424 206 410 M 198 394 Q 214 402 206 410',
+        strokeWidth: 1.3,
+        opacity: 0.55
+      },
+      // Glossy hair crown & S-ribbon highlights
+      { step: 4, kind: 'highlight', d: 'M 152 44 Q 170 36 190 46 M 112 76 Q 92 108 78 148', strokeWidth: 3.6, opacity: 0.9, soft: true },
+      { step: 4, kind: 'highlight', d: 'M 176 244 Q 182 276 180 304', strokeWidth: 2.6, opacity: 0.78, soft: true }
     ]
   },
   {
-    id: 'n9-mesa-dulces-bodegon',
+    id: 'n9-pose-escorzo-mano',
     levelId: 'nivel-9',
     order: 36,
-    title: 'Merienda Kawaii: Boba Tea, Torta y Macarons',
-    subtitle: 'Elipses en perspectiva, cilindros, porción triangular y brillos con goma',
-    emoji: '🧋',
-    category: 'mundos',
-    difficulty: 'Avanzado',
-    durationMinutes: 14,
-    materials: ['Lápices HB, 2B y 4B', 'Difumino', 'Goma moldeable', 'Hoja de dibujo'],
+    title: 'Pose con Mano hacia Cámara (Escorzo)',
+    subtitle: 'Mano gigante en primer plano, anillos apilados en el brazo y cuerpo que se aleja en perspectiva',
+    emoji: '🖐️',
+    category: 'poses-accion',
+    difficulty: 'Maestría',
+    durationMinutes: 18,
+    materials: ['Lápiz HB, 2B y 4B', 'Goma moldeable', 'Hoja de dibujo'],
+    viewBox: '0 0 320 440',
+    annotations: [
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 214,
+        targetY: 140,
+        labelX: 230,
+        labelY: 64,
+        text: 'Mano cerca\n(grande)',
+        align: 'start'
+      },
+      {
+        step: 0,
+        hideFromStep: 3,
+        targetX: 184,
+        targetY: 178,
+        labelX: 226,
+        labelY: 234,
+        text: 'Anillos de\nescorzo',
+        align: 'start'
+      },
+      {
+        step: 1,
+        hideFromStep: 4,
+        targetX: 176,
+        targetY: 366,
+        labelX: 218,
+        labelY: 368,
+        text: 'Pierna\nmás chica',
+        align: 'start'
+      }
+    ],
     steps: [
       {
-        title: 'Mesa, ejes y elipses',
-        instruction: 'Trazá el borde de la mesa y las guías del vaso, plato y macarons.',
-        tip: 'La elipse de la base es un poquito más abierta que la de arriba.',
+        title: 'Anillos de profundidad y escala extrema',
+        instruction:
+          'Con HB suave dibujá primero un gran óvalo en el frente-derecha para la mano enorme que viene hacia vos. Detrás apilá círculos cada vez más chicos (muñeca, codo, hombro) y construí el resto del maniquí más pequeño alejándose en perspectiva.',
+        tip: 'En escorzo extremo, la mano cerca de la cámara puede ser ¡incluso más grande que la cabeza del personaje!',
         action: 'suave'
       },
       {
-        title: 'Vaso y tapa domo',
-        instruction: 'Dibujá las paredes del vaso, la base curva y la tapa redonda.',
+        title: 'Maniquí que se aleja detrás del brazo',
+        instruction:
+          'Con 2B dibujá la cabeza mirando al frente por encima del brazo, el torso inclinado hacia nosotros, el brazo izquierdo extendido atrás para equilibrar y las piernas reduciendo su tamaño hacia el fondo.',
+        tip: 'Fijate que el antebrazo se acorta muchísimo porque apunta directo a tus ojos: solo asoman sus cilindros apilados.',
         action: 'normal'
       },
       {
-        title: 'Sorbete, hielo y té',
-        instruction: 'Sumá el sorbete ancho, la superficie del té y dos hielitos.',
+        title: 'Mano protagonista en primer plano',
+        instruction:
+          'Sobre el óvalo gigante trazá la palma abierta, la base redondeada del pulgar y los cinco dedos bien separados apuntando hacia la cámara, con nudillos y yemas suaves.',
+        tip: 'Dibujá la mano con líneas un poquito más gruesas que el resto del cuerpo: el grosor de línea multiplica el efecto 3D.',
         action: 'normal'
       },
       {
-        title: 'Carita kawaii y perlas',
-        instruction: 'Agregá una carita tierna al frente y las perlas de tapioca abajo.',
-        action: 'normal'
-      },
-      {
-        title: 'Plato y bloque de torta',
-        instruction: 'Dibujá el plato ovalado y la porción triangular de torta encima.',
-        action: 'normal'
-      },
-      {
-        title: 'Crema y frutilla arriba',
-        instruction: 'Trazá el relleno con frutillas, el copo de crema y la frutilla.',
-        action: 'normal'
-      },
-      {
-        title: 'Tres macarons apilados',
-        instruction: 'Armá los tres macarons uno sobre otro, apenas corridos.',
-        tip: 'Apilarlos levemente desalineados los hace ver súper naturales.',
-        action: 'normal'
-      },
-      {
-        title: 'Volumen del vaso y perlas',
-        instruction: 'Sombreá el lado derecho del vaso y pintá bien oscuras las perlas.',
+        title: 'Contraste de planos y sombreado de impacto',
+        instruction:
+          'Sombreá las partes más alejadas (brazo trasero y pierna de atrás) con tono suave y marcá sombras definidas en los pliegues de la palma, entre los dedos y debajo del antebrazo.',
+        tip: 'Cuanto más cerca está un volumen de la cámara, mayor contraste tiene entre sus luces y sombras.',
         action: 'firme'
       },
       {
-        title: 'Sombreado de la torta',
-        instruction: 'Dale tono al bizcochuelo, la frutilla y la sombra sobre el plato.',
-        action: 'firme'
-      },
-      {
-        title: 'Macarons y sombras de mesa',
-        instruction: 'Sombreá los macarons, las bases en la mesa y sumá miguitas.',
-        action: 'firme'
-      },
-      {
-        title: 'Brillos en vaso y perlas',
-        instruction: 'Levantá el reflejo largo del vaso y un punto blanco en cada perla.',
-        tip: 'Un puntito blanco sobre oscuro da brillo gelatinoso al instante.',
-        action: 'goma'
-      },
-      {
-        title: 'Luces en torta y macarons',
-        instruction: 'Terminá con brillos limpios en la frutilla, la crema y macarons.',
+        title: 'Líneas de enfoque y brillos en los dedos',
+        instruction:
+          'Limpiá los anillos guía, sumá unas líneas sutiles de enfoque alrededor de la mano protagonista y levantá brillos limpios en las yemas de los dedos y el borde de la palma.',
+        tip: '¡Dominar el escorzo de una mano hacia cámara es uno de los trucos favoritos de las portadas de manga!',
         action: 'goma'
       }
     ],
     strokes: [
-      // Step 0: Construction axes, perspective ellipses & table edge
-      {
-        step: 0,
-        kind: 'guide',
-        d: 'M 118 28 L 118 258 ' + ellipsePath(118, 98, 44, 12) + ' ' + ellipsePath(118, 130, 41, 11) + ' ' + ellipsePath(118, 240, 31, 10),
-        hideFromStep: 10
-      },
-      {
-        step: 0,
-        kind: 'guide',
-        d: ellipsePath(242, 238, 68, 22) + ' M 342 180 L 336 266 ' + ellipsePath(338, 250, 26, 9),
-        hideFromStep: 10
-      },
-      // Cozy tabletop edge line behind objects
-      {
-        step: 0,
-        kind: 'ink',
-        d: 'M 22 174 L 78 174 M 158 174 L 222 174 M 288 174 L 378 174',
-        strokeWidth: 1.6
-      },
-      // Step 1: Boba Tea Cup cylinder walls + dome lid + rim ellipse
-      {
-        step: 1,
-        kind: 'ink',
-        d: 'M 76 98 L 87 240 A 31 10 0 0 0 149 240 L 160 98',
-        fill: '#fffdf8',
-        strokeWidth: 2.1
-      },
-      {
-        step: 1,
-        kind: 'ink',
-        d: 'M 74 98 Q 76 52 118 52 Q 160 52 162 98',
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
-      {
-        step: 1,
-        kind: 'ink',
-        d: ellipsePath(118, 98, 45, 12),
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
-      // Step 4 (kept in original render order): Dessert plate ellipse
-      {
-        step: 4,
-        kind: 'ink',
-        d: ellipsePath(242, 238, 68, 22),
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
+      // Step 0: Giant foreground hand oval, stacked foreshortening rings (wrist -> elbow -> shoulder) & receding mannequin
+      { step: 0, kind: 'guide', d: ellipsePath(214, 152, 54, 58), strokeWidth: 1.8, hideFromStep: 3 },
+      // Stacked foreshortening rings!
+      { step: 0, kind: 'guide', d: circlePath(198, 188, 17), strokeWidth: 1.5, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(184, 174, 14), strokeWidth: 1.5, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(166, 140, 11), strokeWidth: 1.5, hideFromStep: 3 },
+      // Receding mannequin skeleton
+      { step: 0, kind: 'guide', d: ellipsePath(128, 82, 23, 26), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 128 56 L 130 108 M 106 82 L 150 82', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 128 110 Q 126 172 132 232', strokeWidth: 1.6, hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 98 138 L 166 140 M 106 232 L 154 234', hideFromStep: 3 },
+      // Back balancing arm & receding legs
+      { step: 0, kind: 'guide', d: 'M 98 138 L 68 182 L 50 226', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: 'M 114 236 L 106 312 L 102 384 M 148 236 L 164 306 L 176 368', hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(98, 138, 7.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(68, 182, 5.5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(50, 226, 4), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(106, 312, 7), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(164, 306, 6.2), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(102, 384, 5), hideFromStep: 3 },
+      { step: 0, kind: 'guide', d: circlePath(176, 368, 4.5), hideFromStep: 3 },
 
-      // Step 2: Wide boba straw, ice cubes & tea surface ellipse
+      // Step 1: Receding body (smaller back leg, front planted leg, back arm, torso, head, compressed forearm)
+      // Back receding leg (noticeably smaller for depth!)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 136 244 Q 148 278 158 306 Q 164 334 170 368 L 180 366 Q 178 336 174 316 Q 172 304 170 298 Q 166 266 156 234',
+        fill: '#fcfaf5'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 170 368 Q 168 378 172 384 Q 186 386 194 380 Q 190 372 180 366 Z',
+        fill: '#fcfaf5'
+      },
+      // Front planted leg (viewer's left)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 104 234 Q 96 274 99 312 Q 94 340 97 384 L 108 384 Q 114 352 116 326 Q 116 314 114 308 Q 126 274 130 246',
+        fill: '#fcfaf5'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 97 384 Q 86 396 84 404 Q 98 408 114 404 Q 114 394 108 384 Z',
+        fill: '#fcfaf5'
+      },
+      // Back balancing arm (smaller, receding)
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 98 132 Q 78 154 62 180 Q 52 202 46 224 L 55 228 Q 64 206 74 184 Q 88 164 104 146',
+        fill: '#fcfaf5'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 46 224 Q 38 238 42 248 Q 48 250 54 242 Q 56 234 55 228 Z',
+        fill: '#fcfaf5'
+      },
+      // Receding torso & pelvis
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 104 142 Q 108 172 114 198 Q 130 204 146 198 Q 152 172 158 142',
+        fill: '#fcfaf5'
+      },
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 114 198 Q 104 214 104 234 L 130 250 L 136 250 L 156 234 Q 154 214 146 198 Q 130 204 114 198 Z',
+        fill: '#fcfaf5'
+      },
+      // Head looking straight ahead past the reaching hand
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 105 82 C 105 60 116 54 128 54 C 140 54 151 60 151 82 C 151 94 145 102 128 110 C 111 102 105 94 105 82 Z',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'ink', d: 'M 105 82 Q 99 84 101 92 Q 104 95 108 93 M 151 82 Q 157 84 155 92 Q 152 95 148 93' },
+      { step: 1, kind: 'detail', d: 'M 129 68 L 129 94 M 116 83 L 142 83', strokeWidth: 1.1, opacity: 0.45 },
+      { step: 1, kind: 'ink', d: 'M 122 108 L 120 124 L 96 132 M 134 108 L 136 124 L 166 132' },
+      // Foreshortened reaching upper-arm & forearm cylinders behind palm!
+      {
+        step: 1,
+        kind: 'ink',
+        d: 'M 156 132 Q 174 134 184 156 Q 198 164 212 184 Q 204 204 184 202 Q 168 196 164 178 Q 154 166 148 150',
+        fill: '#fcfaf5'
+      },
+      { step: 1, kind: 'detail', d: 'M 164 176 Q 178 168 190 174', strokeWidth: 1.3, opacity: 0.55 },
+      { step: 1, kind: 'detail', d: circlePath(106, 312, 6.8), opacity: 0.45 },
+      { step: 1, kind: 'detail', d: circlePath(164, 306, 6), opacity: 0.38 },
+
+      // Step 2: HUGE Foreground Open Hand reaching directly toward viewer! (Bolder strokeWidth: 2.5)
       {
         step: 2,
         kind: 'ink',
-        d: 'M 122 86 L 136 28 A 7 3 0 0 1 150 31 L 136 86 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.9
+        d: 'M 186 202 Q 168 202 154 192 Q 148 184 158 176 Q 168 170 180 174 Q 178 158 178 144 L 170 112 Q 170 100 180 100 Q 188 100 190 112 L 196 138 L 204 98 Q 206 88 216 90 Q 224 92 222 104 L 216 138 L 234 108 Q 240 100 248 106 Q 254 112 246 124 L 230 150 L 254 132 Q 262 128 268 136 Q 272 144 260 154 L 238 174 Q 242 192 224 204 Q 206 212 186 202 Z',
+        fill: '#fcfaf5',
+        strokeWidth: 2.5
       },
-      {
-        step: 2,
-        kind: 'ink',
-        d: ellipsePath(143, 30, 7.2, 2.8) + ' M 118 86 Q 129 90 140 86',
-        strokeWidth: 1.6
-      },
-      // Subtle translucent straw continuation inside upper cup + milk tea ellipse + ice cubes
+      // Palm creases, thumb pad & finger joint lines
       {
         step: 2,
         kind: 'detail',
-        d: 'M 120 110 L 116 130 M 133 110 L 129 130 M 92 126 L 106 122 L 108 134 L 94 136 Z M 128 124 L 142 120 L 144 132 L 130 134 Z',
+        d: 'M 180 174 Q 194 178 200 194 M 188 162 Q 208 156 228 164 M 196 174 Q 214 172 228 182',
+        strokeWidth: 1.5,
+        opacity: 0.72
+      },
+      {
+        step: 2,
+        kind: 'detail',
+        d: 'M 176 122 Q 182 120 188 122 M 206 114 Q 212 112 218 114 M 234 126 Q 240 124 244 128 M 252 146 Q 256 144 260 148',
         strokeWidth: 1.2,
-        opacity: 0.65
-      },
-      {
-        step: 2,
-        kind: 'ink',
-        d: 'M 79 130 A 39 10 0 0 0 157 130 M 79 130 A 39 10 0 0 1 157 130',
-        strokeWidth: 1.5
-      },
-      // Step 3: Kawaii smiling face on cup + chewy tapioca pearls
-      {
-        step: 3,
-        kind: 'ink',
-        d: circlePath(106, 174, 2.4) + ' ' + circlePath(130, 174, 2.4),
-        fill: '#1e293b',
-        strokeWidth: 1
-      },
-      {
-        step: 3,
-        kind: 'ink',
-        d: 'M 113 177 Q 116 181 118 178 Q 120 181 123 177',
-        strokeWidth: 1.5
-      },
-      // Cluster of chewy tapioca pearls nestled at bottom of boba cup
-      {
-        step: 3,
-        kind: 'ink',
-        d:
-          circlePath(95, 232, 6.5) +
-          ' ' +
-          circlePath(108, 238, 6.8) +
-          ' ' +
-          circlePath(122, 239, 6.8) +
-          ' ' +
-          circlePath(136, 236, 6.5) +
-          ' ' +
-          circlePath(142, 226, 6) +
-          ' ' +
-          circlePath(102, 222, 6.2) +
-          ' ' +
-          circlePath(116, 226, 6.5) +
-          ' ' +
-          circlePath(130, 223, 6.2) +
-          ' ' +
-          circlePath(110, 212, 5.8) +
-          ' ' +
-          circlePath(124, 213, 5.8),
-        fill: '#fffdf8',
-        strokeWidth: 1.5
-      },
-      // Step 4: Inner rim of dessert plate + triangular strawberry shortcake block
-      {
-        step: 4,
-        kind: 'detail',
-        d: ellipsePath(242, 238, 52, 15),
-        strokeWidth: 1.2
-      },
-      // Main layered front face of cake wedge
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 188 188 L 282 202 L 282 242 L 188 226 Z',
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
-      // Top creamy triangular face of cake wedge
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 188 188 L 282 202 Q 290 184 268 168 L 188 188 Z',
-        fill: '#fffdf8',
-        strokeWidth: 2
-      },
-      // Curved frosted back edge of cake slice
-      {
-        step: 4,
-        kind: 'ink',
-        d: 'M 282 202 Q 292 188 274 170 L 278 212 Q 290 226 282 242 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.9
-      },
-      // Step 5: Wavy cream filling, sliced strawberries, rosette & whole strawberry
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 188 205 Q 204 204 218 209 Q 234 208 250 214 Q 266 213 282 219 M 188 214 Q 204 214 218 218 Q 234 218 250 223 Q 266 222 282 228',
-        strokeWidth: 1.5
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 206 206 Q 212 203 218 208 Q 212 217 206 206 Z M 234 211 Q 241 207 248 213 Q 241 222 234 211 Z M 262 215 Q 269 212 275 218 Q 269 226 262 215 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.3
-      },
-      // Whipped cream rosette + whole fresh strawberry perched on top of the cake!
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 228 184 Q 226 174 238 172 Q 250 170 258 176 Q 264 184 252 188 Q 238 190 228 184 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.6
-      },
-      {
-        step: 5,
-        kind: 'ink',
-        d: 'M 236 174 Q 234 156 246 150 Q 258 156 256 174 Q 246 180 236 174 Z M 238 156 L 246 150 L 254 156 M 242 152 L 246 144 L 250 152',
-        fill: '#fffdf8',
-        strokeWidth: 1.7
-      },
-      // Step 6: Stack of 3 Cozy Macarons on the right foreground
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 314 252 Q 314 264 340 264 Q 366 264 366 252 Z M 315 247 L 365 247 L 365 253 L 315 253 Z M 314 247 Q 316 234 340 234 Q 364 234 366 247 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.8
-      },
-      // Middle macaron slightly offset left (cx = 334, cy = 224)
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 309 226 Q 310 237 334 237 Q 358 237 359 226 Z M 310 221 L 358 221 L 358 227 L 310 227 Z M 309 221 Q 311 208 334 208 Q 357 208 359 221 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.8
-      },
-      // Top macaron slightly offset right (cx = 342, cy = 198)
-      {
-        step: 6,
-        kind: 'ink',
-        d: 'M 318 200 Q 319 211 342 211 Q 365 211 366 200 Z M 319 195 L 365 195 L 365 201 L 319 201 Z M 318 195 Q 320 182 342 182 Q 364 182 366 195 Z',
-        fill: '#fffdf8',
-        strokeWidth: 1.8
+        opacity: 0.62
       },
 
-      // Step 9 (kept in original render order): Cast shadows on tabletop beneath boba cup, plate & macaron stack
+      // Step 3: Depth shading (soft recessed background limbs + strong foreground hand shading)
       {
-        step: 9,
+        step: 3,
         kind: 'shade',
-        d: ellipsePath(124, 248, 42, 11) + ' ' + ellipsePath(248, 250, 72, 18) + ' ' + ellipsePath(344, 265, 32, 8),
-        fill: '#0f172a',
-        opacity: 0.34,
-        soft: true
-      },
-      // Step 7: Milk tea cylindrical shading, dome lid shading & glossy dark tapioca pearls
-      {
-        step: 7,
-        kind: 'shade',
-        d: 'M 79 130 A 39 10 0 0 0 157 130 L 149 240 A 31 10 0 0 1 87 240 Z',
-        fill: 'url(#g-lr-soft)',
+        d: 'M 98 132 Q 78 154 62 180 Q 52 202 46 224 L 55 228 Q 64 206 74 184 Q 88 164 104 146 Z',
+        fill: 'url(#g-mannequin-tone)',
         opacity: 0.56,
         soft: true
       },
-      // Subtle translucent dome lid right shading
       {
-        step: 7,
+        step: 3,
         kind: 'shade',
-        d: 'M 124 53 Q 158 55 161 97 L 136 106 Q 138 72 124 53 Z',
-        fill: '#475569',
-        opacity: 0.28,
+        d: 'M 136 244 Q 148 278 158 306 Q 164 334 170 368 L 180 366 Q 178 336 174 316 Q 166 266 156 234 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.6,
         soft: true
       },
-      // Rich dark glossy tapioca pearls!
+      // Forearm shadow tucked right behind the giant hand
       {
-        step: 7,
+        step: 3,
         kind: 'shade',
-        d:
-          circlePath(95, 232, 6.3) +
-          ' ' +
-          circlePath(108, 238, 6.6) +
-          ' ' +
-          circlePath(122, 239, 6.6) +
-          ' ' +
-          circlePath(136, 236, 6.3) +
-          ' ' +
-          circlePath(142, 226, 5.8) +
-          ' ' +
-          circlePath(102, 222, 6) +
-          ' ' +
-          circlePath(116, 226, 6.3) +
-          ' ' +
-          circlePath(130, 223, 6) +
-          ' ' +
-          circlePath(110, 212, 5.6) +
-          ' ' +
-          circlePath(124, 213, 5.6),
-        fill: '#0f172a',
-        opacity: 0.88
-      },
-      // Step 8: Cake slice sponge, frosted back, strawberry shading & contact shadow on plate
-      {
-        step: 8,
-        kind: 'shade',
-        d: 'M 282 202 Q 292 188 274 170 L 278 212 Q 290 226 282 242 Z',
-        fill: '#334155',
+        d: 'M 164 178 Q 174 196 196 202 L 198 188 Q 182 180 166 168 Z',
+        fill: '#475569',
         opacity: 0.48,
         soft: true
       },
+      // Palm hollow & underside finger shading on foreground hand
       {
-        step: 8,
+        step: 3,
         kind: 'shade',
-        d: 'M 188 188 L 282 202 L 282 216 L 188 203 Z M 188 215 L 282 228 L 282 242 L 188 226 Z',
-        fill: '#64748b',
-        opacity: 0.28
-      },
-      {
-        step: 8,
-        kind: 'shade',
-        d: 'M 236 174 Q 234 156 246 150 Q 258 156 256 174 Q 246 180 236 174 Z',
-        fill: '#334155',
-        opacity: 0.56,
+        d: 'M 188 164 Q 208 162 228 172 Q 236 188 220 202 Q 202 208 186 200 Q 194 184 188 164 Z',
+        fill: 'url(#g-mannequin-tone)',
+        opacity: 0.5,
         soft: true
       },
-      {
-        step: 8,
-        kind: 'shade',
-        d: 'M 186 227 L 284 242 L 288 247 L 194 233 Z',
-        fill: '#0f172a',
-        opacity: 0.45,
-        soft: true
-      },
-      // Step 9: Macaron domed shell shading + sponge crumbs & ruffled feet
-      {
-        step: 9,
-        kind: 'shade',
-        d: 'M 336 234 Q 362 235 366 247 L 366 254 Q 362 264 338 264 Z M 332 208 Q 355 209 359 221 L 359 227 Q 354 237 332 237 Z M 340 182 Q 362 183 366 195 L 366 201 Q 362 211 340 211 Z',
-        fill: '#475569',
-        opacity: 0.42,
-        soft: true
-      },
-      {
-        step: 9,
-        kind: 'detail',
-        d: 'M 196 196 L 198 196 M 222 200 L 224 200 M 256 205 L 258 205 M 204 222 L 206 222 M 242 228 L 244 228 M 268 232 L 270 232 M 320 250 L 323 250 M 330 250 L 333 250 M 342 250 L 345 250 M 354 250 L 357 250 M 316 224 L 319 224 M 328 224 L 331 224 M 340 224 L 343 224 M 325 198 L 328 198 M 338 198 L 341 198 M 350 198 L 353 198',
-        strokeWidth: 1.3,
-        opacity: 0.6
-      },
+      { step: 3, kind: 'shade', d: ellipsePath(100, 406, 22, 4.5), fill: '#334155', opacity: 0.42, soft: true },
+      { step: 3, kind: 'shade', d: ellipsePath(180, 386, 18, 3.8), fill: '#64748b', opacity: 0.3, soft: true },
 
-      // Step 10: Crisp glossy glass streak on boba cup & specular dots on every tapioca pearl
+      // Step 4: Dramatic radial focus lines around the hand + bright fingertip highlights
       {
-        step: 10,
-        kind: 'highlight',
-        d: 'M 86 116 L 94 218 M 84 88 Q 88 64 106 58 M 138 38 L 128 78',
-        strokeWidth: 4.5,
-        opacity: 0.88
+        step: 4,
+        kind: 'detail',
+        d: 'M 254 84 L 266 72 M 278 118 L 294 110 M 276 176 L 292 184 M 158 92 L 152 78',
+        strokeWidth: 1.5,
+        opacity: 0.55
       },
       {
-        step: 10,
+        step: 4,
         kind: 'highlight',
-        d:
-          circlePath(93, 230, 1.8) +
-          ' ' +
-          circlePath(106, 236, 1.8) +
-          ' ' +
-          circlePath(120, 237, 1.8) +
-          ' ' +
-          circlePath(134, 234, 1.8) +
-          ' ' +
-          circlePath(140, 224, 1.7) +
-          ' ' +
-          circlePath(100, 220, 1.8) +
-          ' ' +
-          circlePath(114, 224, 1.8) +
-          ' ' +
-          circlePath(128, 221, 1.7) +
-          ' ' +
-          circlePath(108, 210, 1.6) +
-          ' ' +
-          circlePath(122, 211, 1.6),
-        fill: '#ffffff',
-        opacity: 0.96
-      },
-      // Step 11: Strawberry sheen, whipped cream highlight & domed macaron top highlights
-      {
-        step: 11,
-        kind: 'highlight',
-        d: 'M 240 160 Q 241 154 245 153 M 198 188 L 266 198',
-        strokeWidth: 3.2,
-        opacity: 0.88
-      },
-      {
-        step: 11,
-        kind: 'highlight',
-        d: 'M 324 189 Q 332 184 342 186 M 316 215 Q 324 210 334 212 M 322 241 Q 330 236 340 238',
-        strokeWidth: 3.2,
-        opacity: 0.86,
+        d: 'M 176 108 L 182 132 M 210 98 L 208 128 M 242 110 L 230 138 M 258 138 L 244 156',
+        strokeWidth: 2.8,
+        opacity: 0.88,
         soft: true
-      }
+      },
+      { step: 4, kind: 'highlight', d: 'M 158 182 Q 168 176 178 182 M 114 66 Q 126 58 138 64', strokeWidth: 3, opacity: 0.84, soft: true }
     ]
   }
 ];
