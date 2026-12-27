@@ -15,7 +15,7 @@ function animeSteps(slug: string): { coverImage: string; stepImages: string[] } 
   };
 }
 
-/** Sección 1: Solo Caras y Ojos (3 lecciones · 30 pasos c/u) */
+/** Sección 1: Solo Caras y Ojos (4 lecciones · 30 pasos c/u) */
 export const ANIME_CARAS_LESSONS: DrawingLesson[] = [
   {
     id: 'anime-rostro-frontal',
@@ -693,6 +693,233 @@ export const ANIME_CARAS_LESSONS: DrawingLesson[] = [
         instruction:
           'Completá pintando el uniforme y el cuello redondeado en negro grafito, y resaltá el ribete continuo y los pespuntes en amarillo dorado.',
         tip: '¡Hermoso ángulo 3/4, Oli! Es el ángulo favorito de las portadas de manga.',
+        action: 'color'
+      }
+    ],
+    strokes: []
+  },
+  {
+    id: 'anime-chico',
+    code: 'A1d',
+    levelId: 'nivel-anime-caras',
+    order: 19,
+    title: 'Rostro de Chico Anime',
+    subtitle: 'Chico anime en giro suave: pelo castaño revuelto, ojos ámbar y campera deportiva',
+    emoji: '⚡',
+    category: 'anime-caras',
+    difficulty: 'Base',
+    durationMinutes: 20,
+    materials: ANIME_MATERIALS,
+    ...animeSteps('chico-anime'),
+    steps: [
+      {
+        title: 'Círculo base del cráneo',
+        instruction:
+          'Con lápiz celeste bien suave trazá un círculo ligeramente ancho centrado arriba para la base de la cabeza.',
+        tip: 'Dejá bastante margen arriba y a los costados para el pelo despeinado y los hombros.',
+        action: 'suave'
+      },
+      {
+        title: 'Cruz inclinada de simetría',
+        instruction:
+          'Trazá el eje vertical apenitas inclinado hacia la izquierda y la línea horizontal de los ojos subiendo suave hacia la derecha.',
+        tip: 'Ese leve giro le da una pose natural y canchera, como mirando en tres cuartos muy suave.',
+        action: 'suave'
+      },
+      {
+        title: 'Óvalos guía de ojos y cejas',
+        instruction:
+          'Dibujá dos óvalos iguales apoyados sobre la línea de ojos y dos arcos finos arriba marcando la altura de las cejas.',
+        tip: 'Hacé el ojo derecho apenitas más ancho porque mira ligeramente hacia la izquierda.',
+        action: 'suave'
+      },
+      {
+        title: 'Mandíbula, mentón y oreja',
+        instruction:
+          'Bajá los costados del rostro en una mandíbula más firme hasta el mentón redondeado y sumá la guía de la oreja derecha.',
+        tip: 'Para chicos anime, la mandíbula y el mentón son un poquito más angulosos que en las chicas.',
+        action: 'suave'
+      },
+      {
+        title: 'Guía de nariz, boca y volumen',
+        instruction:
+          'Marcá la naricita a un costado del eje, la media luna de la sonrisa y un arco grande arriba para el volumen del pelo.',
+        tip: 'El arco superior te ayuda a imaginar cuánto sobresale el cabello por encima del cráneo.',
+        action: 'suave'
+      },
+      {
+        title: 'Cuello, cuello alto y hombros',
+        instruction:
+          'Debajo del mentón trazá el cuello más firme, la caja curva del cuello alto deportivo y la caída ancha de los hombros.',
+        tip: 'Hacé los hombros amplios y decididos para lograr la silueta deportiva del personaje.',
+        action: 'suave'
+      },
+      {
+        title: 'Contorno del mentón y mejillas',
+        instruction:
+          'Pasá al lápiz 2B y definí con trazo limpio el contorno de las mejillas, la mandíbula y el mentón sobre tu guía celeste.',
+        tip: 'Dejá la línea suave y continua desde la sien izquierda hasta la base de la oreja derecha.',
+        action: 'normal'
+      },
+      {
+        title: 'Oreja derecha y cuello',
+        instruction:
+          'Dibujá el contorno de la oreja visible con sus curvitas internas y las dos líneas laterales del cuello firme.',
+        tip: 'La oreja se apoya justo entre la altura del ojo y la punta de la nariz.',
+        action: 'normal'
+      },
+      {
+        title: 'Párpados y contorno de ojos',
+        instruction:
+          'Bocetá los arcos superiores más gruesos de ambos ojos y una pequeña línea inferior marcando la mirada despierta.',
+        tip: 'En los varones anime las pestañas superiores suelen ser limpias y firmes, sin colitas largas.',
+        action: 'normal'
+      },
+      {
+        title: 'Iris ámbar y brillos internos',
+        instruction:
+          'Dentro de cada ojo dibujá el iris ovalado, la pupila centrada y dos destellos blancos de distinto tamaño.',
+        tip: 'Alineá los brillos arriba a la izquierda en ambos ojos para que la mirada tenga energía.',
+        action: 'normal'
+      },
+      {
+        title: 'Cejas, nariz, sonrisa y rubor',
+        instruction:
+          'Sumá las cejas arqueadas, el trazo cortito de la nariz, la sonrisa abierta con dientes y lengua, y las rayitas de rubor.',
+        tip: 'Una boca en forma de medialuna con los dientitos arriba transmite alegría al instante.',
+        action: 'normal'
+      },
+      {
+        title: 'Flequillo en puntas variadas',
+        instruction:
+          'Bocetá los mechones del flequillo cayendo desde la frente en puntas de distinto largo, cruzando apenitas las cejas.',
+        tip: 'Alternar mechones anchos y finos hace que el peinado se vea dinámico y moderno.',
+        action: 'normal'
+      },
+      {
+        title: 'Mechones laterales y patillas',
+        instruction:
+          'Agregá las patillas despeinadas que abrazan las mejillas y los mechones cortos que caen delante de la oreja.',
+        tip: 'Curvar las puntas hacia afuera y hacia adentro le da mucho movimiento al pelo.',
+        action: 'normal'
+      },
+      {
+        title: 'Coronilla, remolino y nuca',
+        instruction:
+          'Completá la silueta superior del cabello siguiendo el arco guía, sumá mechones sueltos en la coronilla y puntas en la nuca.',
+        tip: 'Unos mechoncitos en ángulo por detrás del cuello cierran muy bien el corte varonil.',
+        action: 'normal'
+      },
+      {
+        title: 'Cuello alto deportivo con franjas',
+        instruction:
+          'Dibujá el cuello parado abierto en V con sus solapas dobladas y las dos franjas paralelas que lo recorren.',
+        tip: 'Fijate que las franjas sigan la curva del cuello como un cinturón envolvente.',
+        action: 'normal'
+      },
+      {
+        title: 'Cierre y hombros de la campera',
+        instruction:
+          'Cerrá el boceto trazando el cierre central con su tirador, la remera interior, las costuras raglán y las franjas de los hombros.',
+        tip: 'Las líneas diagonales desde el cuello hacia las axilas dan aspecto bien deportivo.',
+        action: 'normal'
+      },
+      {
+        title: 'Tinta en ojos, iris y brillos',
+        instruction:
+          'Con microfibra negra entintá firme los arcos superiores de ambos ojos, los iris ovalados y las pupilas respetando los brillos.',
+        tip: 'Engrosar levemente la parte superior del ojo hace que la expresión resalte enseguida.',
+        action: 'firme'
+      },
+      {
+        title: 'Tinta en cejas, nariz y sonrisa',
+        instruction:
+          'Pasá a tinta negra las cejas expresivas, la naricita, el contorno de la sonrisa, los dientes, la lengua y el rubor.',
+        tip: 'Hacé las rayitas del rubor bien livianas y paralelas debajo de cada ojo.',
+        action: 'firme'
+      },
+      {
+        title: 'Tinta en mandíbula, oreja y cuello',
+        instruction:
+          'Entintá el contorno limpio del rostro, el mentón, el detalle interior de la oreja derecha y los bordes del cuello.',
+        tip: 'Apoyá firme la muñeca para sacar la curva del mentón de un solo trazo seguro.',
+        action: 'firme'
+      },
+      {
+        title: 'Tinta en flequillo y patillas',
+        instruction:
+          'Repasá en negro los mechones frontales del flequillo y las patillas laterales terminando cada punta bien fina.',
+        tip: 'Levantá la microfibra de a poquito al final de cada mechón para afinar el cierre.',
+        action: 'firme'
+      },
+      {
+        title: 'Tinta en coronilla y pelo de nuca',
+        instruction:
+          'Entintá toda la silueta superior del cabello, los trazos interiores de la coronilla y las puntas cortas de la nuca.',
+        tip: 'Variar un poquito el grosor entre contorno exterior e interior suma volumen profesional.',
+        action: 'firme'
+      },
+      {
+        title: 'Tinta en cuello alto y franjas',
+        instruction:
+          'Repasá el cuello parado deportivo, la abertura frontal y las líneas dobles de las franjas blancas.',
+        tip: 'Respetá la pequeña perspectiva del cuello para que parezca que rodea de verdad el cuello.',
+        action: 'firme'
+      },
+      {
+        title: 'Tinta en cierre y mangas',
+        instruction:
+          'Entintá el cierre vertical, el tirador metálico, el escote de la remera y las costuras diagonales de la campera.',
+        tip: 'Hacé los trazos largos de los hombros bien fluidos antes de borrar las guías.',
+        action: 'firme'
+      },
+      {
+        title: 'Goma limpia sobre toda la hoja',
+        instruction:
+          'Cuando seque bien la tinta negra, pasá la goma blanca suave por toda la hoja hasta borrar las guías celestes.',
+        tip: 'Sostené la hoja con la otra mano para que no se arrugue mientras limpiás.',
+        action: 'goma'
+      },
+      {
+        title: 'Piel cálida, boca y rubor',
+        instruction:
+          'Pintá el rostro, la oreja y el cuello en durazno claro, agregá sombra cálida bajo el mentón, rubor suave y el interior coral de la boca.',
+        tip: 'Dejá los dientitos de arriba bien blancos para que la sonrisa ilumine la cara.',
+        action: 'color'
+      },
+      {
+        title: 'Ojos color ámbar dorado',
+        instruction:
+          'Coloreá ambos iris en degradado ámbar: marrón dorado arriba y miel brillante abajo, cuidando dejar intactos los destellos blancos.',
+        tip: 'El contraste entre la pupila oscura y la parte miel inferior le da brillo cristalino.',
+        action: 'color'
+      },
+      {
+        title: 'Base castaña del cabello',
+        instruction:
+          'Aplicá una capa pareja de castaño cálido sobre todo el pelo despeinado, respetando la frente, las orejas y las puntas finas.',
+        tip: 'Pintá en la misma dirección de cada mechón para que quede prolijo y uniforme.',
+        action: 'color'
+      },
+      {
+        title: 'Sombras y brillos del cabello',
+        instruction:
+          'Sumá sombras en marrón más oscuro cerca de la nuca y bajo el flequillo, y agregá destellos claros en la coronilla.',
+        tip: 'Alternar tonos claros y oscuros en los mechones da volumen de anime moderno.',
+        action: 'color'
+      },
+      {
+        title: 'Cuello azul marino y franjas',
+        instruction:
+          'Pintá las bandas azul marino del cuello alto deportivo dejando bien limpias y brillantes las franjas blancas paralelas.',
+        tip: 'Usá trazos cortos en el interior del cuello para no pasarte hacia la piel.',
+        action: 'color'
+      },
+      {
+        title: 'Hombros, cierre y toque final',
+        instruction:
+          'Completá pintando los paneles raglán azul marino de los hombros, las sombras grises de la campera blanca y el cierre plateado.',
+        tip: '¡Genial, Oli! Ya sabés dibujar un chico anime completo con mucha expresión.',
         action: 'color'
       }
     ],

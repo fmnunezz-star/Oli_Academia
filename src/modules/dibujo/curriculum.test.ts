@@ -16,7 +16,7 @@ import {
 import { DEFAULT_DRAWING_PROFILE } from './storage';
 import type { DrawingStep, PencilAction } from './types';
 
-describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 clases + Línea Princesas · 6 clases · 30 pasos c/u)', () => {
+describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 19 clases + Línea Princesas · 6 clases · 30 pasos c/u)', () => {
   it('defines extensible style lines with Línea Anime active first, Línea Princesas active, and Línea Realismo coming soon', () => {
     expect(DRAWING_STYLE_LINES.map((l) => l.id)).toEqual(['anime', 'princesas', 'realismo']);
     expect(DRAWING_STYLE_LINES.find((l) => l.id === 'anime')?.status).toBe('active');
@@ -32,13 +32,13 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 cl
       'anime-cuerpo',
       'anime-animales'
     ]);
-    expect(getLessonsForStyleLine('anime')).toHaveLength(18);
+    expect(getLessonsForStyleLine('anime')).toHaveLength(19);
     expect(getLessonsForStyleLine('princesas')).toHaveLength(6);
     expect(DRAWING_LEVELS).toHaveLength(6);
-    expect(ALL_DRAWING_LESSONS).toHaveLength(24);
+    expect(ALL_DRAWING_LESSONS).toHaveLength(25);
   });
 
-  it('has unique lesson IDs, 30 illustrated steps per lesson, valid 4-phase progression, and all 720 WebP assets non-empty on disk', () => {
+  it('has unique lesson IDs, 30 illustrated steps per lesson, valid 4-phase progression, and all 750 WebP assets non-empty on disk', () => {
     const ids = ALL_DRAWING_LESSONS.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
 
@@ -132,7 +132,7 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 cl
       }
     }
 
-    expect(verifiedAssets).toBe(720);
+    expect(verifiedAssets).toBe(750);
   });
 
   it('resolves next and following lessons scoped to each style line starting with Línea Anime', () => {
@@ -162,9 +162,10 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 cl
     expect(firstPrincess.id).toBe('cuentos-princesa-estrellas');
     expect(getFollowingLesson('anime-chica-con-perrito')).toBeNull();
     expect(getDrawingLessonById('anime-coletas-gemelas')?.title).toBeTruthy();
+    expect(getDrawingLessonById('anime-chico')?.code).toBe('A1d');
   });
 
-  it('defines 10 valid Próximamente preview variants per anime section (A1..A5) and none on P1 without polluting lessons', () => {
+  it('defines valid Próximamente preview variants per anime section (A1..A5, with A1-7 promoted to A1d) and none on P1 without polluting lessons', () => {
     const publicDir = path.resolve(process.cwd(), 'public');
     const animeLevels = getLevelsForStyleLine('anime');
     expect(animeLevels.map((l) => l.code)).toEqual(['A1', 'A2', 'A3', 'A4', 'A5']);
@@ -174,11 +175,13 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 cl
 
     for (const level of animeLevels) {
       expect(level.upcomingVariants, `Missing upcomingVariants on ${level.code}`).toBeDefined();
-      expect(level.upcomingVariants).toHaveLength(10);
+      const expectedCodes =
+        level.code === 'A1'
+          ? ['A1-1', 'A1-2', 'A1-3', 'A1-4', 'A1-5', 'A1-6', 'A1-8', 'A1-9', 'A1-10']
+          : Array.from({ length: 10 }, (_, idx) => `${level.code}-${idx + 1}`);
+      expect(level.upcomingVariants!.map((v) => v.code)).toEqual(expectedCodes);
 
-      level.upcomingVariants!.forEach((variant, idx) => {
-        const expectedCode = `${level.code}-${idx + 1}`;
-        expect(variant.code).toBe(expectedCode);
+      level.upcomingVariants!.forEach((variant) => {
         expect(seenCodes.has(variant.code), `Duplicate variant code: ${variant.code}`).toBe(false);
         seenCodes.add(variant.code);
 
@@ -195,8 +198,8 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 cl
       });
     }
 
-    expect(totalVariants).toBe(50);
-    expect(seenCodes.size).toBe(50);
+    expect(totalVariants).toBe(49);
+    expect(seenCodes.size).toBe(49);
 
     const princessLevel = DRAWING_LEVELS.find((l) => l.id === 'nivel-cuentos');
     expect(princessLevel).toBeDefined();

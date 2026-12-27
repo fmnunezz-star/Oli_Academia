@@ -38,12 +38,6 @@ export const A1_UPCOMING_VARIANTS: UpcomingDrawingVariant[] = [
     coverImage: './images/dibujo/anime/variants/a1-6.webp',
   },
   {
-    code: 'A1-7',
-    title: 'Rostro de Chico Anime',
-    emoji: '⚡',
-    coverImage: './images/dibujo/anime/variants/a1-7.webp',
-  },
-  {
     code: 'A1-8',
     title: 'Ojos de Gato Brillantes',
     emoji: '🐱',
