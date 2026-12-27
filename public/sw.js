@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oli-academia-v15';
+const CACHE_NAME = 'oli-academia-v16';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -20,30 +20,30 @@ self.addEventListener('install', (event) => {
         './images/piano/libre.webp',
         './images/piano/juego.webp',
         './images/dibujo/galeria.webp',
-        './images/dibujo/anime/rostro-frontal-paso-10.webp',
-        './images/dibujo/anime/ojos-brillantes-paso-10.webp',
-        './images/dibujo/anime/rostro-tres-cuartos-paso-10.webp',
-        './images/dibujo/anime/sonrisa-picara-paso-10.webp',
-        './images/dibujo/anime/mirada-estrellitas-paso-10.webp',
-        './images/dibujo/anime/cara-sorpresa-paso-10.webp',
-        './images/dibujo/anime/bob-viento-paso-10.webp',
-        './images/dibujo/anime/coletas-gemelas-paso-10.webp',
-        './images/dibujo/anime/pelo-largo-trenza-paso-10.webp',
-        './images/dibujo/anime/rodetes-dobles-paso-10.webp',
-        './images/dibujo/anime/uniforme-paz-paso-10.webp',
-        './images/dibujo/anime/pose-salto-paso-10.webp',
-        './images/dibujo/anime/pose-sentada-paso-10.webp',
-        './images/dibujo/anime/pose-vestido-paso-10.webp',
-        './images/dibujo/anime/gatito-anime-paso-10.webp',
-        './images/dibujo/anime/perrito-esponjoso-paso-10.webp',
-        './images/dibujo/anime/conejito-flores-paso-10.webp',
-        './images/dibujo/anime/chica-con-perrito-paso-10.webp',
-        './images/dibujo/cuentos/princesa-estrellas-paso-10.webp',
-        './images/dibujo/cuentos/gatito-corona-paso-10.webp',
-        './images/dibujo/cuentos/castillo-nubes-paso-10.webp',
-        './images/dibujo/cuentos/hada-flores-paso-10.webp',
-        './images/dibujo/cuentos/unicornio-cuento-paso-10.webp',
-        './images/dibujo/cuentos/princesa-gatito-paso-10.webp'
+        './images/dibujo/anime/rostro-frontal-paso-30.webp',
+        './images/dibujo/anime/ojos-brillantes-paso-30.webp',
+        './images/dibujo/anime/rostro-tres-cuartos-paso-30.webp',
+        './images/dibujo/anime/sonrisa-picara-paso-30.webp',
+        './images/dibujo/anime/mirada-estrellitas-paso-30.webp',
+        './images/dibujo/anime/cara-sorpresa-paso-30.webp',
+        './images/dibujo/anime/bob-viento-paso-30.webp',
+        './images/dibujo/anime/coletas-gemelas-paso-30.webp',
+        './images/dibujo/anime/pelo-largo-trenza-paso-30.webp',
+        './images/dibujo/anime/rodetes-dobles-paso-30.webp',
+        './images/dibujo/anime/uniforme-paz-paso-30.webp',
+        './images/dibujo/anime/pose-salto-paso-30.webp',
+        './images/dibujo/anime/pose-sentada-paso-30.webp',
+        './images/dibujo/anime/pose-vestido-paso-30.webp',
+        './images/dibujo/anime/gatito-anime-paso-30.webp',
+        './images/dibujo/anime/perrito-esponjoso-paso-30.webp',
+        './images/dibujo/anime/conejito-flores-paso-30.webp',
+        './images/dibujo/anime/chica-con-perrito-paso-30.webp',
+        './images/dibujo/cuentos/princesa-estrellas-paso-30.webp',
+        './images/dibujo/cuentos/gatito-corona-paso-30.webp',
+        './images/dibujo/cuentos/castillo-nubes-paso-30.webp',
+        './images/dibujo/cuentos/hada-flores-paso-30.webp',
+        './images/dibujo/cuentos/unicornio-cuento-paso-30.webp',
+        './images/dibujo/cuentos/princesa-gatito-paso-30.webp'
       ])
     )
   );

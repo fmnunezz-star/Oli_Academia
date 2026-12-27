@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { computeStepDiffPixels } from './components/DrawingStageSvg';
+import { buildStepPhases } from './components/LessonGuidePlayer';
 import {
   ALL_DRAWING_LESSONS,
   DRAWING_LEVELS,
@@ -12,8 +14,9 @@ import {
   getNextDrawingLesson
 } from './curriculum';
 import { DEFAULT_DRAWING_PROFILE } from './storage';
+import type { DrawingStep, PencilAction } from './types';
 
-describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 clases + Línea Princesas · 6 clases)', () => {
+describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 clases + Línea Princesas · 6 clases · 30 pasos c/u)', () => {
   it('defines extensible style lines with Línea Anime active first, Línea Princesas active, and Línea Realismo coming soon', () => {
     expect(DRAWING_STYLE_LINES.map((l) => l.id)).toEqual(['anime', 'princesas', 'realismo']);
     expect(DRAWING_STYLE_LINES.find((l) => l.id === 'anime')?.status).toBe('active');
@@ -35,24 +38,78 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 cl
     expect(ALL_DRAWING_LESSONS).toHaveLength(24);
   });
 
-  it('has unique lesson IDs, 10 illustrated steps per lesson, and every WebP asset present on disk', () => {
+  it('has unique lesson IDs, 30 illustrated steps per lesson, valid 4-phase progression, and all 720 WebP assets non-empty on disk', () => {
     const ids = ALL_DRAWING_LESSONS.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
 
     const publicDir = path.resolve(process.cwd(), 'public');
+    let verifiedAssets = 0;
 
-    for (const lesson of ALL_DRAWING_LESSONS) {
-      expect(lesson.steps).toHaveLength(10);
-      expect(lesson.stepImages).toBeDefined();
-      expect(lesson.stepImages).toHaveLength(10);
-      expect(lesson.coverImage).toMatch(/^\.\/images\/dibujo\/.+-paso-10\.webp$/);
-
-      for (const imgPath of lesson.stepImages ?? []) {
-        expect(imgPath).toMatch(/^\.\/images\/dibujo\/.+\.webp$/);
-        const absFile = path.join(publicDir, imgPath.replace(/^\.\//, ''));
-        expect(fs.existsSync(absFile), `Missing image asset: ${absFile}`).toBe(true);
+    // Verify style line and level cover images point to -paso-30.webp and exist on disk
+    for (const line of DRAWING_STYLE_LINES) {
+      if (line.coverImage) {
+        expect(line.coverImage).toMatch(/^\.\/images\/dibujo\/.+-paso-30\.webp$/);
+        const absCover = path.join(publicDir, line.coverImage.replace(/^\.\//, ''));
+        expect(fs.existsSync(absCover), `Missing style line cover: ${absCover}`).toBe(true);
+        expect(fs.statSync(absCover).size).toBeGreaterThan(0);
       }
     }
+
+    for (const level of DRAWING_LEVELS) {
+      if (level.coverImage) {
+        expect(level.coverImage).toMatch(/^\.\/images\/dibujo\/.+-paso-30\.webp$/);
+        const absCover = path.join(publicDir, level.coverImage.replace(/^\.\//, ''));
+        expect(fs.existsSync(absCover), `Missing level cover: ${absCover}`).toBe(true);
+        expect(fs.statSync(absCover).size).toBeGreaterThan(0);
+      }
+    }
+
+    for (const lesson of ALL_DRAWING_LESSONS) {
+      expect(lesson.steps).toHaveLength(30);
+      expect(lesson.stepImages).toBeDefined();
+      expect(lesson.stepImages).toHaveLength(30);
+      expect(lesson.coverImage).toMatch(/^\.\/images\/dibujo\/.+-paso-30\.webp$/);
+
+      // Unique non-empty (action, title) pairs and unique non-empty instructions per lesson
+      const phaseActionTitles = lesson.steps.map((s) => `${s.action}::${s.title.trim()}`);
+      const trimmedInstructions = lesson.steps.map((s) => s.instruction.trim());
+      for (const s of lesson.steps) {
+        expect(s.title.trim().length, `Empty step title in ${lesson.id}`).toBeGreaterThan(0);
+        expect(
+          s.instruction.trim().length,
+          `Empty step instruction in ${lesson.id}`
+        ).toBeGreaterThan(0);
+      }
+      expect(
+        new Set(phaseActionTitles).size,
+        `Duplicate (action, title) step found in ${lesson.id}`
+      ).toBe(30);
+      expect(
+        new Set(trimmedInstructions).size,
+        `Duplicate step instruction found in ${lesson.id}`
+      ).toBe(30);
+
+      // Contiguous 4-phase action progression: guias -> boceto -> tinta -> color
+      const phases = buildStepPhases(lesson.steps);
+      expect(phases.map((p) => p.key), `Invalid phase progression in ${lesson.id}`).toEqual([
+        'guias',
+        'boceto',
+        'tinta',
+        'color'
+      ]);
+      expect(phases.reduce((sum, p) => sum + p.stepIndices.length, 0)).toBe(30);
+
+      for (let i = 0; i < (lesson.stepImages?.length ?? 0); i++) {
+        const imgPath = lesson.stepImages![i];
+        expect(imgPath).toMatch(new RegExp(`^\\./images/dibujo/.+-paso-${i + 1}\\.webp$`));
+        const absFile = path.join(publicDir, imgPath.replace(/^\.\//, ''));
+        expect(fs.existsSync(absFile), `Missing image asset: ${absFile}`).toBe(true);
+        expect(fs.statSync(absFile).size, `Empty image asset: ${absFile}`).toBeGreaterThan(0);
+        verifiedAssets++;
+      }
+    }
+
+    expect(verifiedAssets).toBe(720);
   });
 
   it('resolves next and following lessons scoped to each style line starting with Línea Anime', () => {
@@ -82,5 +139,139 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 cl
     expect(firstPrincess.id).toBe('cuentos-princesa-estrellas');
     expect(getFollowingLesson('anime-chica-con-perrito')).toBeNull();
     expect(getDrawingLessonById('anime-coletas-gemelas')?.title).toBeTruthy();
+  });
+});
+
+describe('Oli Dibuja 30-step UI helpers (buildStepPhases & computeStepDiffPixels)', () => {
+  const makeSteps = (actions: PencilAction[]): DrawingStep[] =>
+    actions.map((action, idx) => ({
+      title: `Paso ${idx + 1}`,
+      instruction: `Instrucción ${idx + 1}`,
+      action
+    }));
+
+  it('groups 30-step lessons into 4 contiguous phases and merges goma inside the Tinta phase', () => {
+    const steps = makeSteps([
+      ...Array<PencilAction>(6).fill('suave'),
+      ...Array<PencilAction>(10).fill('normal'),
+      ...Array<PencilAction>(7).fill('firme'),
+      'goma',
+      ...Array<PencilAction>(6).fill('color')
+    ]);
+    const phases = buildStepPhases(steps);
+
+    expect(phases).toHaveLength(4);
+    expect(phases.map((p) => p.key)).toEqual(['guias', 'boceto', 'tinta', 'color']);
+    expect(phases.map((p) => [p.startIndex, p.endIndex, p.stepIndices.length])).toEqual([
+      [0, 5, 6],
+      [6, 15, 10],
+      [16, 23, 8],
+      [24, 29, 6]
+    ]);
+    expect(buildStepPhases([])).toEqual([]);
+  });
+
+  const makeBlankBuffer = (w: number, h: number, rgb: [number, number, number] = [250, 250, 246]) => {
+    const buf = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      const p = i * 4;
+      buf[p] = rgb[0];
+      buf[p + 1] = rgb[1];
+      buf[p + 2] = rgb[2];
+      buf[p + 3] = 255;
+    }
+    return buf;
+  };
+
+  it('returns zero changes for identical frames', () => {
+    const w = 40;
+    const h = 40;
+    const paper = makeBlankBuffer(w, h);
+    const res = computeStepDiffPixels(paper, paper, w, h, 'normal');
+    expect(res.changedCount).toBe(0);
+    expect(res.pixels.every((v) => v === 0)).toBe(true);
+  });
+
+  it('highlights newly darkened strokes in vibrant magenta-pink in stroke mode', () => {
+    const w = 40;
+    const h = 40;
+    const prev = makeBlankBuffer(w, h);
+    const curr = new Uint8ClampedArray(prev);
+
+    // Draw a crisp dark ink vertical stroke
+    for (let y = 10; y < 30; y++) {
+      for (let x = 18; x < 21; x++) {
+        const p = (y * w + x) * 4;
+        curr[p] = 20;
+        curr[p + 1] = 20;
+        curr[p + 2] = 20;
+      }
+    }
+
+    const res = computeStepDiffPixels(prev, curr, w, h, 'firme');
+    expect(res.mode).toBe('stroke');
+    expect(res.changedCount).toBeGreaterThanOrEqual(60);
+
+    const center = (20 * w + 19) * 4;
+    expect(res.pixels[center]).toBe(236);
+    expect(res.pixels[center + 1]).toBe(58);
+    expect(res.pixels[center + 2]).toBe(148);
+    expect(res.pixels[center + 3]).toBeGreaterThan(200);
+
+    // Unchanged corner stays fully transparent
+    expect(res.pixels[3]).toBe(0);
+  });
+
+  it('draws a smooth glowing perimeter contour in color mode without obscuring interior colors', () => {
+    const w = 48;
+    const h = 48;
+    const prev = makeBlankBuffer(w, h);
+    const curr = new Uint8ClampedArray(prev);
+
+    // Fill a 24x24 pastel pink region
+    for (let y = 12; y < 36; y++) {
+      for (let x = 12; x < 36; x++) {
+        const p = (y * w + x) * 4;
+        curr[p] = 248;
+        curr[p + 1] = 182;
+        curr[p + 2] = 194;
+      }
+    }
+
+    const res = computeStepDiffPixels(prev, curr, w, h, 'color');
+    expect(res.mode).toBe('color');
+    expect(res.changedCount).toBeGreaterThan(400);
+
+    const edgeAlpha = res.pixels[(12 * w + 24) * 4 + 3];
+    const interiorAlpha = res.pixels[(24 * w + 24) * 4 + 3];
+    expect(edgeAlpha).toBeGreaterThan(120);
+    expect(interiorAlpha).toBeLessThan(25);
+  });
+
+  it('highlights erased blue guide lines in gentle mint in goma mode', () => {
+    const w = 40;
+    const h = 40;
+    const prev = makeBlankBuffer(w, h);
+    const curr = makeBlankBuffer(w, h);
+
+    // Put blue guide strokes only in prev (erased in curr)
+    for (let y = 10; y < 30; y++) {
+      for (let x = 18; x < 21; x++) {
+        const p = (y * w + x) * 4;
+        prev[p] = 120;
+        prev[p + 1] = 180;
+        prev[p + 2] = 225;
+      }
+    }
+
+    const res = computeStepDiffPixels(prev, curr, w, h, 'goma');
+    expect(res.mode).toBe('goma');
+    expect(res.changedCount).toBeGreaterThanOrEqual(60);
+
+    const center = (20 * w + 19) * 4;
+    expect(res.pixels[center]).toBe(16);
+    expect(res.pixels[center + 1]).toBe(185);
+    expect(res.pixels[center + 2]).toBe(129);
+    expect(res.pixels[center + 3]).toBeGreaterThan(80);
   });
 });
