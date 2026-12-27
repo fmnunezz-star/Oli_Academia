@@ -69,8 +69,8 @@ export function createDefaultRewards(todayIso: string = getTodayIso()): RewardsS
     equippedAccessories: [],
     unlockedEffects: ['sparkles'],
     equippedEffectId: 'sparkles',
-    unlockedThemes: ['lila-sueno'],
-    equippedThemeId: 'lila-sueno',
+    unlockedThemes: ['noche-estrellas', 'lila-sueno'],
+    equippedThemeId: 'noche-estrellas',
     celebratedBadgeIds: [],
     dailyGoal: {
       date: todayIso,
@@ -80,6 +80,7 @@ export function createDefaultRewards(todayIso: string = getTodayIso()): RewardsS
       totalCompletedDays: 0
     },
     retroactiveBonusGranted: true,
+    darkDefaultMigrated: true,
     freePlayVisits: 0,
     maxLessonStreak: 0
   };
@@ -147,6 +148,7 @@ export function ensureRewards(
 
   const unlockedThemes: ThemeId[] = Array.from(
     new Set<ThemeId>([
+      'noche-estrellas',
       'lila-sueno',
       ...(Array.isArray(raw?.unlockedThemes) ? raw.unlockedThemes : [])
     ])
@@ -164,10 +166,15 @@ export function ensureRewards(
       ? raw.equippedEffectId
       : 'sparkles';
 
-  const equippedThemeId: ThemeId =
-    raw?.equippedThemeId && unlockedThemes.includes(raw.equippedThemeId)
+  const needsDarkDefaultMigration =
+    !raw?.darkDefaultMigrated &&
+    (!raw?.equippedThemeId || raw.equippedThemeId === 'lila-sueno');
+
+  const equippedThemeId: ThemeId = needsDarkDefaultMigration
+    ? 'noche-estrellas'
+    : raw?.equippedThemeId && unlockedThemes.includes(raw.equippedThemeId)
       ? raw.equippedThemeId
-      : 'lila-sueno';
+      : 'noche-estrellas';
 
   const rawDaily = raw?.dailyGoal;
   const totalCompletedDays = Math.max(0, rawDaily?.totalCompletedDays ?? 0);
@@ -227,6 +234,7 @@ export function ensureRewards(
         celebratedBadgeIds,
         dailyGoal,
         retroactiveBonusGranted: true,
+        darkDefaultMigrated: true,
         freePlayVisits: Math.max(0, raw?.freePlayVisits ?? 0),
         maxLessonStreak: Math.max(progressBestStreak, raw?.maxLessonStreak ?? 0)
       }
@@ -251,6 +259,7 @@ export function ensureRewards(
     celebratedBadgeIds,
     dailyGoal,
     retroactiveBonusGranted: true,
+    darkDefaultMigrated: true,
     freePlayVisits: Math.max(0, raw?.freePlayVisits ?? 0),
     maxLessonStreak: Math.max(progressBestStreak, raw?.maxLessonStreak ?? 0)
   };
@@ -282,8 +291,8 @@ export function loadProfile(todayIso: string = getTodayIso()): UserProfile {
     };
     const rewards = ensureRewards(merged, todayIso);
     const hydrated: UserProfile = { ...merged, rewards };
-    // Persist one-time migration cleanly
-    if (!parsed.rewards?.retroactiveBonusGranted) {
+    // Persist one-time migrations cleanly
+    if (!parsed.rewards?.retroactiveBonusGranted || !parsed.rewards?.darkDefaultMigrated) {
       saveProfile(hydrated);
     }
     return hydrated;

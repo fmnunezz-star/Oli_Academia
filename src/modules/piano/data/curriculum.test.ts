@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_LESSONS, getLessonById } from './curriculum';
+import { ALL_LESSONS, COURSES, getLessonById } from './curriculum';
 import { isBlackKey } from '../music/noteUtils';
 
 describe('curriculum integrity', () => {
@@ -78,5 +78,98 @@ describe('curriculum integrity', () => {
       expect(leftCount).toBeGreaterThan(20);
       expect(rightCount).toBeGreaterThan(40);
     }
+  });
+
+  it('expands Oli Piano to 10 complete levels (nivel-1 through nivel-10)', () => {
+    expect(COURSES).toHaveLength(10);
+    expect(COURSES.map((c) => c.id)).toEqual([
+      'nivel-1',
+      'nivel-2',
+      'nivel-3',
+      'nivel-4',
+      'nivel-5',
+      'nivel-6',
+      'nivel-7',
+      'nivel-8',
+      'nivel-9',
+      'nivel-10'
+    ]);
+    COURSES.forEach((course, idx) => {
+      expect(course.order).toBe(idx + 1);
+      expect(course.lessons.length).toBeGreaterThanOrEqual(3);
+      for (const lesson of course.lessons) {
+        expect(lesson.courseId).toBe(course.id);
+      }
+    });
+  });
+
+  it('validates all 16 lessons in Levels 7–10 for complete bars, hand focus, and ranges', () => {
+    const expectedAdvancedIds = [
+      'n7-hanon-gatito',
+      'n7-lectura-sol-fa',
+      'n7-escala-do-paso-pulgar',
+      'n7-vals-gatitos',
+      'n8-acordes-alegres-tristes',
+      'n8-inversiones-magicas',
+      'n8-progresion-pop-4-acordes',
+      'n8-arpegios-estelares',
+      'n9-gimnasia-dos-manos',
+      'n9-escala-sol-mayor',
+      'n9-ritmo-videojuego',
+      'n9-canon-pachelbel',
+      'n10-arpegio-concierto',
+      'n10-opening-anime',
+      'n10-claro-de-luna-sueno',
+      'n10-gran-final-academia'
+    ];
+
+    const advancedCourses = COURSES.filter((c) => c.order >= 7);
+    expect(advancedCourses).toHaveLength(4);
+    expect(advancedCourses.flatMap((c) => c.lessons.map((l) => l.id))).toEqual(expectedAdvancedIds);
+
+    for (const id of expectedAdvancedIds) {
+      const lesson = getLessonById(id)!;
+      expect(lesson, `missing lesson ${id}`).toBeDefined();
+
+      const [minKey, maxKey] = lesson.keyRange;
+      const last = lesson.steps[lesson.steps.length - 1];
+      const totalBeats = last.beat + last.duration;
+      expect(totalBeats % lesson.timeSignature[0], `${id} totalBeats=${totalBeats}`).toBe(0);
+
+      let leftCount = 0;
+      let rightCount = 0;
+      for (const step of lesson.steps) {
+        for (const note of step.notes) {
+          expect(note.midi).toBeGreaterThanOrEqual(minKey);
+          expect(note.midi).toBeLessThanOrEqual(maxKey);
+          if (lesson.handFocus === 'right') {
+            expect(note.hand, `${id} should only have right-hand notes`).toBe('right');
+            rightCount++;
+          } else if (lesson.handFocus === 'both') {
+            if (note.midi < 57) {
+              expect(note.hand).toBe('left');
+              leftCount++;
+            } else {
+              expect(note.hand).toBe('right');
+              rightCount++;
+            }
+          }
+        }
+      }
+
+      expect(rightCount, `${id} right-hand notes`).toBeGreaterThan(10);
+      if (lesson.handFocus === 'both') {
+        expect(leftCount, `${id} left-hand notes`).toBeGreaterThanOrEqual(8);
+      }
+    }
+
+    // Verify key musical features in new exercises
+    const gMajorScale = getLessonById('n9-escala-sol-mayor')!;
+    const hasFSharp5 = gMajorScale.steps.some((s) => s.notes.some((n) => n.midi === 78));
+    expect(hasFSharp5).toBe(true);
+
+    const chordsLesson = getLessonById('n8-acordes-alegres-tristes')!;
+    const triadSteps = chordsLesson.steps.filter((s) => s.notes.length === 3);
+    expect(triadSteps.length).toBeGreaterThanOrEqual(8);
   });
 });

@@ -3,7 +3,7 @@ import { AcademyProfile } from './types';
 const ACADEMY_PROFILE_KEY = 'oli-academia-profile-v1';
 const LEGACY_PIANO_KEY = 'simply-olivia-profile-v1';
 
-export const AVATAR_OPTIONS = ['🦄', '🐱', '🦋', '🌟', '🎨', '🎹', '🚀', '🐼', '🦊', '🌸'];
+export const AVATAR_OPTIONS = ['🐱', '🦄', '🦋', '🌟', '🎨', '🎹', '🚀', '🐼', '🦊', '🌸'];
 
 function readLegacyStudentName(): string | null {
   try {
@@ -20,7 +20,7 @@ function readLegacyStudentName(): string | null {
 export function loadAcademyProfile(): AcademyProfile {
   const defaultProfile: AcademyProfile = {
     studentName: readLegacyStudentName() ?? 'Olivia',
-    avatar: '🦄',
+    avatar: '🐱',
     lastModuleId: null
   };
 

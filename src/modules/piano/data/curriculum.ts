@@ -1,78 +1,7 @@
-import { Course, Lesson, SongNote, SongStep } from '../types/music';
-import { clampKeyRange, parseNoteName } from '../music/noteUtils';
+import { Course, Lesson } from '../types/music';
+import { ADVANCED_COURSES, buildSteps, makeLesson, type StepInput } from './advancedCourses';
 
-type StepInput =
-  | [string, number, (1 | 2 | 3 | 4 | 5)?, string?]
-  | [string[], number, (1 | 2 | 3 | 4 | 5)[]?, string?];
-
-function buildSteps(
-  prefix: string,
-  items: StepInput[],
-  defaultHand: 'right' | 'left' | 'both' = 'right'
-): { steps: SongStep[]; range: [number, number] } {
-  let beat = 0;
-  let minMidi = 127;
-  let maxMidi = 0;
-
-  const steps: SongStep[] = items.map((item, idx) => {
-    const [rawNotes, duration, rawFingers, lyric] = item;
-    const noteList = Array.isArray(rawNotes) ? rawNotes : [rawNotes];
-    const fingerList = Array.isArray(rawFingers)
-      ? rawFingers
-      : rawFingers !== undefined
-        ? [rawFingers]
-        : [];
-
-    const notes: SongNote[] = noteList.map((nStr, nIdx) => {
-      const midi = parseNoteName(nStr);
-      if (midi < minMidi) minMidi = midi;
-      if (midi > maxMidi) maxMidi = midi;
-      const hand: 'right' | 'left' =
-        defaultHand === 'both' || noteList.length > 1
-          ? midi < 57
-            ? 'left'
-            : 'right'
-          : defaultHand;
-      return {
-        midi,
-        finger: fingerList[nIdx],
-        hand
-      };
-    });
-
-    const step: SongStep = {
-      id: `${prefix}-${idx}`,
-      beat,
-      duration,
-      notes,
-      lyric
-    };
-    beat += duration;
-    return step;
-  });
-
-  return {
-    steps,
-    range: clampKeyRange(minMidi - 2, maxMidi + 2)
-  };
-}
-
-function makeLesson(
-  cfg: Omit<Lesson, 'steps' | 'keyRange'> & {
-    items: StepInput[];
-    defaultHand?: 'right' | 'left' | 'both';
-    overrideRange?: [number, number];
-  }
-): Lesson {
-  const effectiveDefaultHand = cfg.defaultHand ?? (cfg.clef === 'grand' ? 'both' : 'right');
-  const { steps, range } = buildSteps(cfg.id, cfg.items, effectiveDefaultHand);
-  const { items: _items, defaultHand: _dh, overrideRange, ...rest } = cfg;
-  return {
-    ...rest,
-    steps,
-    keyRange: overrideRange ?? range
-  };
-}
+export { buildSteps, makeLesson, type StepInput };
 
 export const COURSES: Course[] = [
   {
@@ -1657,7 +1586,8 @@ export const COURSES: Course[] = [
         ]
       })
     ]
-  }
+  },
+  ...ADVANCED_COURSES
 ];
 
 export const ALL_LESSONS: Lesson[] = COURSES.flatMap((c) => c.lessons);

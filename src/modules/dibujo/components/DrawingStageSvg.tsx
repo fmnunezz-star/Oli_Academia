@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useId } from 'react';
 import type { DrawingLesson, DrawingStroke } from '../types';
 
-interface DrawingStageSvgProps {
+export interface DrawingStageSvgProps {
   lesson: DrawingLesson;
   /** Current 0-based step index. In preview mode, defaults to final step. */
   currentStep: number;
@@ -41,6 +41,7 @@ export function DrawingStageSvg({
   preview = false,
   className = ''
 }: DrawingStageSvgProps) {
+  const uid = useId().replace(/:/g, '');
   const viewBox = lesson.viewBox ?? '0 0 400 300';
   const lastStepIndex = Math.max(0, lesson.steps.length - 1);
   const activeStep = preview ? lastStepIndex : currentStep;
@@ -60,7 +61,8 @@ export function DrawingStageSvg({
       ? lesson.strokes.filter((s) => s.step > activeStep && s.kind !== 'guide')
       : [];
 
-  const filterId = `soft-graphite-${lesson.id}`;
+  const filterId = `soft-graphite-${lesson.id}-${uid}`;
+  const dotsPatternId = `paper-dots-${lesson.id}-${uid}`;
 
   return (
     <svg
@@ -70,15 +72,15 @@ export function DrawingStageSvg({
       aria-label={`Guía de dibujo realista: ${lesson.title}`}
     >
       <defs>
-        {/* Subtle fine-grain drawing paper dot grid */}
+        {/* Subtle fine-grain sketchbook paper lavender dot grid */}
         {!preview && (
           <pattern
-            id={`paper-dots-${lesson.id}`}
+            id={dotsPatternId}
             width="20"
             height="20"
             patternUnits="userSpaceOnUse"
           >
-            <circle cx="10" cy="10" r="0.6" fill="#cbd5e1" opacity="0.45" />
+            <circle cx="10" cy="10" r="0.65" fill="#d8b4fe" opacity="0.32" />
           </pattern>
         )}
 
@@ -87,7 +89,7 @@ export function DrawingStageSvg({
           <feGaussianBlur stdDeviation="2.6" />
         </filter>
 
-        {/* Reusable graphite tonal gradients */}
+        {/* Reusable graphite tonal gradients (keep global IDs intact for lesson fills) */}
         <linearGradient id="g-lr-soft" x1="0%" y1="0%" x2="100%" y2="0%">
           <stop offset="0%" stopColor="#e2e8f0" stopOpacity="0.15" />
           <stop offset="55%" stopColor="#64748b" stopOpacity="0.55" />
@@ -120,10 +122,10 @@ export function DrawingStageSvg({
         </radialGradient>
       </defs>
 
-      {/* Warm drawing paper surface */}
-      <rect width="400" height="300" fill="#fcfaf5" rx={preview ? 12 : 16} />
+      {/* Warm cream sketchbook paper surface */}
+      <rect width="400" height="300" fill="#fffdf8" rx={preview ? 12 : 16} />
       {!preview && (
-        <rect width="400" height="300" fill={`url(#paper-dots-${lesson.id})`} rx={16} />
+        <rect width="400" height="300" fill={`url(#${dotsPatternId})`} rx={16} />
       )}
 
       {/* Mirror wrapper for left-handed / mirror practice */}
@@ -153,8 +155,8 @@ export function DrawingStageSvg({
                 key={`s-${activeStep}-${animKey}-${idx}`}
                 d={stroke.d}
                 fill={stroke.fill ?? '#64748b'}
-                stroke={isCurrent ? '#ec4899' : 'none'}
-                strokeWidth={isCurrent ? 0.9 : 0}
+                stroke={isCurrent ? '#db2777' : 'none'}
+                strokeWidth={isCurrent ? 0.95 : 0}
                 strokeDasharray={isCurrent ? '4 3' : undefined}
                 opacity={stroke.opacity ?? 0.55}
                 filter={stroke.soft ? `url(#${filterId})` : undefined}
@@ -170,8 +172,8 @@ export function DrawingStageSvg({
                 key={`h-${activeStep}-${animKey}-${idx}`}
                 d={stroke.d}
                 fill={stroke.fill ?? 'none'}
-                stroke={hasStroke ? '#ffffff' : isCurrent ? '#f472b6' : 'none'}
-                strokeWidth={hasStroke ? sw : isCurrent ? 0.9 : 0}
+                stroke={hasStroke ? '#ffffff' : isCurrent ? '#c026d3' : 'none'}
+                strokeWidth={hasStroke ? sw : isCurrent ? 0.95 : 0}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 opacity={stroke.opacity ?? 0.96}
@@ -188,18 +190,19 @@ export function DrawingStageSvg({
                 d={stroke.d}
                 fill={stroke.fill ?? 'none'}
                 stroke={isCurrent ? '#0284c7' : '#38bdf8'}
-                strokeWidth={isCurrent ? sw + 0.4 : sw}
+                strokeWidth={isCurrent ? sw + 0.45 : sw}
                 strokeDasharray={stroke.fill ? undefined : '5 4'}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity={isCurrent ? 0.9 : 0.5}
+                opacity={isCurrent ? 0.92 : 0.48}
                 className={isCurrent ? 'animate-fade-soft' : undefined}
               />
             );
           }
 
-          // Ink or Detail graphite strokes
-          const strokeColor = stroke.stroke ?? (isCurrent ? '#db2777' : '#1e293b');
+          // Ink or Detail graphite strokes (vivid magenta-violet for active "Dibujá AHORA")
+          const activeColor = stroke.kind === 'detail' ? '#db2777' : '#c026d3';
+          const strokeColor = stroke.stroke ?? (isCurrent ? activeColor : '#1e293b');
           const fillColor = stroke.fill ?? 'none';
           const hasOnlyFill = fillColor !== 'none' && sw <= 0.8;
 
@@ -210,7 +213,7 @@ export function DrawingStageSvg({
               pathLength={isCurrent && !hasOnlyFill ? 100 : undefined}
               fill={fillColor}
               stroke={hasOnlyFill ? 'none' : strokeColor}
-              strokeWidth={isCurrent ? sw + 0.45 : sw}
+              strokeWidth={isCurrent ? sw + 0.5 : sw}
               strokeLinecap="round"
               strokeLinejoin="round"
               opacity={stroke.opacity ?? 1}
@@ -226,6 +229,22 @@ export function DrawingStageSvg({
           );
         })}
       </g>
+
+      {/* Ultra-subtle kitten paw sketchbook artist watermark in bottom-right corner */}
+      {!preview && (
+        <g
+          transform="translate(366, 268) scale(0.82)"
+          fill="#7e22ce"
+          opacity="0.09"
+          aria-hidden="true"
+        >
+          <ellipse cx="14" cy="18" rx="6.2" ry="5" />
+          <circle cx="7.4" cy="11.2" r="2.5" />
+          <circle cx="11.8" cy="8.4" r="2.5" />
+          <circle cx="16.4" cy="8.4" r="2.5" />
+          <circle cx="20.6" cy="11.4" r="2.4" />
+        </g>
+      )}
     </svg>
   );
 }

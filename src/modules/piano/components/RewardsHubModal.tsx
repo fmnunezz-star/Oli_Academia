@@ -380,7 +380,9 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
               <span style={{ color: 'var(--text-primary)' }}>
                 {rewards.dailyGoal.claimed ? '✅ Misión de hoy lista' : '🌟 Misión del Día'}
               </span>
-              <span className="text-amber-500 font-display">+{ECONOMY.DAILY_GOAL_BONUS} 🐟</span>
+              <span className="font-display" style={{ color: 'var(--accent-gold)' }}>
+                +{ECONOMY.DAILY_GOAL_BONUS} 🐟
+              </span>
             </div>
             <div
               className="w-full h-2.5 rounded-full overflow-hidden mt-1.5"
@@ -426,7 +428,7 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                 style={
                   active
                     ? {
-                        backgroundColor: 'var(--accent-primary)',
+                        backgroundColor: 'var(--accent-solid)',
                         borderColor: 'var(--piano-frame-dark)'
                       }
                     : {
@@ -511,7 +513,7 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                     {equipped ? (
                       <div
                         className="w-full py-2.5 rounded-2xl font-display font-bold text-sm text-center flex items-center justify-center gap-1.5 text-white"
-                        style={{ backgroundColor: 'var(--accent-primary)' }}
+                        style={{ backgroundColor: 'var(--accent-solid)' }}
                       >
                         <Check className="w-4 h-4" />
                         <span>Acompañando 💜</span>
@@ -660,7 +662,7 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                                 onClick={() => handleBuyOrToggleAccessory(acc.id)}
                                 className="btn-tactile w-full py-2 rounded-xl font-display font-bold text-xs text-white"
                                 style={{
-                                  backgroundColor: 'var(--accent-primary)',
+                                  backgroundColor: 'var(--accent-solid)',
                                   borderColor: 'var(--piano-frame-dark)'
                                 }}
                               >
@@ -785,7 +787,7 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                         {equipped ? (
                           <div
                             className="w-full py-2 rounded-xl font-display font-bold text-xs text-center text-white"
-                            style={{ backgroundColor: 'var(--accent-primary)' }}
+                            style={{ backgroundColor: 'var(--accent-solid)' }}
                           >
                             ✓ Equipado
                           </div>
@@ -868,7 +870,7 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                               {theme.previewColors.map((hex, i) => (
                                 <span
                                   key={i}
-                                  className="w-6 h-6 rounded-full border-2 border-white shadow-sm"
+                                  className="w-6 h-6 rounded-full border-2 border-white/80 shadow-sm"
                                   style={{ backgroundColor: hex }}
                                 />
                               ))}
@@ -904,7 +906,7 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                         {equipped ? (
                           <div
                             className="w-full py-2 rounded-xl font-display font-bold text-xs text-center text-white"
-                            style={{ backgroundColor: 'var(--accent-primary)' }}
+                            style={{ backgroundColor: 'var(--accent-solid)' }}
                           >
                             ✓ Tema activo
                           </div>
@@ -966,7 +968,10 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                   >
                     Estrellas
                   </div>
-                  <div className="font-display text-xl font-bold text-amber-500 mt-0.5 flex items-center justify-center gap-1">
+                  <div
+                    className="font-display text-xl font-bold mt-0.5 flex items-center justify-center gap-1"
+                    style={{ color: 'var(--accent-gold)' }}
+                  >
                     <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
                     {totalStars.earned}/{totalStars.max}
                   </div>
@@ -1006,7 +1011,10 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                   >
                     Minutos
                   </div>
-                  <div className="font-display text-xl font-bold text-emerald-500 mt-0.5">
+                  <div
+                    className="font-display text-xl font-bold mt-0.5"
+                    style={{ color: 'var(--accent-mint)' }}
+                  >
                     ⏱️ {Math.max(0, Math.round(profile.totalPracticeSeconds / 60))}m
                   </div>
                 </div>
