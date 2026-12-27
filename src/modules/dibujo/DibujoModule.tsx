@@ -1,15 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Award,
   Camera,
   CheckCircle2,
   ChevronDown,
-  Clock,
   Download,
   Flame,
   FolderHeart,
   Gift,
+  Palette,
   Play,
   Sparkles,
   Star,
@@ -21,7 +20,6 @@ import {
   type DrawingPescaditoReward,
   grantDrawingPescaditos,
   loadAcademyCompanion,
-  pickDrawingGreeting,
   playCatPetFeedback,
   saveAcademyCompanionProfile
 } from '../../core/academyCompanion';
@@ -51,7 +49,7 @@ import type { DrawingCategory, DrawingLesson, DrawingProfile } from './types';
 type CategoryFilter = 'todos' | DrawingCategory;
 
 const FILTER_OPTIONS: Array<{ id: CategoryFilter; label: string; emoji: string }> = [
-  { id: 'todos', label: 'Todos los niveles', emoji: '📚' },
+  { id: 'todos', label: 'Todos', emoji: '📚' },
   { id: 'cabezas', label: 'Cabezas', emoji: '✏️' },
   { id: 'expresiones', label: 'Expresiones', emoji: '✨' },
   { id: 'maniqui', label: 'Maniquí', emoji: '🧍‍♀️' },
@@ -62,24 +60,6 @@ const FILTER_OPTIONS: Array<{ id: CategoryFilter; label: string; emoji: string }
   { id: 'poses-base', label: 'Poses Base', emoji: '💃' },
   { id: 'poses-accion', label: 'Poses Acción', emoji: '⚡' },
   { id: 'personaje', label: 'Personaje', emoji: '👑' }
-];
-
-const HOW_IT_WORKS_STEPS = [
-  {
-    emoji: '📄',
-    title: '1. Agarrá tu hoja y lápiz',
-    detail: 'Cuerpos, manos y pelos anime en papel'
-  },
-  {
-    emoji: '✨',
-    title: '2. Seguí cada trazo rosa',
-    detail: 'Guías de maniquí y proporción paso a paso'
-  },
-  {
-    emoji: '🐟',
-    title: '3. Sumá estrellas y pescaditos',
-    detail: 'Para tu Refugio de Gatitos'
-  }
 ];
 
 export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partial<ModuleProps> = {}) {
@@ -313,40 +293,51 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
     );
   }
 
-  // Main Oli Dibuja Atelier Dashboard (Theme-aware across all 5 kitten themes!)
+  // Main Oli Dibuja Atelier — Enchanted Princess Storybook matching AcademyHub
   return (
     <div
       className="min-h-screen flex flex-col bg-michi-pattern"
       style={{ color: 'var(--text-primary)' }}
     >
-      {/* Top Navbar */}
+      {/* Hidden photo uploader usable from both the Galería poster card and the modal */}
+      <input
+        ref={freePhotoInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handleUploadFreePhoto}
+        className="hidden"
+      />
+
+      {/* Top Sticky Navbar — Ultra Clean matching AcademyHub */}
       <header
-        className="sticky top-0 z-30 backdrop-blur-xl border-b px-4 sm:px-8 py-3 shadow-sm"
+        className="sticky top-0 z-30 backdrop-blur-xl border-b px-4 sm:px-8 py-2.5 shadow-sm"
         style={{
           backgroundColor: 'var(--surface-translucent)',
           borderColor: 'var(--surface-border)'
         }}
       >
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
-          {/* Back to Academia + Logo with mini CatMascot */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-2.5">
+          {/* Back to Academia + Compact Logo */}
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             {onBackToAcademy && (
               <button
                 type="button"
                 onClick={onBackToAcademy}
-                className="btn-tactile flex items-center gap-1.5 px-3 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm"
+                className="btn-tactile flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border font-display font-bold text-xs sm:text-sm shrink-0"
                 style={{
                   backgroundColor: 'var(--surface)',
                   borderColor: 'var(--surface-border)',
                   color: 'var(--text-primary)'
                 }}
-                title="Volver a Oli Academia"
+                title="Volver al inicio"
+                aria-label="Volver a Oli Academia"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span className="hidden sm:inline">Academia</span>
+                <span className="hidden sm:inline">Inicio</span>
               </button>
             )}
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-400 via-fuchsia-400 to-pink-400 flex items-center justify-center shadow-tactile-lila border-2 border-white/40 overflow-visible shrink-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-pink-400 via-rose-400 to-amber-300 flex items-center justify-center shadow-tactile-pink border-2 border-white/70 overflow-visible shrink-0">
               <CatMascot
                 catId={companion.catId}
                 accessories={companion.accessories}
@@ -355,305 +346,264 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                 label={`Logo ${equippedCat.name}`}
               />
             </div>
-            <div>
-              <div className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-none">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-display font-bold text-lg sm:text-2xl tracking-tight leading-none truncate">
                 Oli{' '}
-                <span className="bg-gradient-to-r from-purple-400 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-pink-400 via-rose-400 to-amber-300 bg-clip-text text-transparent">
                   Dibuja
                 </span>
-              </div>
-              <div
-                className="text-xs font-bold mt-0.5"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                🐾 Atelier anime en papel con {equippedCat.name}
-              </div>
+              </span>
+              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
             </div>
           </div>
 
-          {/* Pescaditos / Refugio, Medallas, Racha & Mi Carpeta */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Pescaditos / Refugio CTA */}
+          {/* Compact Icon + Number Pills */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => openRewards('cats')}
-              className="btn-tactile relative flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-xs sm:text-sm shadow-tactile-lila"
-              title="Abrir El Refugio de Gatitos"
+              className="btn-tactile relative flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm shadow-tactile-lila"
+              title="Refugio de Gatitos"
+              aria-label={`${companion.coins} pescaditos · Refugio`}
             >
-              <span>🐟 {companion.coins}</span>
-              <span className="hidden md:inline text-white/95">· Refugio</span>
+              <span>🐟</span>
+              <span>{companion.coins}</span>
               {companion.canAffordNewItem && (
                 <span
-                  className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-amber-300 border-2 border-purple-950/60 flex items-center justify-center text-[9px] text-purple-950 shadow animate-pulse-soft"
-                  title="¡Te alcanza para un premio nuevo!"
+                  className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-amber-300 border-2 border-white flex items-center justify-center text-[9px] shadow animate-pulse-soft"
+                  aria-hidden="true"
                 >
                   ✨
                 </span>
               )}
             </button>
 
-            {/* Estrellas & Medallas */}
             <button
               type="button"
               onClick={() => setBadgesOpen(true)}
-              className="btn-tactile flex items-center gap-1.5 px-3 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm"
+              className="btn-tactile flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border font-display font-bold text-sm"
               style={{
                 backgroundColor: 'var(--pill-bg)',
                 borderColor: 'var(--pill-border)',
                 color: 'var(--pill-text)'
               }}
-              title="Ver medallas y progreso"
+              title="Estrellas y medallas"
+              aria-label={`${stats.totalStars} estrellas`}
             >
-              <Award className="w-4 h-4 text-amber-400" />
-              <span>⭐ {stats.totalStars}</span>
-              <span className="hidden lg:inline opacity-85">
-                · {stats.completedCount}/{ALL_DRAWING_LESSONS.length}
-              </span>
+              <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+              <span>{stats.totalStars}</span>
             </button>
 
-            {/* Racha diaria */}
             <div
-              className="hidden sm:flex items-center gap-1 px-3 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm"
+              className="hidden md:flex items-center gap-1 px-3 py-1.5 rounded-2xl border font-display font-bold text-sm"
               style={{
                 backgroundColor: 'var(--surface-muted)',
                 borderColor: 'var(--surface-border)',
                 color: 'var(--text-primary)'
               }}
-              title="Racha de días dibujando"
+              title="Racha"
+              aria-label={`${profile.streakDays} días`}
             >
               <Flame className="w-4 h-4 text-orange-400" />
-              <span>
-                {profile.streakDays} {profile.streakDays === 1 ? 'día' : 'días'}
-              </span>
+              <span>{profile.streakDays}</span>
             </div>
 
-            {/* Mi Carpeta */}
             <button
               type="button"
               onClick={() => setPortfolioOpen(true)}
-              className="btn-tactile flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm"
+              className="btn-tactile flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border font-display font-bold text-sm"
               style={{
                 backgroundColor: 'var(--surface)',
                 borderColor: 'var(--surface-border)',
                 color: 'var(--text-primary)'
               }}
-              title="Ver fotos de tus dibujos en papel"
+              title="Mi Galería de Cuaderno"
+              aria-label={`Mi Galería (${stats.photosCount} fotos)`}
             >
               <FolderHeart className="w-4 h-4 text-pink-400" />
-              <span className="hidden sm:inline">Mi Carpeta</span>
-              <span
-                className="px-1.5 py-0.5 rounded-lg text-[11px] font-black"
-                style={{
-                  backgroundColor: 'var(--pill-bg)',
-                  color: 'var(--pill-text)'
-                }}
-              >
-                {stats.photosCount}
-              </span>
+              <span>{stats.photosCount}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-5 sm:py-6 space-y-6 pb-12">
-        {/* TOP HERO: Interactive Cat Companion + "Cómo dibujar acá" | "Tu próxima clase" */}
-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Left (2 cols): Kitten Companion + 3-Step Visual Guide */}
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-8 py-5 sm:py-6 space-y-6 pb-12">
+        {/* Illustrated Enchanted Atelier Banner */}
+        <section
+          aria-label="Atelier de Dibujo"
+          className="relative overflow-hidden rounded-[2rem] border-2 storybook-banner min-h-[152px] sm:min-h-[172px] flex flex-col sm:flex-row items-center justify-between gap-4 px-5 sm:px-7 py-4"
+        >
+          <img
+            src="./images/hub/dibujo.webp"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center scale-[1.03]"
+          />
           <div
-            className="lg:col-span-2 surface-card relative overflow-hidden rounded-3xl border-2 p-5 flex flex-col justify-between gap-4"
-            style={{
-              backgroundColor: 'var(--surface)',
-              borderColor: 'var(--surface-border)'
-            }}
-          >
-            <div className="flex flex-col sm:flex-row items-center gap-4">
-              <div className="relative shrink-0 flex flex-col items-center">
-                <CatMascot
-                  catId={companion.catId}
-                  accessories={companion.accessories}
-                  mood={pettedRecently ? 'happy' : 'idle'}
-                  size="lg"
-                  interactive
-                  onPet={handlePetCat}
-                  label={`Acariciar a ${equippedCat.name}`}
-                />
-                <span
-                  className="mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-display font-bold border"
-                  style={{
-                    backgroundColor: 'var(--pill-bg)',
-                    borderColor: 'var(--pill-border)',
-                    color: 'var(--pill-text)'
-                  }}
-                >
-                  {equippedCat.emoji} {equippedCat.name}
-                </span>
-              </div>
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#140928]/92 via-[#190d34]/62 to-[#140928]/80"
+          />
 
-              <div className="flex-1 text-center sm:text-left min-w-0 space-y-2.5 w-full">
-                {/* Speech Bubble */}
-                <div
-                  className="relative rounded-2xl px-4 py-3 border"
-                  style={{
-                    backgroundColor: 'var(--surface-muted)',
-                    borderColor: 'var(--surface-border)'
-                  }}
-                >
-                  <p className="font-display font-semibold text-base sm:text-lg leading-snug">
-                    {pettedRecently
-                      ? `¡Prrr~ 💖 ¡Gracias por las caricias, ${studentName}! Agarrá tu lápiz que hoy dibujamos poses, manos y pelos anime.`
-                      : pickDrawingGreeting(equippedCat.name, studentName, greetingSeed)}
-                  </p>
-                  <p
-                    className="text-xs font-semibold mt-1"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    Tocá a {equippedCat.name} para hacerle mimos · Cada clase terminada suma 🐟 para tu Refugio.
-                  </p>
-                </div>
-
-                {/* Quick Companion Shortcuts */}
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openRewards('cats')}
-                    className="btn-tactile px-3.5 py-1.5 rounded-2xl bg-gradient-to-r from-purple-500 to-fuchsia-500 hover:from-purple-400 hover:to-fuchsia-400 text-white border-purple-700 font-display font-bold text-xs flex items-center gap-1.5 shadow-tactile-lila"
-                  >
-                    <Gift className="w-3.5 h-3.5" />
-                    Refugio de Gatitos
-                    {companion.canAffordNewItem && (
-                      <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-300 text-purple-950 text-[10px] font-black">
-                        ¡Nuevo!
-                      </span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openRewards('wardrobe')}
-                    className="btn-tactile px-3.5 py-1.5 rounded-2xl border font-display font-bold text-xs flex items-center gap-1.5"
-                    style={{
-                      backgroundColor: 'var(--pill-bg)',
-                      borderColor: 'var(--pill-border)',
-                      color: 'var(--pill-text)'
-                    }}
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Vestidor y Temas
-                  </button>
-                </div>
-              </div>
+          {/* Interactive Cat + Short Fairytale Greeting */}
+          <div className="relative z-10 flex items-center gap-4">
+            <div className="relative shrink-0">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-1 rounded-full bg-pink-300/25 blur-xl"
+              />
+              <CatMascot
+                catId={companion.catId}
+                accessories={companion.accessories}
+                mood={pettedRecently ? 'happy' : 'idle'}
+                size="md"
+                interactive
+                onPet={handlePetCat}
+                label={`Acariciar a ${equippedCat.name}`}
+              />
             </div>
 
-            {/* 3-Step Crystal-Clear Visual Ribbon ("Cómo dibujar acá") */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-              {HOW_IT_WORKS_STEPS.map((step) => (
-                <div
-                  key={step.title}
-                  className="rounded-2xl border px-3 py-2.5 flex items-center gap-2.5"
-                  style={{
-                    backgroundColor: 'var(--surface-muted)',
-                    borderColor: 'var(--surface-border)'
-                  }}
-                >
-                  <span
-                    className="w-9 h-9 rounded-xl border flex items-center justify-center text-lg shrink-0"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--surface-border)'
-                    }}
-                  >
-                    {step.emoji}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="font-display font-bold text-xs leading-tight">
-                      {step.title}
-                    </div>
-                    <div
-                      className="text-[11px] font-semibold mt-0.5 leading-snug"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      {step.detail}
-                    </div>
-                  </div>
-                </div>
-              ))}
+            <div className="text-left">
+              <h1 className="font-display font-bold text-2xl sm:text-3xl tracking-tight text-white drop-shadow-[0_2px_10px_rgba(12,4,28,0.85)]">
+                {pettedRecently ? '¡Prrr~ 💖' : `¡A dibujar, ${studentName}!`}
+              </h1>
+              <span className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full storybook-glass border text-white/95 text-xs font-display font-bold">
+                <span>{equippedCat.emoji}</span>
+                <span>{equippedCat.name}</span>
+              </span>
             </div>
           </div>
 
-          {/* Right (1 col): "Tu próxima clase" Card */}
-          <div
-            className="lg:col-span-1 surface-card rounded-3xl border-2 p-5 flex flex-col justify-between gap-3.5"
-            style={{
-              backgroundColor: 'var(--surface)',
-              borderColor: 'var(--surface-border)'
-            }}
-          >
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-display font-bold border"
-                style={{
-                  backgroundColor: 'var(--pill-bg)',
-                  borderColor: 'var(--pill-border)',
-                  color: 'var(--pill-text)'
-                }}
-              >
-                <Sparkles className="w-3 h-3" />
-                Tu próxima clase
-              </span>
-              <span
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border"
-                style={{
-                  backgroundColor: 'var(--surface-muted)',
-                  borderColor: 'var(--surface-border)',
-                  color: 'var(--text-secondary)'
-                }}
-              >
-                <Clock className="w-3 h-3" />
-                {nextLesson.steps.length} pasos · ~{nextLesson.durationMinutes} min
-              </span>
-            </div>
-
+          {/* Visual Quick Shortcuts: Refugio & Vestidor */}
+          <div className="relative z-10 flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setActiveLesson(nextLesson)}
-              className="group relative h-52 w-full rounded-2xl overflow-hidden bg-[#fffdf8] p-2 border-2 shadow-sm hover:scale-[1.015] transition-transform"
-              style={{ borderColor: 'var(--surface-border)' }}
-              title={`Abrir ${nextLesson.title}`}
+              onClick={() => openRewards('cats')}
+              className="btn-tactile relative flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm shadow-tactile-lila"
             >
-              <DrawingStageSvg
-                lesson={nextLesson}
-                currentStep={nextLesson.steps.length - 1}
-                preview
-                className="group-hover:scale-[1.03] transition-transform duration-200"
-              />
-              <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-full bg-[#231642]/85 text-[#faf5ff] border border-purple-300/30 text-[11px] font-display font-bold shadow-sm">
-                Clase {nextLesson.order}
-              </span>
+              <span className="text-base leading-none">🐾</span>
+              <span>Refugio</span>
+              {companion.canAffordNewItem && (
+                <span
+                  className="w-2.5 h-2.5 rounded-full bg-amber-300 ring-2 ring-white animate-pulse-soft"
+                  aria-hidden="true"
+                />
+              )}
             </button>
 
-            <div>
-              <h1 className="font-display font-bold text-lg sm:text-xl leading-tight">
-                {nextLesson.emoji} {nextLesson.title}
-              </h1>
-              <p
-                className="text-xs font-semibold mt-1 leading-relaxed line-clamp-2"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {nextLesson.subtitle}
-              </p>
-            </div>
-
             <button
               type="button"
-              onClick={() => setActiveLesson(nextLesson)}
-              className="btn-tactile w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:from-purple-400 hover:via-fuchsia-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm sm:text-base shadow-tactile-lila"
+              onClick={() => openRewards('wardrobe')}
+              className="btn-tactile flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white border border-white/30 border-b-white/20 font-display font-bold text-sm"
             >
-              <Play className="w-4 h-4 fill-white" />
-              <span>Empezar clase</span>
+              <Palette className="w-4 h-4 text-pink-200" />
+              <span>Vestidor</span>
             </button>
           </div>
         </section>
 
-        {/* Category Filter Pills + Expand/Collapse All */}
+        {/* TOP ART-FIRST SHOWCASE: Next Sketchbook Class + Illustrated Princess Art Gallery */}
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+          {/* Left: Next Lesson Framed like an Enchanted Sketchbook */}
+          <button
+            type="button"
+            onClick={() => setActiveLesson(nextLesson)}
+            className="group relative overflow-hidden text-left storybook-card rounded-[2rem] border-2 border-pink-300/35 hover:border-pink-300/65 transition-all duration-300 hover:-translate-y-1.5 active:scale-[0.99] flex flex-col"
+          >
+            <div className="relative aspect-[16/10] w-full bg-[#fffaf2] p-2 overflow-hidden">
+              <DrawingStageSvg
+                lesson={nextLesson}
+                currentStep={nextLesson.steps.length - 1}
+                preview
+                className="w-full h-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/25 to-transparent"
+              />
+              <span className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full storybook-glass border text-xs font-display font-bold text-amber-200 shadow-lg">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>Siguiente · #{nextLesson.order}</span>
+              </span>
+              <span className="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full storybook-glass border text-xs font-display font-bold text-white shadow-lg">
+                {nextLesson.steps.length} pasos
+              </span>
+            </div>
+
+            <div className="px-5 sm:px-6 py-4 flex items-center justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-2xl leading-none" aria-hidden="true">
+                    {nextLesson.emoji}
+                  </span>
+                  <h2 className="font-display font-bold text-xl sm:text-2xl tracking-tight truncate">
+                    {nextLesson.title}
+                  </h2>
+                </div>
+              </div>
+
+              <span
+                aria-hidden="true"
+                className="btn-tactile w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-pink-500 via-rose-500 to-amber-500 border-rose-700 shadow-tactile-pink text-white flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110"
+              >
+                <Play className="w-6 h-6 fill-white translate-x-0.5" />
+              </span>
+            </div>
+          </button>
+
+          {/* Right: Illustrated "Mi Galería" Storybook Portal Card */}
+          <div className="group relative overflow-hidden storybook-card rounded-[2rem] border-2 storybook-banner transition-all duration-300 hover:-translate-y-1 flex flex-col">
+            <button
+              type="button"
+              onClick={() => setPortfolioOpen(true)}
+              className="relative aspect-[16/10] w-full overflow-hidden text-left"
+              aria-label="Abrir Mi Galería"
+            >
+              <img
+                src="./images/dibujo/galeria.webp"
+                alt="Mi Galería"
+                className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent"
+              />
+              <span className="absolute top-3.5 right-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full storybook-glass border text-xs font-display font-bold text-amber-100 shadow-lg">
+                <FolderHeart className="w-3.5 h-3.5 text-pink-300" />
+                <span>{stats.photosCount}</span>
+              </span>
+            </button>
+
+            <div className="px-5 sm:px-6 py-4 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setPortfolioOpen(true)}
+                className="flex items-center gap-2 min-w-0 text-left"
+              >
+                <span className="text-2xl leading-none" aria-hidden="true">
+                  🖼️
+                </span>
+                <h2 className="font-display font-bold text-xl sm:text-2xl tracking-tight truncate">
+                  Mi Galería
+                </h2>
+              </button>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={uploadBusy}
+                  onClick={() => freePhotoInputRef.current?.click()}
+                  className="btn-tactile w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-purple-500 via-fuchsia-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 border-purple-700 shadow-tactile-lila text-white flex items-center justify-center transition-transform hover:scale-105 disabled:opacity-60"
+                  title="Sacar foto a mi dibujo"
+                  aria-label="Sacar foto a mi dibujo"
+                >
+                  <Camera className="w-5 h-5 sm:w-6 sm:h-6" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Clean Compact Category Filter Chips + Expand/Collapse */}
         <section
           className="flex flex-wrap items-center justify-between gap-2.5"
           aria-label="Filtrar niveles"
@@ -666,9 +616,9 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                   key={opt.id}
                   type="button"
                   onClick={() => handleSelectCategory(opt.id)}
-                  className={`btn-tactile px-4 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm whitespace-nowrap border flex items-center gap-1.5 ${
+                  className={`btn-tactile px-3.5 py-1.5 rounded-full font-display font-bold text-xs sm:text-sm whitespace-nowrap border-2 flex items-center gap-1.5 ${
                     active
-                      ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white border-purple-700 shadow-tactile-lila'
+                      ? 'bg-gradient-to-r from-pink-500 to-purple-500 text-white border-purple-700 shadow-tactile-pink'
                       : ''
                   }`}
                   style={
@@ -691,23 +641,23 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
           <button
             type="button"
             onClick={handleToggleAllLevels}
-            className="btn-tactile shrink-0 px-3.5 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm inline-flex items-center gap-1.5"
+            className="btn-tactile shrink-0 px-3 py-1.5 rounded-2xl border font-display font-bold text-xs inline-flex items-center gap-1.5"
             style={{
-              backgroundColor: 'var(--surface-muted)',
+              backgroundColor: 'var(--surface)',
               borderColor: 'var(--surface-border)',
               color: 'var(--text-primary)'
             }}
           >
             <ChevronDown
-              className={`w-4 h-4 transition-transform duration-200 ${
+              className={`w-3.5 h-3.5 transition-transform duration-200 ${
                 allVisibleExpanded ? 'rotate-180' : ''
               }`}
             />
-            <span>{allVisibleExpanded ? 'Cerrar todos' : 'Abrir todos'}</span>
+            <span>{allVisibleExpanded ? 'Cerrar' : 'Abrir todos'}</span>
           </button>
         </section>
 
-        {/* 10 Progressive Anime Drawing Levels (Collapsible Accordions) */}
+        {/* 10 Progressive Anime Atelier Chapters (Clean Storybook Accordions) */}
         <div className="space-y-3.5">
           {visibleLevels.map((level) => {
             const completedInLevel = level.lessons.filter((l) =>
@@ -720,25 +670,21 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
             return (
               <section
                 key={level.id}
-                className="surface-card rounded-3xl border-2 overflow-hidden transition-all"
-                style={{
-                  backgroundColor: 'var(--surface)',
-                  borderColor: 'var(--surface-border)'
-                }}
+                className="storybook-card rounded-[1.75rem] border-2 overflow-hidden transition-all"
               >
-                {/* Clickable Full-Width Accordion Level Header */}
+                {/* Clickable Storybook Chapter Header */}
                 <button
                   type="button"
                   aria-expanded={isExpanded}
                   onClick={() => toggleLevel(level.id)}
-                  className={`w-full text-left bg-gradient-to-r ${level.gradient} px-4 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row md:items-center justify-between gap-3.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                  className={`w-full text-left bg-gradient-to-r ${level.gradient} px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                     isExpanded ? 'border-b' : ''
                   }`}
                   style={isExpanded ? { borderColor: 'var(--surface-border)' } : undefined}
                 >
-                  <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border-2 flex items-center justify-center text-2xl sm:text-3xl shrink-0 shadow-sm"
+                      className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl border-2 flex items-center justify-center text-2xl shrink-0 shadow-sm"
                       style={{
                         backgroundColor: 'var(--surface)',
                         borderColor: 'var(--surface-border)'
@@ -747,9 +693,9 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                       {level.emoji}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
                         <span
-                          className="px-2.5 py-0.5 rounded-full border text-[11px] font-display font-bold uppercase tracking-wider"
+                          className="px-2 py-0.5 rounded-full border text-[10px] font-display font-bold uppercase tracking-wider shrink-0"
                           style={{
                             backgroundColor: 'var(--pill-bg)',
                             borderColor: 'var(--pill-border)',
@@ -759,40 +705,25 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                           Nivel {level.number}
                         </span>
                         {levelDone && (
-                          <span
-                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[11px] font-display font-bold"
+                          <CheckCircle2
+                            className="w-4 h-4 shrink-0"
                             style={{ color: 'var(--accent-mint)' }}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            {level.badgeEmoji} {level.badgeTitle}
-                          </span>
+                          />
                         )}
                       </div>
-                      <h2 className="font-display font-bold text-lg sm:text-2xl mt-1 leading-tight">
+                      <h2 className="font-display font-bold text-base sm:text-xl mt-0.5 leading-tight truncate">
                         {level.title}
                       </h2>
-                      <p
-                        className="text-xs sm:text-sm font-semibold mt-0.5 line-clamp-2"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        {level.subtitle}
-                      </p>
                     </div>
                   </div>
 
-                  {/* Right Side: Progress Bar + Expand/Collapse Pill & Chevron */}
-                  <div className="flex flex-wrap sm:flex-nowrap items-center justify-between md:justify-end gap-3 shrink-0">
-                    <div className="min-w-[140px] sm:min-w-[160px] flex flex-col gap-1.5">
-                      <div className="flex items-center justify-between text-xs font-display font-bold">
-                        <span style={{ color: 'var(--text-secondary)' }}>Progreso</span>
-                        <span>
-                          {completedInLevel}/{level.lessons.length} clases
-                        </span>
-                      </div>
+                  {/* Right: Compact Progress Bar + Count + Chevron */}
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="hidden sm:flex items-center gap-2">
                       <div
-                        className="h-2.5 rounded-full overflow-hidden border"
+                        className="w-24 h-2.5 rounded-full overflow-hidden border"
                         style={{
-                          backgroundColor: 'var(--surface)',
+                          backgroundColor: 'var(--surface-muted)',
                           borderColor: 'var(--surface-border)'
                         }}
                       >
@@ -802,21 +733,31 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                             width: `${progressPct}%`,
                             background: levelDone
                               ? 'linear-gradient(90deg, #10b981 0%, #34d399 100%)'
-                              : 'linear-gradient(90deg, #a855f7 0%, #ec4899 60%, #fbbf24 100%)'
+                              : 'linear-gradient(90deg, #f472b6 0%, #a855f7 60%, #fbbf24 100%)'
                           }}
                         />
                       </div>
                     </div>
 
                     <span
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border font-display font-bold text-xs shrink-0 shadow-sm"
+                      className="px-2.5 py-1 rounded-full border font-display font-bold text-xs"
                       style={{
                         backgroundColor: 'var(--surface)',
                         borderColor: 'var(--surface-border)',
                         color: 'var(--text-primary)'
                       }}
                     >
-                      <span>{isExpanded ? 'Ocultar' : `Ver ${level.lessons.length} clases`}</span>
+                      {completedInLevel}/{level.lessons.length}
+                    </span>
+
+                    <span
+                      className="w-9 h-9 rounded-full border flex items-center justify-center"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--surface-border)',
+                        color: 'var(--text-primary)'
+                      }}
+                    >
                       <ChevronDown
                         className={`w-4 h-4 transition-transform duration-200 ${
                           isExpanded ? 'rotate-180' : ''
@@ -826,9 +767,9 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                   </div>
                 </button>
 
-                {/* Lessons Grid (Expanded Only) */}
+                {/* Art-First Sketchbook Lessons Grid (Expanded Only) */}
                 {isExpanded && (
-                  <div className="p-4 sm:p-6 animate-fade-soft">
+                  <div className="p-4 sm:p-5 animate-fade-soft">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       {level.lessons.map((lesson) => {
                         const prog = profile.progress[lesson.id];
@@ -839,85 +780,54 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                             key={lesson.id}
                             type="button"
                             onClick={() => setActiveLesson(lesson)}
-                            className="btn-tactile group text-left rounded-2xl border-2 overflow-hidden flex flex-col transition-all hover:scale-[1.01]"
+                            className="btn-tactile group text-left rounded-[1.5rem] border-2 overflow-hidden flex flex-col transition-all hover:-translate-y-1"
                             style={{
                               backgroundColor: 'var(--surface-muted)',
                               borderColor: isCompleted
-                                ? 'rgba(16, 185, 129, 0.5)'
+                                ? 'rgba(251, 191, 36, 0.5)'
                                 : 'var(--surface-border)'
                             }}
                           >
-                            {/* Live miniature paper SVG preview of the finished drawing */}
+                            {/* Live miniature warm parchment SVG preview */}
                             <div
-                              className="relative h-48 w-full bg-[#fffdf8] p-2 overflow-hidden border-b"
+                              className="relative h-48 w-full bg-[#fffaf2] p-2 overflow-hidden border-b"
                               style={{ borderColor: 'var(--surface-border)' }}
                             >
                               <DrawingStageSvg
                                 lesson={lesson}
                                 currentStep={lesson.steps.length - 1}
                                 preview
-                                className="group-hover:scale-[1.03] transition-transform duration-200"
+                                className="group-hover:scale-[1.03] transition-transform duration-300"
                               />
-                              <div className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-[#231642]/85 text-[#faf5ff] border border-purple-300/30 text-[11px] font-display font-bold shadow-sm">
-                                Clase {lesson.order}
-                              </div>
-                              <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#231642]/75 text-[#f3e8ff] border border-purple-300/25 text-[10px] font-bold shadow-sm">
-                                {lesson.steps.length} pasos
-                              </div>
+                              <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full storybook-glass border text-white text-[11px] font-display font-bold shadow-sm">
+                                #{lesson.order}
+                              </span>
+                              {isCompleted && (
+                                <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full storybook-glass border flex items-center gap-0.5 shadow-sm">
+                                  {[1, 2, 3].map((n) => (
+                                    <Star
+                                      key={n}
+                                      className={`w-3 h-3 ${
+                                        n <= (prog?.stars ?? 0)
+                                          ? 'fill-amber-400 text-amber-400'
+                                          : 'text-white/30'
+                                      }`}
+                                    />
+                                  ))}
+                                </div>
+                              )}
                             </div>
 
                             <div
-                              className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3"
+                              className="p-3.5 flex items-center justify-between gap-2.5"
                               style={{ backgroundColor: 'var(--surface)' }}
                             >
-                              <div>
-                                <h3 className="font-display font-bold text-sm sm:text-base leading-snug">
-                                  {lesson.emoji} {lesson.title}
-                                </h3>
-                                <p
-                                  className="text-xs font-semibold mt-1 leading-relaxed line-clamp-2"
-                                  style={{ color: 'var(--text-secondary)' }}
-                                >
-                                  {lesson.subtitle}
-                                </p>
-                              </div>
-
-                              <div
-                                className="flex items-center justify-between gap-2 pt-2.5 border-t"
-                                style={{ borderColor: 'var(--surface-border)' }}
-                              >
-                                <span
-                                  className="text-[11px] font-bold truncate"
-                                  style={{ color: 'var(--text-secondary)' }}
-                                >
-                                  {lesson.difficulty} · ~{lesson.durationMinutes} min
-                                </span>
-
-                                {isCompleted ? (
-                                  <div className="flex items-center gap-0.5 shrink-0">
-                                    {[1, 2, 3].map((n) => (
-                                      <Star
-                                        key={n}
-                                        className={`w-4 h-4 ${
-                                          n <= (prog?.stars ?? 0)
-                                            ? 'fill-amber-400 text-amber-400'
-                                            : 'opacity-25'
-                                        }`}
-                                      />
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <span
-                                    className="px-2.5 py-1 rounded-xl font-display font-bold text-xs shrink-0 group-hover:translate-x-0.5 transition-transform"
-                                    style={{
-                                      backgroundColor: 'var(--pill-bg)',
-                                      color: 'var(--pill-text)'
-                                    }}
-                                  >
-                                    Dibujar →
-                                  </span>
-                                )}
-                              </div>
+                              <h3 className="font-display font-bold text-sm sm:text-base leading-snug line-clamp-2 min-w-0">
+                                {lesson.emoji} {lesson.title}
+                              </h3>
+                              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-pink-500 via-rose-500 to-amber-500 text-white flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                                <Play className="w-3.5 h-3.5 fill-white translate-x-0.5" />
+                              </span>
                             </div>
                           </button>
                         );
@@ -931,7 +841,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
         </div>
       </main>
 
-      {/* Paper Drawing Portfolio Modal ("Mi Carpeta") */}
+      {/* Paper Drawing Portfolio Modal ("Mi Galería") with Fairytale Illustrated Header */}
       {portfolioOpen && (
         <div
           className="fixed inset-0 z-50 bg-[#0d061c]/75 backdrop-blur-sm flex items-center justify-center p-4"
@@ -939,40 +849,34 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="surface-card w-full max-w-3xl max-h-[88vh] flex flex-col rounded-3xl border-2 shadow-2xl overflow-hidden"
+            className="storybook-card w-full max-w-3xl max-h-[88vh] flex flex-col rounded-[2rem] border-2 storybook-banner shadow-2xl overflow-hidden animate-pop-bounce"
             style={{
               backgroundColor: 'var(--surface)',
-              borderColor: 'var(--surface-border)',
               color: 'var(--text-primary)'
             }}
           >
-            <div
-              className="px-5 sm:px-6 py-4 border-b flex flex-wrap items-center justify-between gap-3"
-              style={{
-                backgroundColor: 'var(--surface-muted)',
-                borderColor: 'var(--surface-border)'
-              }}
+            <div className="relative overflow-hidden px-5 sm:px-6 py-4 border-b flex flex-wrap items-center justify-between gap-3"
+              style={{ borderColor: 'var(--surface-border)' }}
             >
-              <div>
-                <h2 className="font-display font-bold text-xl flex items-center gap-2">
-                  <span>📸</span> Carpeta en papel de {studentName}
+              <img
+                src="./images/dibujo/galeria.webp"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center opacity-55"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#170c2e]/90 via-[#1b0f35]/72 to-[#170c2e]/85"
+              />
+              <div className="relative z-10">
+                <h2 className="font-display font-bold text-xl sm:text-2xl text-white drop-shadow flex items-center gap-2">
+                  <span>🖼️</span> Galería de {studentName}
                 </h2>
-                <p
-                  className="text-xs font-semibold mt-0.5"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  Fotos de tus dibujos reales hechos en cuaderno ({profile.photos.length})
-                </p>
+                <span className="text-xs font-display font-bold text-pink-200/95">
+                  {profile.photos.length} {profile.photos.length === 1 ? 'obra' : 'obras'}
+                </span>
               </div>
-              <div className="flex items-center gap-2">
-                <input
-                  ref={freePhotoInputRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={handleUploadFreePhoto}
-                  className="hidden"
-                />
+              <div className="relative z-10 flex items-center gap-2">
                 <button
                   type="button"
                   disabled={uploadBusy}
@@ -980,18 +884,13 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                   className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-xs sm:text-sm shadow-tactile-lila disabled:opacity-60"
                 >
                   <Camera className="w-4 h-4" />
-                  <span>{uploadBusy ? 'Guardando...' : 'Sacar foto nueva'}</span>
+                  <span>{uploadBusy ? 'Guardando...' : 'Sacar foto'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPortfolioOpen(false)}
-                  className="btn-tactile p-2 rounded-2xl border"
-                  style={{
-                    backgroundColor: 'var(--surface)',
-                    borderColor: 'var(--surface-border)',
-                    color: 'var(--text-primary)'
-                  }}
-                  aria-label="Cerrar carpeta"
+                  className="btn-tactile p-2 rounded-2xl storybook-glass border text-white"
+                  aria-label="Cerrar galería"
                 >
                   <X className="w-5 h-5" />
                 </button>

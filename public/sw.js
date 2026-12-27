@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oli-academia-v8';
+const CACHE_NAME = 'oli-academia-v9';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -15,7 +15,11 @@ self.addEventListener('install', (event) => {
         './images/hub/dibujo.webp',
         './images/hub/matematicas.webp',
         './images/hub/espacio.webp',
-        './images/hub/refugio.webp'
+        './images/hub/refugio.webp',
+        './images/piano/academia.webp',
+        './images/piano/libre.webp',
+        './images/piano/juego.webp',
+        './images/dibujo/galeria.webp'
       ])
     )
   );

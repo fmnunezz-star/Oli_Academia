@@ -1,16 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Award,
   CheckCircle2,
   ChevronDown,
   Flame,
   Gamepad2,
-  Gift,
   GraduationCap,
-  Heart,
   Mic,
   Music,
+  Palette,
   Play,
   Plus,
   Search,
@@ -24,7 +22,7 @@ import type { ModuleProps } from '../../core/types';
 import { MicStatus, micListener } from './audio/micListener';
 import { pianoSynth } from './audio/pianoSynth';
 import { ALL_LESSONS, COURSES, getNextLesson } from './data/curriculum';
-import { CAT_MAP, ECONOMY, pickGreetingPhrase } from './data/rewardsCatalog';
+import { CAT_MAP, ECONOMY } from './data/rewardsCatalog';
 import {
   addCustomSong,
   canAffordAnyLockedItem,
@@ -599,40 +597,45 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
     );
   }
 
-  // HOME DASHBOARD ("Mundo Michi Pastel" — Theme-aware across all 5 themes!)
+  // HOME DASHBOARD — Enchanted Fairytale Conservatory matching AcademyHub
+  const dailyRingRadius = 15;
+  const dailyRingCirc = 2 * Math.PI * dailyRingRadius;
+  const dailyRingOffset = dailyRingCirc * (1 - Math.max(0, Math.min(1, dailyPct / 100)));
+
   return (
     <div
       className="min-h-screen flex flex-col bg-michi-pattern"
       style={{ color: 'var(--text-primary)' }}
     >
-      {/* Top Navbar */}
+      {/* Top Sticky Navbar — Ultra Clean matching AcademyHub */}
       <header
-        className="sticky top-0 z-30 backdrop-blur-xl border-b px-4 sm:px-8 py-3 shadow-sm"
+        className="sticky top-0 z-30 backdrop-blur-xl border-b px-4 sm:px-8 py-2.5 shadow-sm"
         style={{
           backgroundColor: 'var(--surface-translucent)',
           borderColor: 'var(--surface-border)'
         }}
       >
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
-          {/* Back to Academia + Logo with mini CatMascot */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-2.5">
+          {/* Back to Academia + Compact Logo */}
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             {onBackToAcademy && (
               <button
                 type="button"
                 onClick={handleExitToAcademy}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-2xl border font-extrabold text-xs sm:text-sm transition-all hover:scale-105"
+                className="btn-tactile flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border font-display font-bold text-xs sm:text-sm shrink-0"
                 style={{
                   backgroundColor: 'var(--surface)',
                   borderColor: 'var(--surface-border)',
                   color: 'var(--text-primary)'
                 }}
-                title="Volver a Oli Academia"
+                title="Volver al inicio"
+                aria-label="Volver a Oli Academia"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span className="hidden sm:inline">Academia</span>
+                <span className="hidden sm:inline">Inicio</span>
               </button>
             )}
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-400 via-fuchsia-400 to-pink-400 flex items-center justify-center shadow-tactile-lila border-2 border-white/70 overflow-visible">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-purple-400 via-fuchsia-400 to-pink-400 flex items-center justify-center shadow-tactile-lila border-2 border-white/70 overflow-visible shrink-0">
               <CatMascot
                 catId={rewards.equippedCatId}
                 accessories={rewards.equippedAccessories}
@@ -641,99 +644,88 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                 label={`Logo ${equippedCat.name}`}
               />
             </div>
-            <div>
-              <div className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-none">
-                Simply{' '}
-                <span className="bg-gradient-to-r from-purple-500 via-fuchsia-400 to-pink-500 bg-clip-text text-transparent">
-                  {profile.settings.studentName}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-display font-bold text-lg sm:text-2xl tracking-tight leading-none truncate">
+                Oli{' '}
+                <span className="bg-gradient-to-r from-purple-400 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent">
+                  Piano
                 </span>
-              </div>
-              <div
-                className="text-xs font-bold mt-0.5"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                🐾 Piano mágico con {equippedCat.name}
-              </div>
+              </span>
+              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
             </div>
           </div>
 
-          {/* Stats + Refugio Pescaditos + Mic + Settings */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Pescaditos / Refugio CTA */}
+          {/* Compact Icon + Number Pills */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => openRewards('cats')}
-              className="btn-tactile relative flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-xs sm:text-sm shadow-tactile-lila"
-              title="Abrir El Refugio de Gatitos"
+              className="btn-tactile relative flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm shadow-tactile-lila"
+              title="Refugio de Gatitos"
+              aria-label={`${rewards.coins} pescaditos · Refugio`}
             >
-              <span>🐟 {rewards.coins}</span>
-              <span className="hidden md:inline text-white/95">· Refugio</span>
+              <span>🐟</span>
+              <span>{rewards.coins}</span>
               {canAffordNewItem && (
                 <span
                   className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-amber-300 border-2 border-white flex items-center justify-center text-[9px] shadow animate-pulse-soft"
-                  title="¡Te alcanza para un premio nuevo!"
+                  aria-hidden="true"
                 >
                   ✨
                 </span>
               )}
             </button>
 
-            {/* Estrellas & Medallas */}
             <button
               type="button"
               onClick={() => openRewards('badges')}
-              className="btn-tactile flex items-center gap-1.5 px-3 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm"
+              className="btn-tactile flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border font-display font-bold text-sm"
               style={{
                 backgroundColor: 'var(--pill-bg)',
                 borderColor: 'var(--pill-border)',
                 color: 'var(--pill-text)'
               }}
-              title="Ver estrellas y medallas"
+              title="Estrellas y medallas"
+              aria-label={`${totalStars.earned} estrellas`}
             >
-              <Award className="w-4 h-4 text-amber-500" />
-              <span>⭐ {totalStars.earned}</span>
-              <span className="hidden lg:inline opacity-80">
-                · {unlockedBadgesCount}/{badges.length}
-              </span>
+              <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+              <span>{totalStars.earned}</span>
             </button>
 
-            {/* Racha diaria */}
             <div
-              className="hidden sm:flex items-center gap-1 px-3 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm"
+              className="hidden md:flex items-center gap-1 px-3 py-1.5 rounded-2xl border font-display font-bold text-sm"
               style={{
                 backgroundColor: 'var(--surface-muted)',
                 borderColor: 'var(--surface-border)',
                 color: 'var(--text-primary)'
               }}
+              title="Racha"
+              aria-label={`${profile.streakDays} días`}
             >
-              <Flame className="w-4 h-4 text-orange-500" />
-              <span>
-                {profile.streakDays} {profile.streakDays === 1 ? 'día' : 'días'}
-              </span>
+              <Flame className="w-4 h-4 text-orange-400" />
+              <span>{profile.streakDays}</span>
             </div>
 
-            {/* Micrófono */}
             <button
               type="button"
               onClick={() => setMicModalOpen(true)}
-              className={`btn-tactile px-3.5 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 border ${
+              className={`btn-tactile px-3 py-1.5 rounded-2xl font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 border ${
                 micStatus === 'listening'
                   ? 'bg-emerald-500 text-white border-emerald-700 shadow-sm'
-                  : 'bg-sky-500 hover:bg-sky-400 text-white border-sky-700 shadow-sm'
+                  : 'bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white border-indigo-700 shadow-sm'
               }`}
+              title={micStatus === 'listening' ? 'Micrófono activo' : 'Conectar micrófono'}
             >
               <Mic className="w-4 h-4" />
               <span className="hidden sm:inline">
-                {micStatus === 'listening' ? 'Micrófono Listo' : 'Conectar Micrófono'}
+                {micStatus === 'listening' ? 'Mic Listo' : 'Mic'}
               </span>
-              <span className="sm:hidden">{micStatus === 'listening' ? 'Mic OK' : 'Mic'}</span>
             </button>
 
-            {/* Ajustes */}
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="btn-tactile p-2.5 rounded-2xl border"
+              className="btn-tactile p-2 rounded-2xl border"
               style={{
                 backgroundColor: 'var(--surface)',
                 borderColor: 'var(--surface-border)',
@@ -742,274 +734,180 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
               aria-label="Ajustes"
               title="Ajustes y temas"
             >
-              <Settings className="w-5 h-5" />
+              <Settings className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-5 space-y-6">
-        {/* TOP HERO: Interactive Cat Companion + Misión Diaria Suave */}
-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Cat Companion Greeting Card */}
+      {/* Main Content — Fairytale Visual-First Layout */}
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-8 py-5 sm:py-6 space-y-6 pb-12">
+        {/* Illustrated Enchanted Piano Room Banner */}
+        <section
+          aria-label="Salón de Piano"
+          className="relative overflow-hidden rounded-[2rem] border-2 storybook-banner min-h-[152px] sm:min-h-[172px] flex flex-col sm:flex-row items-center justify-between gap-4 px-5 sm:px-7 py-4"
+        >
+          <img
+            src="./images/hub/piano.webp"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center scale-[1.03]"
+          />
           <div
-            className="lg:col-span-2 surface-card relative overflow-hidden rounded-3xl border-2 p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4"
-            style={{
-              backgroundColor: 'var(--surface)',
-              borderColor: 'var(--surface-border)'
-            }}
-          >
-            <div className="relative shrink-0 flex flex-col items-center">
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#140928]/92 via-[#190d34]/62 to-[#140928]/82"
+          />
+
+          {/* Interactive Cat + Short Fairytale Greeting */}
+          <div className="relative z-10 flex items-center gap-4">
+            <div className="relative shrink-0">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-1 rounded-full bg-amber-300/25 blur-xl"
+              />
               <CatMascot
                 catId={rewards.equippedCatId}
                 accessories={rewards.equippedAccessories}
                 mood={pettedRecently ? 'happy' : 'idle'}
-                size="lg"
+                size="md"
                 interactive
                 onPet={handlePetCat}
                 label={`Acariciar a ${equippedCat.name}`}
               />
-              <span
-                className="mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-display font-bold border"
-                style={{
-                  backgroundColor: 'var(--pill-bg)',
-                  borderColor: 'var(--pill-border)',
-                  color: 'var(--pill-text)'
-                }}
-              >
-                {equippedCat.emoji} {equippedCat.name}
-              </span>
             </div>
 
-            <div className="flex-1 text-center sm:text-left min-w-0 space-y-3">
-              {/* Cute Speech Bubble */}
-              <div
-                className="relative rounded-2xl px-4 py-3 border"
-                style={{
-                  backgroundColor: 'var(--surface-muted)',
-                  borderColor: 'var(--surface-border)'
-                }}
-              >
-                <p className="font-display font-semibold text-base sm:text-lg leading-snug">
-                  {pettedRecently
-                    ? `¡Prrr~ 💖 ¡Gracias por las caricias, ${profile.settings.studentName}!`
-                    : pickGreetingPhrase(profile.settings.studentName, greetingSeed)}
-                </p>
-                <p
-                  className="text-xs font-semibold mt-1"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  Tocá a {equippedCat.name} para hacerle mimos o visitá el Refugio para vestirla.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <button
-                  type="button"
-                  onClick={() => openRewards('cats')}
-                  className="btn-tactile px-4 py-2 rounded-2xl bg-gradient-to-r from-purple-500 to-fuchsia-500 hover:from-purple-400 hover:to-fuchsia-400 text-white border-purple-700 font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-tactile-lila"
-                >
-                  <Gift className="w-4 h-4" />
-                  Refugio de Gatitos
-                  {canAffordNewItem && (
-                    <span className="ml-1 px-1.5 py-0.5 rounded-full bg-amber-300 text-purple-950 text-[10px] font-black">
-                      ¡Nuevo!
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openRewards('wardrobe')}
-                  className="btn-tactile px-3.5 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm flex items-center gap-1.5"
-                  style={{
-                    backgroundColor: 'var(--pill-bg)',
-                    borderColor: 'var(--pill-border)',
-                    color: 'var(--pill-text)'
-                  }}
-                >
-                  <Heart className="w-3.5 h-3.5 text-pink-500" />
-                  Vestidor y Temas
-                </button>
-              </div>
+            <div className="text-left">
+              <h1 className="font-display font-bold text-2xl sm:text-3xl tracking-tight text-white drop-shadow-[0_2px_10px_rgba(12,4,28,0.85)]">
+                {pettedRecently ? '¡Prrr~ 💖' : `¡A tocar, ${profile.settings.studentName}!`}
+              </h1>
+              <span className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full storybook-glass border text-white/95 text-xs font-display font-bold">
+                <span>{equippedCat.emoji}</span>
+                <span>{equippedCat.name}</span>
+              </span>
             </div>
           </div>
 
-          {/* Gentle Daily Mission Card */}
-          <div
-            className="surface-card rounded-3xl border-2 p-4 sm:p-5 flex flex-col justify-between gap-3"
-            style={{
-              backgroundColor: 'var(--surface)',
-              borderColor: 'var(--surface-border)'
-            }}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-display font-bold border"
-                  style={{
-                    backgroundColor: rewards.dailyGoal.claimed
-                      ? 'var(--badge-mint-bg)'
-                      : 'var(--pill-bg)',
-                    borderColor: rewards.dailyGoal.claimed
-                      ? 'var(--badge-mint-border)'
-                      : 'var(--pill-border)',
-                    color: rewards.dailyGoal.claimed ? 'var(--badge-mint-text)' : 'var(--pill-text)'
-                  }}
-                >
-                  {rewards.dailyGoal.claimed ? '🎉 ¡Completada!' : '🌟 Misión del Día'}
-                </span>
-                <h2 className="font-display font-bold text-base sm:text-lg mt-1.5 leading-tight">
-                  {rewards.dailyGoal.claimed
-                    ? `¡Qué orgullo, ${profile.settings.studentName}!`
-                    : 'Un ratito de música hoy'}
-                </h2>
+          {/* Right: Compact Starlit Daily Mission Ring + Refugio Shortcuts */}
+          <div className="relative z-10 flex flex-wrap items-center justify-center sm:justify-end gap-2.5">
+            <div
+              className="flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-2xl storybook-glass border text-white shadow-lg"
+              title={
+                rewards.dailyGoal.claimed
+                  ? '¡Misión diaria completada!'
+                  : `Misión diaria: ${dailyPct}% (+${ECONOMY.DAILY_GOAL_BONUS} pescaditos)`
+              }
+            >
+              <svg className="w-9 h-9 -rotate-90 shrink-0" viewBox="0 0 36 36" aria-hidden="true">
+                <circle
+                  cx="18"
+                  cy="18"
+                  r={dailyRingRadius}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.2)"
+                  strokeWidth="3.2"
+                />
+                <circle
+                  cx="18"
+                  cy="18"
+                  r={dailyRingRadius}
+                  fill="none"
+                  stroke={rewards.dailyGoal.claimed ? '#34d399' : '#fbbf24'}
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                  strokeDasharray={dailyRingCirc}
+                  strokeDashoffset={dailyRingOffset}
+                  className="transition-all duration-500"
+                />
+                <g transform="rotate(90 18 18)">
+                  <text
+                    x="18"
+                    y="21.5"
+                    textAnchor="middle"
+                    fontSize="11"
+                    fill="#fef3c7"
+                  >
+                    {rewards.dailyGoal.claimed ? '✓' : '★'}
+                  </text>
+                </g>
+              </svg>
+              <div className="leading-tight">
+                <div className="font-display font-bold text-xs text-amber-200">
+                  {rewards.dailyGoal.claimed ? '¡Listo!' : `+${ECONOMY.DAILY_GOAL_BONUS} 🐟`}
+                </div>
+                <div className="font-display font-bold text-[11px] text-white/85">
+                  {dailyPct}% hoy
+                </div>
               </div>
-              <span
-                className="px-2.5 py-1 rounded-xl border font-display font-bold text-xs shrink-0"
-                style={{
-                  backgroundColor: 'var(--badge-amber-bg)',
-                  borderColor: 'var(--badge-amber-border)',
-                  color: 'var(--badge-amber-text)'
-                }}
-              >
-                +{ECONOMY.DAILY_GOAL_BONUS} 🐟
-              </span>
             </div>
 
-            <div className="space-y-2">
-              <div
-                className="w-full h-3.5 rounded-full overflow-hidden border"
-                style={{
-                  backgroundColor: 'var(--surface-muted)',
-                  borderColor: 'var(--surface-border)'
-                }}
-              >
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${dailyPct}%`,
-                    background: rewards.dailyGoal.claimed
-                      ? 'linear-gradient(90deg, #10b981 0%, #34d399 100%)'
-                      : 'linear-gradient(90deg, #a855f7 0%, #ec4899 60%, #fbbf24 100%)'
-                  }}
+            <button
+              type="button"
+              onClick={() => openRewards('cats')}
+              className="btn-tactile relative flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm shadow-tactile-lila"
+            >
+              <span className="text-base leading-none">🐾</span>
+              <span>Refugio</span>
+              {canAffordNewItem && (
+                <span
+                  className="w-2.5 h-2.5 rounded-full bg-amber-300 ring-2 ring-white animate-pulse-soft"
+                  aria-hidden="true"
                 />
-              </div>
-              <div
-                className="flex items-center justify-between text-xs font-bold"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                <span>
-                  {rewards.dailyGoal.claimed
-                    ? '¡Ganaste tu cofre diario! 💖'
-                    : `🎵 ${rewards.dailyGoal.lessonsCompleted}/${ECONOMY.DAILY_GOAL_LESSONS_TARGET} canción · 🎹 ${Math.min(
-                        ECONOMY.DAILY_GOAL_NOTES_TARGET,
-                        rewards.dailyGoal.notesHit
-                      )}/${ECONOMY.DAILY_GOAL_NOTES_TARGET} notas`}
-                </span>
-                <span className="font-display font-bold">{dailyPct}%</span>
-              </div>
-            </div>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openRewards('wardrobe')}
+              className="btn-tactile p-2.5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white border border-white/30 border-b-white/20"
+              title="Vestidor y Temas"
+              aria-label="Vestidor y Temas"
+            >
+              <Palette className="w-4 h-4 text-pink-200" />
+            </button>
           </div>
         </section>
 
-        {/* TWO MAIN SECTIONS SELECTOR: ACADEMIA vs LIBRE */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 gap-3.5" aria-label="Elegir modo">
+        {/* TWO ILLUSTRATED FAIRYTALE PORTALS: ACADEMIA vs CANCIONERO */}
+        <section className="grid grid-cols-2 gap-4 sm:gap-5" aria-label="Elegir modo">
           <button
             type="button"
             onClick={() => setMainMode('academia')}
-            className={`btn-tactile relative overflow-hidden text-left p-5 rounded-3xl border-2 transition-all ${
+            aria-pressed={mainMode === 'academia'}
+            className={`group relative overflow-hidden rounded-[1.85rem] border-2 h-32 sm:h-40 text-left flex items-end transition-all duration-300 ${
               mainMode === 'academia'
-                ? 'bg-gradient-to-br from-purple-500 via-violet-500 to-fuchsia-500 border-purple-700 text-white shadow-tactile-lila'
-                : 'surface-card hover:scale-[1.01]'
+                ? 'border-amber-300/85 ring-2 ring-amber-300/35 shadow-xl scale-[1.01]'
+                : 'border-white/20 opacity-85 hover:opacity-100 hover:-translate-y-0.5'
             }`}
-            style={
-              mainMode === 'academia'
-                ? undefined
-                : {
-                    backgroundColor: 'var(--surface)',
-                    borderColor: 'var(--surface-border)',
-                    color: 'var(--text-primary)'
-                  }
-            }
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3.5">
-                <div
-                  className={`w-13 h-13 p-1.5 rounded-2xl flex items-center justify-center shrink-0 ${
-                    mainMode === 'academia' ? 'bg-white/25 backdrop-blur' : ''
-                  }`}
-                  style={
-                    mainMode === 'academia'
-                      ? undefined
-                      : {
-                          backgroundColor: 'var(--accent-primary-soft)',
-                          color: 'var(--accent-primary)'
-                        }
-                  }
-                >
-                  <CatMascot
-                    catId={rewards.equippedCatId}
-                    accessories={rewards.equippedAccessories}
-                    mood="teacher"
-                    size="xs"
-                    label="Academia"
-                  />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl sm:text-2xl font-display font-bold tracking-tight">
-                      ACADEMIA
-                    </span>
-                    {mainMode === 'academia' && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-white/25 text-white text-[10px] font-display font-bold uppercase">
-                        Activo
-                      </span>
-                    )}
-                  </div>
-                  <p
-                    className="text-xs sm:text-sm font-semibold mt-0.5"
-                    style={
-                      mainMode === 'academia'
-                        ? { color: 'rgba(255,255,255,0.92)' }
-                        : { color: 'var(--text-secondary)' }
-                    }
-                  >
-                    Paso a paso por niveles: teoría, postura, lectura y canciones
-                  </p>
+            <img
+              src="./images/piano/academia.webp"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+            />
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 transition-opacity ${
+                mainMode === 'academia'
+                  ? 'bg-gradient-to-t from-[#130826]/95 via-[#160a2e]/42 to-transparent'
+                  : 'bg-gradient-to-t from-[#130826]/95 via-[#160a2e]/62 to-[#160a2e]/25'
+              }`}
+            />
+
+            {mainMode === 'academia' && (
+              <span className="absolute top-3 right-3 w-8 h-8 rounded-full bg-amber-300/95 text-[#2b1048] flex items-center justify-center shadow-lg">
+                <Sparkles className="w-4 h-4" />
+              </span>
+            )}
+
+            <div className="relative z-10 w-full px-4 sm:px-5 py-3.5 flex items-end justify-between gap-2 text-white">
+              <div className="min-w-0">
+                <div className="font-display font-bold text-lg sm:text-2xl tracking-tight leading-none drop-shadow-[0_2px_8px_rgba(10,4,24,0.9)]">
+                  ✨ Academia
                 </div>
               </div>
-            </div>
-            <div className="mt-3.5 flex flex-wrap items-center gap-2 text-[11px] font-extrabold">
-              <span
-                className={`px-2.5 py-1 rounded-full ${
-                  mainMode === 'academia' ? 'bg-black/15 text-white' : ''
-                }`}
-                style={
-                  mainMode === 'academia'
-                    ? undefined
-                    : {
-                        backgroundColor: 'var(--pill-bg)',
-                        color: 'var(--pill-text)'
-                      }
-                }
-              >
-                📖 {profile.completedTheoryIds.length}/{COURSES.length} clases de teoría
-              </span>
-              <span
-                className={`px-2.5 py-1 rounded-full ${
-                  mainMode === 'academia' ? 'bg-black/15 text-white' : ''
-                }`}
-                style={
-                  mainMode === 'academia'
-                    ? undefined
-                    : {
-                        backgroundColor: 'var(--pill-bg)',
-                        color: 'var(--pill-text)'
-                      }
-                }
-              >
-                🎹 {completedLessonsCount}/{ALL_LESSONS.length} lecciones
+              <span className="px-2.5 py-1 rounded-full storybook-glass border text-xs font-display font-bold text-amber-100 shrink-0">
+                {completedLessonsCount}/{ALL_LESSONS.length}
               </span>
             </div>
           </button>
@@ -1017,92 +915,42 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
           <button
             type="button"
             onClick={() => setMainMode('libre')}
-            className={`btn-tactile relative overflow-hidden text-left p-5 rounded-3xl border-2 transition-all ${
+            aria-pressed={mainMode === 'libre'}
+            className={`group relative overflow-hidden rounded-[1.85rem] border-2 h-32 sm:h-40 text-left flex items-end transition-all duration-300 ${
               mainMode === 'libre'
-                ? 'bg-gradient-to-br from-pink-500 via-fuchsia-500 to-purple-500 border-pink-700 text-white shadow-tactile-pink'
-                : 'surface-card hover:scale-[1.01]'
+                ? 'border-pink-300/85 ring-2 ring-pink-300/35 shadow-xl scale-[1.01]'
+                : 'border-white/20 opacity-85 hover:opacity-100 hover:-translate-y-0.5'
             }`}
-            style={
-              mainMode === 'libre'
-                ? undefined
-                : {
-                    backgroundColor: 'var(--surface)',
-                    borderColor: 'var(--surface-border)',
-                    color: 'var(--text-primary)'
-                  }
-            }
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3.5">
-                <div
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                    mainMode === 'libre' ? 'bg-white/25 text-white backdrop-blur' : ''
-                  }`}
-                  style={
-                    mainMode === 'libre'
-                      ? undefined
-                      : {
-                          backgroundColor: 'var(--accent-secondary-soft)',
-                          color: 'var(--accent-secondary)'
-                        }
-                  }
-                >
-                  <Music className="w-7 h-7" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl sm:text-2xl font-display font-bold tracking-tight">
-                      LIBRE
-                    </span>
-                    {mainMode === 'libre' && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-white/25 text-white text-[10px] font-display font-bold uppercase">
-                        Activo
-                      </span>
-                    )}
-                  </div>
-                  <p
-                    className="text-xs sm:text-sm font-semibold mt-0.5"
-                    style={
-                      mainMode === 'libre'
-                        ? { color: 'rgba(255,255,255,0.92)' }
-                        : { color: 'var(--text-secondary)' }
-                    }
-                  >
-                    Cancionero completo con tus temas favoritos + Piano Libre y MIDI
-                  </p>
+            <img
+              src="./images/piano/libre.webp"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+            />
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 transition-opacity ${
+                mainMode === 'libre'
+                  ? 'bg-gradient-to-t from-[#130826]/95 via-[#160a2e]/42 to-transparent'
+                  : 'bg-gradient-to-t from-[#130826]/95 via-[#160a2e]/62 to-[#160a2e]/25'
+              }`}
+            />
+
+            {mainMode === 'libre' && (
+              <span className="absolute top-3 right-3 w-8 h-8 rounded-full bg-pink-300/95 text-[#2b1048] flex items-center justify-center shadow-lg">
+                <Music className="w-4 h-4" />
+              </span>
+            )}
+
+            <div className="relative z-10 w-full px-4 sm:px-5 py-3.5 flex items-end justify-between gap-2 text-white">
+              <div className="min-w-0">
+                <div className="font-display font-bold text-lg sm:text-2xl tracking-tight leading-none drop-shadow-[0_2px_8px_rgba(10,4,24,0.9)]">
+                  🎶 Cancionero
                 </div>
               </div>
-            </div>
-            <div className="mt-3.5 flex flex-wrap items-center gap-2 text-[11px] font-extrabold">
-              <span
-                className={`px-2.5 py-1 rounded-full ${
-                  mainMode === 'libre' ? 'bg-black/15 text-white' : ''
-                }`}
-                style={
-                  mainMode === 'libre'
-                    ? undefined
-                    : {
-                        backgroundColor: 'var(--pill-bg)',
-                        color: 'var(--pill-text)'
-                      }
-                }
-              >
-                🎵 {SONGBOOK_ENTRIES.length} canciones · 3 niveles
-              </span>
-              <span
-                className={`px-2.5 py-1 rounded-full ${
-                  mainMode === 'libre' ? 'bg-black/15 text-white' : ''
-                }`}
-                style={
-                  mainMode === 'libre'
-                    ? undefined
-                    : {
-                        backgroundColor: 'var(--pill-bg)',
-                        color: 'var(--pill-text)'
-                      }
-                }
-              >
-                🌊 River Flows · 🎻 Danse Macabre · 🎹 Piano Libre
+              <span className="px-2.5 py-1 rounded-full storybook-glass border text-xs font-display font-bold text-pink-100 shrink-0">
+                {SONGBOOK_ENTRIES.length} 🎵
               </span>
             </div>
           </button>
@@ -1112,42 +960,33 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
         {/* MODE 1: ACADEMIA (GUIDED LEVELS + THEORY CLASSES + NOTE GAME) */}
         {/* ============================================================ */}
         {mainMode === 'academia' && (
-          <div className="space-y-6 pb-10">
-            {/* Teacher Guided Next Step Banner + Side Tools */}
-            <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div
-                className="lg:col-span-2 surface-card relative overflow-hidden rounded-3xl border-2 p-5 sm:p-6 flex flex-col justify-between gap-4"
-                style={{
-                  backgroundColor: 'var(--surface)',
-                  borderColor: 'var(--surface-border)'
-                }}
-              >
-                <div className="flex items-start justify-between gap-4">
+          <div className="space-y-6 pb-8">
+            {/* Next Adventure + Illustrated Note Game Portal */}
+            <section className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
+              {/* Featured Next Step — Enchanted Storybook Card */}
+              <div className="lg:col-span-2 relative overflow-hidden rounded-[2rem] border-2 storybook-banner p-5 sm:p-6 flex flex-col justify-between gap-4 min-h-[172px]">
+                <img
+                  src="./images/piano/academia.webp"
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center opacity-45 scale-[1.03]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#170c2e]/95 via-[#211143]/85 to-[#170c2e]/75"
+                />
+
+                <div className="relative z-10 flex items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <span
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-display font-bold"
-                      style={{
-                        backgroundColor: 'var(--pill-bg)',
-                        borderColor: 'var(--pill-border)',
-                        color: 'var(--pill-text)'
-                      }}
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      Profe {equippedCat.name} · Siguiente paso en {recommendedCourse.title}
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full storybook-glass border text-xs font-display font-bold text-amber-200">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      Nivel {recommendedCourse.order} · Próxima clase
                     </span>
-                    <h1 className="font-display font-bold text-xl sm:text-2xl mt-3 leading-tight">
+                    <h2 className="font-display font-bold text-xl sm:text-2xl mt-2.5 leading-tight text-white drop-shadow">
                       {needsRecommendedTheory
-                        ? `🎹 Teoría en el Piano · Nivel ${recommendedCourse.order}`
+                        ? `🎹 Teoría · Nivel ${recommendedCourse.order}`
                         : `${recommendedLesson.emoji ?? '🎹'} ${recommendedLesson.title}`}
-                    </h1>
-                    <p
-                      className="text-sm mt-1.5 max-w-xl font-semibold"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      {needsRecommendedTheory
-                        ? `Practicá directo en el piano (+${ECONOMY.THEORY_FIRST_COMPLETE_COINS} 🐟).`
-                        : recommendedLesson.description}
-                    </p>
+                    </h2>
                   </div>
 
                   <div className="hidden sm:block shrink-0">
@@ -1155,35 +994,30 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                       catId={rewards.equippedCatId}
                       accessories={rewards.equippedAccessories}
                       mood="teacher"
-                      size="md"
+                      size="sm"
                       label={`Profe ${equippedCat.name}`}
                     />
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative z-10 flex flex-wrap items-center gap-2.5">
                   {needsRecommendedTheory ? (
                     <>
                       <button
                         type="button"
                         onClick={() => setActiveTheoryCourseId(recommendedCourse.id)}
-                        className="btn-tactile px-5 py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-fuchsia-500 hover:from-purple-400 hover:to-fuchsia-400 text-white border-purple-700 font-display font-bold text-sm sm:text-base shadow-tactile-lila flex items-center gap-2"
+                        className="btn-tactile px-5 py-2.5 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm sm:text-base shadow-tactile-lila flex items-center gap-2"
                       >
                         <Play className="w-5 h-5 fill-white" />
-                        Practicar Teoría
+                        <span>Practicar Teoría</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => openLesson(recommendedLesson, 'wait')}
-                        className="btn-tactile px-4 py-3 rounded-2xl border font-display font-bold text-sm flex items-center gap-2"
-                        style={{
-                          backgroundColor: 'var(--surface-muted)',
-                          borderColor: 'var(--surface-border)',
-                          color: 'var(--text-primary)'
-                        }}
+                        className="btn-tactile px-4 py-2.5 rounded-2xl storybook-glass border text-white/95 hover:bg-white/20 font-display font-bold text-sm flex items-center gap-2"
                       >
-                        <Music className="w-4 h-4" />
-                        Ir a canciones
+                        <Music className="w-4 h-4 text-pink-300" />
+                        <span>Canciones</span>
                       </button>
                     </>
                   ) : (
@@ -1191,110 +1025,87 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                       <button
                         type="button"
                         onClick={() => openLesson(recommendedLesson, 'wait')}
-                        className="btn-tactile px-5 py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm sm:text-base shadow-tactile-lila flex items-center gap-2"
+                        className="btn-tactile px-5 py-2.5 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm sm:text-base shadow-tactile-lila flex items-center gap-2"
                       >
                         <Play className="w-5 h-5 fill-white" />
-                        Continuar Lección
+                        <span>Tocar ahora</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setActiveTheoryCourseId(recommendedCourse.id)}
-                        className="btn-tactile px-4 py-3 rounded-2xl border font-display font-bold text-sm flex items-center gap-2"
-                        style={{
-                          backgroundColor: 'var(--pill-bg)',
-                          borderColor: 'var(--pill-border)',
-                          color: 'var(--pill-text)'
-                        }}
+                        className="btn-tactile px-4 py-2.5 rounded-2xl storybook-glass border text-white/95 hover:bg-white/20 font-display font-bold text-sm flex items-center gap-2"
                       >
-                        <Music className="w-4 h-4" />
-                        Practicar Teoría
+                        <GraduationCap className="w-4 h-4 text-amber-300" />
+                        <span>Teoría</span>
                       </button>
                     </>
                   )}
                 </div>
               </div>
 
-              {/* Side Academia Tools: Note Reading Game + Medallas */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    pianoSynth.unlock();
-                    ensureMicActiveOnGesture();
-                    setScreen('game');
-                  }}
-                  className="btn-tactile surface-card p-4 rounded-3xl border-2 text-left flex items-center gap-3.5 transition-all group hover:scale-[1.01]"
-                  style={{
-                    backgroundColor: 'var(--surface)',
-                    borderColor: 'var(--surface-border)'
-                  }}
-                >
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
-                    <Gamepad2 className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <div className="font-display font-bold text-sm sm:text-base">
-                      Juego: ¿Dónde está la nota?
-                    </div>
-                    <div
-                      className="text-xs font-semibold"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      Entrená lectura y ganá 🐟 · Récord {profile.gameBestScore} pts
-                    </div>
-                  </div>
-                </button>
+              {/* Illustrated "Atrapa la Nota" Mini-Game Poster Card */}
+              <button
+                type="button"
+                onClick={() => {
+                  pianoSynth.unlock();
+                  ensureMicActiveOnGesture();
+                  setScreen('game');
+                }}
+                className="group relative overflow-hidden rounded-[2rem] border-2 storybook-banner min-h-[172px] text-left flex flex-col justify-between p-4 sm:p-5 transition-all duration-300 hover:-translate-y-1 active:scale-[0.99]"
+              >
+                <img
+                  src="./images/piano/juego.webp"
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#160a2e]/90 via-[#160a2e]/28 to-[#160a2e]/20"
+                />
 
-                <button
-                  type="button"
-                  onClick={() => openRewards('badges')}
-                  className="btn-tactile surface-card p-4 rounded-3xl border-2 text-left flex items-center gap-3.5 transition-all group hover:scale-[1.01]"
-                  style={{
-                    backgroundColor: 'var(--surface)',
-                    borderColor: 'var(--surface-border)'
-                  }}
-                >
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
-                    <Award className="w-6 h-6" />
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full storybook-glass border text-[11px] font-display font-bold text-amber-200">
+                    <Gamepad2 className="w-3.5 h-3.5 text-amber-300" />
+                    <span>Juego</span>
+                  </span>
+                  {profile.gameBestScore > 0 && (
+                    <span className="px-2.5 py-1 rounded-full storybook-glass border text-[11px] font-display font-bold text-white">
+                      🏆 {profile.gameBestScore}
+                    </span>
+                  )}
+                </div>
+
+                <div className="relative z-10 flex items-end justify-between gap-3">
+                  <div className="font-display font-bold text-xl text-white drop-shadow leading-tight">
+                    Atrapa la Nota
                   </div>
-                  <div>
-                    <div className="font-display font-bold text-sm sm:text-base">
-                      Medallas y Premios de {profile.settings.studentName}
-                    </div>
-                    <div
-                      className="text-xs font-semibold"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      {unlockedBadgesCount}/{badges.length} medallas · ⭐ {totalStars.earned}/
-                      {totalStars.max}
-                    </div>
-                  </div>
-                </button>
-              </div>
+                  <span
+                    aria-hidden="true"
+                    className="btn-tactile w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-400 to-pink-500 border-orange-700 text-white flex items-center justify-center shrink-0 shadow-lg group-hover:scale-110 transition-transform"
+                  >
+                    <Play className="w-5 h-5 fill-white translate-x-0.5" />
+                  </span>
+                </div>
+              </button>
             </section>
 
-            {/* 6 Progressive Academy Levels (Collapsible Accordions) */}
+            {/* 10 Progressive Conservatory Chapters (Clean Storybook Accordions) */}
             <div className="space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                <div className="flex items-center gap-2">
-                  <h2 className="font-display font-bold text-base sm:text-lg">
-                    🎓 Niveles de la Academia
-                  </h2>
-                  <span
-                    className="px-2.5 py-0.5 rounded-full text-[11px] font-display font-bold border"
-                    style={{
-                      backgroundColor: 'var(--pill-bg)',
-                      borderColor: 'var(--pill-border)',
-                      color: 'var(--pill-text)'
-                    }}
+              <div className="flex items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-amber-400" />
+                  <h2
+                    className="font-display font-bold text-xs uppercase tracking-widest"
+                    style={{ color: 'var(--text-muted)' }}
                   >
-                    {COURSES.length} niveles · tocá uno para abrir
-                  </span>
+                    Capítulos ({COURSES.length})
+                  </h2>
                 </div>
                 <button
                   type="button"
                   onClick={handleToggleAllCourses}
-                  className="btn-tactile px-3 py-1.5 rounded-2xl border font-display font-bold text-xs flex items-center gap-1.5 transition-all hover:opacity-90"
+                  className="btn-tactile px-3 py-1.5 rounded-2xl border font-display font-bold text-xs flex items-center gap-1.5"
                   style={{
                     backgroundColor: 'var(--surface)',
                     borderColor: 'var(--surface-border)',
@@ -1306,7 +1117,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                       allCoursesExpanded ? 'rotate-180' : ''
                     }`}
                   />
-                  {allCoursesExpanded ? 'Cerrar todos' : 'Abrir todos'}
+                  <span>{allCoursesExpanded ? 'Cerrar' : 'Abrir todos'}</span>
                 </button>
               </div>
 
@@ -1329,57 +1140,45 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                 return (
                   <section
                     key={course.id}
-                    className="surface-card rounded-3xl border-2 overflow-hidden transition-all"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--surface-border)'
-                    }}
+                    className="storybook-card rounded-[1.75rem] border-2 overflow-hidden transition-all"
                   >
-                    {/* Clickable Collapsible Level Header */}
+                    {/* Clickable Storybook Chapter Header */}
                     <button
                       type="button"
                       onClick={() => toggleCourseExpanded(course.id)}
                       aria-expanded={isExpanded}
-                      className={`w-full text-left px-5 sm:px-6 py-4 bg-gradient-to-r ${course.gradient} flex flex-wrap items-center justify-between gap-3 text-white transition-all hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80`}
+                      className={`w-full text-left px-4 sm:px-6 py-3.5 sm:py-4 bg-gradient-to-r ${course.gradient} flex items-center justify-between gap-3 text-white transition-all hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-11 h-11 rounded-2xl bg-white/25 backdrop-blur flex items-center justify-center text-2xl shadow-sm shrink-0">
+                        <span className="w-11 h-11 rounded-2xl bg-white/22 backdrop-blur-md border border-white/30 flex items-center justify-center text-2xl shadow-sm shrink-0">
                           {course.badgeEmoji}
                         </span>
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-lg sm:text-xl font-display font-bold leading-tight drop-shadow-sm">
-                              {course.title}
-                            </h2>
-                            {theory && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/25 backdrop-blur-sm text-[10px] font-display font-bold text-white/95">
-                                {theoryDone ? '✓ Teoría lista' : '🎹 Teoría'}
-                              </span>
-                            )}
+                          <h3 className="text-base sm:text-xl font-display font-bold leading-tight drop-shadow-sm truncate">
+                            {course.title}
+                          </h3>
+                          <div className="mt-1 flex items-center gap-2">
+                            <div className="w-24 sm:w-32 h-2 rounded-full bg-black/25 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-amber-200 transition-all duration-500"
+                                style={{ width: `${progressPct}%` }}
+                              />
+                            </div>
+                            <span className="font-display font-bold text-[11px] text-white/90">
+                              {progressPct}%
+                            </span>
                           </div>
-                          <p className="text-xs sm:text-sm text-white/90 font-semibold">
-                            {course.description}
-                          </p>
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        {/* Visual progress bar inside level header */}
-                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/20 backdrop-blur-sm">
-                          <div className="w-16 sm:w-24 h-2 rounded-full bg-white/25 overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-white transition-all duration-500"
-                              style={{ width: `${progressPct}%` }}
-                            />
-                          </div>
-                          <span className="font-display font-bold text-xs">{progressPct}%</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="px-3 py-1 rounded-full bg-black/25 backdrop-blur-sm border border-white/15 font-display font-bold text-xs sm:text-sm flex items-center gap-1">
+                          <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+                          <span>
+                            {courseStars}/{maxCourseStars}
+                          </span>
                         </div>
-                        <div className="px-3 py-1.5 rounded-full bg-black/20 backdrop-blur-sm font-display font-bold text-xs sm:text-sm flex items-center gap-1.5">
-                          <Star className="w-4 h-4 fill-amber-300 text-amber-300" />
-                          {courseStars} / {maxCourseStars}
-                        </div>
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 backdrop-blur-sm font-display font-bold text-xs">
-                          <span>{isExpanded ? 'Ocultar' : `Ver ${totalItems} clases`}</span>
+                        <span className="w-9 h-9 rounded-full bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center">
                           <ChevronDown
                             className={`w-4 h-4 transition-transform duration-200 ${
                               isExpanded ? 'rotate-180' : ''
@@ -1390,25 +1189,25 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                     </button>
 
                     {isExpanded && (
-                      <div className="p-4 sm:p-5 space-y-4">
-                        {/* Interactive Piano Theory Card */}
+                      <div className="p-4 sm:p-5 space-y-4 animate-fade-soft">
+                        {/* Interactive Piano Theory Card — Ultra Clean */}
                         {theory && (
                           <button
                             type="button"
                             onClick={() => setActiveTheoryCourseId(course.id)}
-                            className="btn-tactile w-full p-4 rounded-2xl border-2 text-left flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 transition-all"
+                            className="btn-tactile w-full p-3.5 sm:p-4 rounded-2xl border-2 text-left flex items-center justify-between gap-3 transition-all"
                             style={{
                               backgroundColor: theoryDone
-                                ? 'rgba(16, 185, 129, 0.1)'
+                                ? 'rgba(16, 185, 129, 0.12)'
                                 : 'var(--surface-muted)',
                               borderColor: theoryDone
-                                ? 'rgba(16, 185, 129, 0.45)'
+                                ? 'rgba(52, 211, 153, 0.45)'
                                 : 'var(--pill-border)'
                             }}
                           >
-                            <div className="flex items-center gap-3.5 min-w-0">
+                            <div className="flex items-center gap-3 min-w-0">
                               <div
-                                className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border"
+                                className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border"
                                 style={{
                                   backgroundColor: 'var(--surface)',
                                   borderColor: 'var(--surface-border)'
@@ -1423,21 +1222,15 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                                 />
                               </div>
                               <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span
-                                    className="text-[11px] font-display font-bold uppercase tracking-wide flex items-center gap-1"
-                                    style={{ color: 'var(--accent-primary)' }}
-                                  >
-                                    <GraduationCap className="w-3.5 h-3.5" />
-                                    Teoría en el Piano · {theory.exercises.length} ejercicios
-                                  </span>
+                                <div className="flex items-center gap-2">
+                                  <h4 className="font-display font-bold text-sm sm:text-base truncate">
+                                    {theory.emoji} {theory.title}
+                                  </h4>
                                   {theoryDone ? (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-[var(--accent-mint)] text-[10px] font-black">
-                                      <CheckCircle2 className="w-3 h-3" /> Completada
-                                    </span>
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                                   ) : (
                                     <span
-                                      className="px-2 py-0.5 rounded-full border text-[10px] font-display font-bold"
+                                      className="px-2 py-0.5 rounded-full border text-[10px] font-display font-bold shrink-0"
                                       style={{
                                         backgroundColor: 'var(--badge-amber-bg)',
                                         borderColor: 'var(--badge-amber-border)',
@@ -1448,11 +1241,8 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                                     </span>
                                   )}
                                 </div>
-                                <h3 className="font-display font-bold text-sm sm:text-base mt-0.5">
-                                  {theory.emoji} {theory.title}
-                                </h3>
                                 <p
-                                  className="text-xs font-extrabold mt-0.5 tracking-wide"
+                                  className="text-xs font-extrabold mt-0.5 tracking-wide truncate"
                                   style={{ color: 'var(--text-secondary)' }}
                                 >
                                   {theory.symbolSummary}
@@ -1461,19 +1251,21 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                             </div>
 
                             <span
-                              className={`px-4 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm shrink-0 flex items-center gap-1.5 ${
+                              className={`w-10 h-10 sm:w-auto sm:px-4 sm:py-2 rounded-2xl font-display font-bold text-xs sm:text-sm shrink-0 flex items-center justify-center gap-1.5 ${
                                 theoryDone
                                   ? 'bg-emerald-500 text-white shadow-sm'
                                   : 'bg-gradient-to-r from-purple-500 to-fuchsia-500 text-white shadow-sm'
                               }`}
                             >
                               <Play className="w-4 h-4 fill-white" />
-                              {theoryDone ? 'Practicar' : 'Tocar'}
+                              <span className="hidden sm:inline">
+                                {theoryDone ? 'Repasar' : 'Teoría'}
+                              </span>
                             </span>
                           </button>
                         )}
 
-                        {/* Practical Lessons Grid */}
+                        {/* Practical Lessons Grid — Clean Storybook Cards */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                           {course.lessons.map((lesson, idx) => {
                             const prog = profile.progress[lesson.id];
@@ -1484,29 +1276,20 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                                 key={lesson.id}
                                 type="button"
                                 onClick={() => openLesson(lesson, 'wait')}
-                                className="btn-tactile group p-4 rounded-2xl border-2 text-left flex flex-col justify-between gap-3 transition-all hover:scale-[1.01]"
+                                className="btn-tactile group p-4 rounded-2xl border-2 text-left flex flex-col justify-between gap-3 transition-all hover:-translate-y-0.5"
                                 style={{
                                   backgroundColor: 'var(--surface-muted)',
-                                  borderColor: 'var(--surface-border)'
+                                  borderColor:
+                                    stars > 0
+                                      ? 'rgba(251, 191, 36, 0.42)'
+                                      : 'var(--surface-border)'
                                 }}
                               >
                                 <div>
-                                  <div className="flex items-center justify-between gap-2 mb-2">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-2xl">{lesson.emoji ?? '🎵'}</span>
-                                      <span
-                                        className="px-2 py-0.5 rounded-full text-[10px] font-display font-bold border"
-                                        style={{
-                                          backgroundColor: 'var(--pill-bg)',
-                                          borderColor: 'var(--pill-border)',
-                                          color: 'var(--pill-text)'
-                                        }}
-                                      >
-                                        {lesson.category === 'cancion'
-                                          ? `Práctica ${idx + 1}`
-                                          : `Lección ${idx + 1}`}
-                                      </span>
-                                    </div>
+                                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                                    <span className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-2xl">
+                                      {lesson.emoji ?? '🎵'}
+                                    </span>
                                     <div className="flex items-center gap-0.5">
                                       {[1, 2, 3].map((s) => (
                                         <Star
@@ -1514,26 +1297,20 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                                           className={`w-4 h-4 ${
                                             s <= stars
                                               ? 'text-amber-400 fill-amber-400'
-                                              : 'opacity-25'
+                                              : 'opacity-20'
                                           }`}
                                         />
                                       ))}
                                     </div>
                                   </div>
 
-                                  <h3 className="font-display font-bold text-sm sm:text-base transition-colors">
+                                  <h4 className="font-display font-bold text-sm sm:text-base leading-snug">
                                     {lesson.title}
-                                  </h3>
-                                  <p
-                                    className="text-xs font-semibold mt-0.5 line-clamp-2"
-                                    style={{ color: 'var(--text-secondary)' }}
-                                  >
-                                    {lesson.subtitle}
-                                  </p>
+                                  </h4>
                                 </div>
 
                                 <div
-                                  className="flex items-center justify-between text-[11px] font-bold pt-2 border-t"
+                                  className="flex items-center justify-between text-xs font-bold pt-2.5 border-t"
                                   style={{
                                     borderColor: 'var(--surface-border)',
                                     color: 'var(--text-secondary)'
@@ -1543,14 +1320,12 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                                     {lesson.handFocus === 'both'
                                       ? '👐 2 Manos'
                                       : lesson.handFocus === 'left'
-                                        ? '🤚 Izquierda'
-                                        : '✋ Derecha'}
+                                        ? '🤚 Izq'
+                                        : '✋ Der'}
+                                    {' · '}#{idx + 1}
                                   </span>
-                                  <span
-                                    className="font-display font-bold group-hover:translate-x-0.5 transition-transform"
-                                    style={{ color: 'var(--accent-primary)' }}
-                                  >
-                                    Tocar →
+                                  <span className="w-7 h-7 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 text-white flex items-center justify-center group-hover:scale-110 transition-transform">
+                                    <Play className="w-3.5 h-3.5 fill-white translate-x-0.5" />
                                   </span>
                                 </div>
                               </button>
@@ -1570,112 +1345,99 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
         {/* MODE 2: LIBRE (FULL SONGBOOK + PRACTICE + DEMO + MIDI + FREE) */}
         {/* ============================================================ */}
         {mainMode === 'libre' && (
-          <div className="space-y-5 pb-10">
-            {/* Free Practice Hero + Free Play & MIDI Tools */}
-            <section
-              className="surface-card rounded-3xl border-2 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4"
-              style={{
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--surface-border)'
-              }}
-            >
-              <div className="max-w-xl">
-                <span
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-display font-bold"
-                  style={{
-                    backgroundColor: 'var(--pill-bg)',
-                    borderColor: 'var(--pill-border)',
-                    color: 'var(--pill-text)'
-                  }}
-                >
-                  <Music className="w-3.5 h-3.5" />
-                  Modo Libre · Cancionero de {profile.settings.studentName}
+          <div className="space-y-5 pb-8">
+            {/* Illustrated Moonlit Concert Balcony Bar + Piano Libre & MIDI */}
+            <section className="relative overflow-hidden rounded-[2rem] border-2 storybook-banner px-5 sm:px-6 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-4">
+              <img
+                src="./images/piano/libre.webp"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center opacity-50 scale-[1.03]"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#170c2e]/92 via-[#201040]/75 to-[#170c2e]/85"
+              />
+
+              <div className="relative z-10 flex items-center gap-3 min-w-0">
+                <span className="w-11 h-11 rounded-2xl storybook-glass border flex items-center justify-center text-2xl shrink-0">
+                  🎶
                 </span>
-                <h1 className="font-display font-bold text-xl sm:text-2xl mt-2.5">
-                  Elegí la canción que quieras aprender a tu ritmo 🎶
-                </h1>
-                <p
-                  className="text-xs sm:text-sm mt-1 font-semibold"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  Tocá <strong>Aprender</strong> para practicar nota por nota (con control de
-                  velocidad 30%–120%), o <strong>Demo</strong> para escuchar cómo suena primero.
-                </p>
+                <div className="min-w-0">
+                  <h2 className="font-display font-bold text-xl sm:text-2xl text-white drop-shadow leading-tight truncate">
+                    Cancionero Mágico
+                  </h2>
+                  <span className="text-xs font-display font-bold text-pink-200/90">
+                    {filteredCustomSongs.length + filteredSongbookEntries.length} canciones
+                  </span>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative z-10 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={openFreePlay}
-                  className="btn-tactile px-4 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white border-indigo-700 font-display font-bold text-sm flex items-center gap-2 shadow-sm"
+                  className="btn-tactile px-4 py-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white border-indigo-700 font-display font-bold text-sm flex items-center gap-2 shadow-sm"
                 >
                   <Music className="w-4 h-4" />
-                  Piano Libre en Vivo
+                  <span>Piano Libre</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setMidiModalOpen(true)}
-                  className="btn-tactile px-4 py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-400 hover:to-purple-400 text-white border-purple-700 font-display font-bold text-sm shadow-tactile-pink flex items-center gap-2"
+                  className="btn-tactile px-4 py-2.5 rounded-2xl storybook-glass border text-white hover:bg-white/20 font-display font-bold text-sm flex items-center gap-1.5"
                 >
-                  <Plus className="w-4 h-4" />
-                  Importar archivo .mid
+                  <Plus className="w-4 h-4 text-pink-300" />
+                  <span>MIDI</span>
                 </button>
               </div>
             </section>
 
-            {/* Search + Genre Filters + Global Default Difficulty Bar */}
-            <section className="space-y-3">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                  {(
-                    [
-                      {
-                        id: 'todas',
-                        label: `Todas (${SONGBOOK_ENTRIES.length + profile.customSongs.length})`
-                      },
-                      { id: 'destacadas', label: '✨ Destacadas' },
-                      { id: 'clasica', label: '🎻 Clásicas' },
-                      { id: 'pop', label: '🎤 Pop' },
-                      { id: 'cine-anime', label: '🎬 Cine y Anime' },
-                      { id: 'juegos-clasicos', label: '🎮 Juegos y Clásicos' },
-                      ...(profile.customSongs.length > 0
-                        ? [
-                            {
-                              id: 'midi' as const,
-                              label: `💜 Mis MIDI (${profile.customSongs.length})`
+            {/* Clean Genre Filters + Search + Compact Difficulty Toggle */}
+            <section className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { id: 'todas', label: '🎵 Todas' },
+                    { id: 'destacadas', label: '✨ Destacadas' },
+                    { id: 'clasica', label: '🎻 Clásicas' },
+                    { id: 'pop', label: '🎤 Pop' },
+                    { id: 'cine-anime', label: '🎬 Cine & Anime' },
+                    { id: 'juegos-clasicos', label: '🎮 Juegos' },
+                    ...(profile.customSongs.length > 0
+                      ? [{ id: 'midi' as const, label: `💜 MIDI (${profile.customSongs.length})` }]
+                      : [])
+                  ] as const
+                ).map((chip) => {
+                  const active = songFilter === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setSongFilter(chip.id)}
+                      className={`btn-tactile px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-display font-bold shrink-0 border-2 ${
+                        active
+                          ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white border-purple-700 shadow-sm'
+                          : ''
+                      }`}
+                      style={
+                        active
+                          ? undefined
+                          : {
+                              backgroundColor: 'var(--surface)',
+                              borderColor: 'var(--surface-border)',
+                              color: 'var(--text-primary)'
                             }
-                          ]
-                        : [])
-                    ] as const
-                  ).map((chip) => {
-                    const active = songFilter === chip.id;
-                    return (
-                      <button
-                        key={chip.id}
-                        type="button"
-                        onClick={() => setSongFilter(chip.id)}
-                        className={`btn-tactile px-4 py-2 rounded-full text-xs sm:text-sm font-display font-bold shrink-0 border-2 ${
-                          active
-                            ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white border-purple-700 shadow-sm'
-                            : ''
-                        }`}
-                        style={
-                          active
-                            ? undefined
-                            : {
-                                backgroundColor: 'var(--surface)',
-                                borderColor: 'var(--surface-border)',
-                                color: 'var(--text-primary)'
-                              }
-                        }
-                      >
-                        {chip.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                      }
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-                <div className="relative lg:w-72 shrink-0">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="relative flex-1 min-w-[200px] max-w-sm">
                   <Search
                     className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                     style={{ color: 'var(--text-muted)' }}
@@ -1684,8 +1446,8 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                     type="search"
                     value={songSearch}
                     onChange={(e) => setSongSearch(e.target.value)}
-                    placeholder="Buscar canción o artista (ej. River, Taylor...)"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-2xl border-2 focus:outline-none text-sm font-bold"
+                    placeholder="Buscar canción o artista..."
+                    className="w-full pl-9 pr-3.5 py-2 rounded-2xl border-2 focus:outline-none text-sm font-bold"
                     style={{
                       backgroundColor: 'var(--input-bg)',
                       borderColor: 'var(--input-border)',
@@ -1693,75 +1455,44 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                     }}
                   />
                 </div>
-              </div>
 
-              {/* Global Default Difficulty Bar */}
-              <div
-                className="surface-card rounded-2xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
-                style={{
-                  backgroundColor: 'var(--surface)',
-                  borderColor: 'var(--surface-border)'
-                }}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className="text-xs font-display font-bold"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    Nivel inicial:
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {SONGBOOK_TIER_OPTIONS.map((tierOpt) => {
-                      const active = defaultSongTier === tierOpt.id;
-                      return (
-                        <button
-                          key={tierOpt.id}
-                          type="button"
-                          onClick={() => handleSelectDefaultSongTier(tierOpt.id)}
-                          aria-pressed={active}
-                          className="btn-tactile px-3 py-1 rounded-full text-xs font-display font-bold border transition-all"
-                          style={
-                            active
-                              ? {
-                                  backgroundColor: tierOpt.bgVar,
-                                  borderColor: tierOpt.borderVar,
-                                  color: tierOpt.textVar
-                                }
-                              : {
-                                  backgroundColor: 'var(--surface-muted)',
-                                  borderColor: 'var(--surface-border)',
-                                  color: 'var(--text-secondary)'
-                                }
-                          }
-                        >
-                          {tierOpt.dot} {tierOpt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="flex items-center gap-1.5 shrink-0" aria-label="Nivel inicial">
+                  {SONGBOOK_TIER_OPTIONS.map((tierOpt) => {
+                    const active = defaultSongTier === tierOpt.id;
+                    return (
+                      <button
+                        key={tierOpt.id}
+                        type="button"
+                        onClick={() => handleSelectDefaultSongTier(tierOpt.id)}
+                        aria-pressed={active}
+                        title={`Nivel ${tierOpt.label}`}
+                        className="btn-tactile px-3 py-1.5 rounded-full text-xs font-display font-bold border transition-all"
+                        style={
+                          active
+                            ? {
+                                backgroundColor: tierOpt.bgVar,
+                                borderColor: tierOpt.borderVar,
+                                color: tierOpt.textVar
+                              }
+                            : {
+                                backgroundColor: 'var(--surface)',
+                                borderColor: 'var(--surface-border)',
+                                color: 'var(--text-secondary)'
+                              }
+                        }
+                      >
+                        <span>{tierOpt.dot}</span>
+                        <span className="ml-1">{tierOpt.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <span
-                  className="text-[11px] font-bold"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Mostrando {filteredCustomSongs.length + filteredSongbookEntries.length}{' '}
-                  {filteredCustomSongs.length + filteredSongbookEntries.length === 1
-                    ? 'canción'
-                    : 'canciones'}{' '}
-                  · también podés cambiar el nivel en cada tarjeta
-                </span>
               </div>
             </section>
 
-            {/* Songbook Album Cards */}
+            {/* Songbook Fairytale Album Cards */}
             {filteredCustomSongs.length === 0 && filteredSongbookEntries.length === 0 ? (
-              <div
-                className="surface-card p-10 rounded-3xl border-2 text-center space-y-2"
-                style={{
-                  backgroundColor: 'var(--surface)',
-                  borderColor: 'var(--surface-border)'
-                }}
-              >
+              <div className="storybook-card p-10 rounded-[2rem] border-2 text-center space-y-3">
                 <div className="flex justify-center">
                   <CatMascot
                     catId={rewards.equippedCatId}
@@ -1770,33 +1501,28 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                     size="md"
                   />
                 </div>
-                <div className="font-display font-bold text-lg">
-                  No encontramos canciones con ese filtro
-                </div>
+                <div className="font-display font-bold text-lg">Sin canciones acá</div>
                 <button
                   type="button"
                   onClick={() => {
                     setSongFilter('todas');
                     setSongSearch('');
                   }}
-                  className="btn-tactile mt-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 text-white border-purple-700 font-display font-bold text-sm"
+                  className="btn-tactile px-5 py-2.5 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 text-white border-purple-700 font-display font-bold text-sm"
                 >
-                  Ver todas las canciones
+                  Ver todas
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 {/* Custom Imported MIDI Cards */}
                 {filteredCustomSongs.map((song) => {
                   const stars = profile.progress[song.id]?.stars ?? 0;
                   return (
                     <article
                       key={song.id}
-                      className="surface-card rounded-3xl border-2 overflow-hidden flex flex-col justify-between transition-all"
-                      style={{
-                        backgroundColor: 'var(--surface)',
-                        borderColor: 'var(--pill-border)'
-                      }}
+                      className="storybook-card rounded-[1.75rem] border-2 overflow-hidden flex flex-col justify-between transition-all hover:-translate-y-1"
+                      style={{ borderColor: 'var(--pill-border)' }}
                     >
                       <SongCoverArt
                         songId={song.id}
@@ -1806,74 +1532,52 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                       />
 
                       <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <h3 className="font-display font-bold text-base sm:text-lg leading-tight">
-                                {song.title}
-                              </h3>
-                              <p
-                                className="text-xs font-semibold mt-0.5 truncate"
-                                style={{ color: 'var(--text-secondary)' }}
-                              >
-                                {song.subtitle || 'Archivo MIDI importado'}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-0.5 shrink-0 pt-0.5">
-                              {[1, 2, 3].map((s) => (
-                                <Star
-                                  key={s}
-                                  className={`w-4 h-4 ${
-                                    s <= stars ? 'text-amber-400 fill-amber-400' : 'opacity-25'
-                                  }`}
-                                />
-                              ))}
-                            </div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h3 className="font-display font-bold text-base sm:text-lg leading-tight truncate">
+                              {song.title}
+                            </h3>
+                            <p
+                              className="text-xs font-semibold mt-0.5 truncate"
+                              style={{ color: 'var(--text-secondary)' }}
+                            >
+                              {song.subtitle || 'MIDI'}
+                            </p>
                           </div>
-
-                          <div
-                            className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold"
-                            style={{ color: 'var(--text-muted)' }}
-                          >
-                            <span>
-                              {song.handFocus === 'both'
-                                ? '👐 2 Manos'
-                                : song.handFocus === 'left'
-                                  ? '🤚 Mano Izquierda'
-                                  : '🤚 Mano Derecha'}
-                            </span>
-                            <span>·</span>
-                            <span>🎵 {song.steps.length} notas</span>
-                            <span>·</span>
-                            <span>⏱ {song.bpm} BPM</span>
+                          <div className="flex items-center gap-0.5 shrink-0 pt-0.5">
+                            {[1, 2, 3].map((s) => (
+                              <Star
+                                key={s}
+                                className={`w-4 h-4 ${
+                                  s <= stars ? 'text-amber-400 fill-amber-400' : 'opacity-20'
+                                }`}
+                              />
+                            ))}
                           </div>
                         </div>
 
-                        <div
-                          className="flex items-center gap-2 pt-3 border-t"
-                          style={{ borderColor: 'var(--surface-border)' }}
-                        >
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => openLesson(song, 'wait')}
                             className="btn-tactile flex-1 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm"
                           >
                             <Play className="w-4 h-4 fill-white" />
-                            Aprender
+                            <span>Tocar</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => openLesson(song, 'demo')}
-                            className="btn-tactile py-2.5 px-3.5 rounded-2xl border font-display font-bold text-xs sm:text-sm flex items-center gap-1.5"
+                            className="btn-tactile p-2.5 rounded-2xl border font-display font-bold"
                             style={{
                               backgroundColor: 'var(--pill-bg)',
                               borderColor: 'var(--pill-border)',
                               color: 'var(--pill-text)'
                             }}
-                            title="Escuchar demostración"
+                            title="Escuchar Demo"
+                            aria-label="Escuchar Demo"
                           >
                             <Volume2 className="w-4 h-4" />
-                            Demo
                           </button>
                           <button
                             type="button"
@@ -1884,6 +1588,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                               borderColor: 'var(--surface-border)'
                             }}
                             title="Eliminar canción"
+                            aria-label="Eliminar canción"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1898,19 +1603,14 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                   const selectedTier = songTierOverrides[entry.id] ?? defaultSongTier;
                   const activeVariant = entry.variants[selectedTier];
                   const activeStars = profile.progress[activeVariant.id]?.stars ?? 0;
-                  const otherTiersStars = SONGBOOK_TIER_OPTIONS.reduce((sum, opt) => {
-                    if (opt.id === selectedTier) return sum;
-                    return sum + (profile.progress[entry.variants[opt.id].id]?.stars ?? 0);
-                  }, 0);
 
                   return (
                     <article
                       key={entry.id}
-                      className="surface-card rounded-3xl border-2 overflow-hidden flex flex-col justify-between transition-all"
+                      className="storybook-card rounded-[1.75rem] border-2 overflow-hidden flex flex-col justify-between transition-all hover:-translate-y-1"
                       style={{
-                        backgroundColor: 'var(--surface)',
                         borderColor: entry.featured
-                          ? 'var(--accent-secondary)'
+                          ? 'rgba(244, 114, 182, 0.55)'
                           : 'var(--surface-border)'
                       }}
                     >
@@ -1925,10 +1625,9 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
 
                       <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
                         <div className="space-y-3">
-                          {/* Title, Artist & Stars */}
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <h3 className="font-display font-bold text-base sm:text-lg leading-tight">
+                              <h3 className="font-display font-bold text-base sm:text-lg leading-tight truncate">
                                 {entry.title}
                               </h3>
                               <p
@@ -1938,36 +1637,21 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                                 {entry.artist}
                               </p>
                             </div>
-                            <div className="flex flex-col items-end gap-1 shrink-0 pt-0.5">
-                              <div className="flex items-center gap-0.5">
-                                {[1, 2, 3].map((s) => (
-                                  <Star
-                                    key={s}
-                                    className={`w-4 h-4 ${
-                                      s <= activeStars
-                                        ? 'text-amber-400 fill-amber-400'
-                                        : 'opacity-25'
-                                    }`}
-                                  />
-                                ))}
-                              </div>
-                              {otherTiersStars > 0 && (
-                                <span
-                                  className="px-1.5 py-0.5 rounded-full text-[9px] font-display font-bold border leading-none"
-                                  style={{
-                                    backgroundColor: 'var(--badge-amber-bg)',
-                                    borderColor: 'var(--badge-amber-border)',
-                                    color: 'var(--badge-amber-text)'
-                                  }}
-                                  title="Estrellas ganadas en otros niveles de esta canción"
-                                >
-                                  +{otherTiersStars}⭐ otros
-                                </span>
-                              )}
+                            <div className="flex items-center gap-0.5 shrink-0 pt-0.5">
+                              {[1, 2, 3].map((s) => (
+                                <Star
+                                  key={s}
+                                  className={`w-4 h-4 ${
+                                    s <= activeStars
+                                      ? 'text-amber-400 fill-amber-400'
+                                      : 'opacity-20'
+                                  }`}
+                                />
+                              ))}
                             </div>
                           </div>
 
-                          {/* 3-Pill Difficulty Selector right on the card */}
+                          {/* Clean 3-Tier Difficulty Pills */}
                           <div
                             className="grid grid-cols-3 gap-1.5"
                             role="group"
@@ -1989,7 +1673,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                                   }
                                   aria-pressed={isSelected}
                                   className={`px-1.5 py-1.5 rounded-xl border text-[11px] font-display font-bold transition-all flex items-center justify-center gap-1 ${
-                                    isSelected ? 'shadow-sm scale-[1.02]' : 'opacity-80 hover:opacity-100'
+                                    isSelected ? 'shadow-sm scale-[1.02]' : 'opacity-75 hover:opacity-100'
                                   }`}
                                   style={
                                     isSelected
@@ -2016,38 +1700,17 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                               );
                             })}
                           </div>
-
-                          {/* Compact Variant Metadata */}
-                          <div
-                            className="flex flex-wrap items-center gap-2 text-[11px] font-bold"
-                            style={{ color: 'var(--text-muted)' }}
-                          >
-                            <span>
-                              {activeVariant.handFocus === 'both'
-                                ? '👐 2 Manos'
-                                : activeVariant.handFocus === 'left'
-                                  ? '🤚 Mano Izquierda'
-                                  : '🤚 Mano Derecha'}
-                            </span>
-                            <span>·</span>
-                            <span>🎵 {activeVariant.steps.length} notas</span>
-                            <span>·</span>
-                            <span>⏱ {activeVariant.bpm} BPM</span>
-                          </div>
                         </div>
 
-                        {/* Action Buttons */}
-                        <div
-                          className="flex items-center gap-2 pt-3 border-t"
-                          style={{ borderColor: 'var(--surface-border)' }}
-                        >
+                        {/* Clean Tactile Play + Demo Actions */}
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => openLesson(activeVariant, 'wait')}
-                            className="btn-tactile flex-1 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm"
+                            className="btn-tactile flex-1 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm flex items-center justify-center gap-1.5 shadow-tactile-lila"
                           >
                             <Play className="w-4 h-4 fill-white" />
-                            Aprender
+                            <span>Tocar</span>
                           </button>
                           <button
                             type="button"
@@ -2061,7 +1724,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                             title="Escuchar demostración"
                           >
                             <Volume2 className="w-4 h-4" />
-                            Demo
+                            <span>Demo</span>
                           </button>
                         </div>
                       </div>

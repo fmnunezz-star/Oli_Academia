@@ -252,164 +252,128 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
       aria-label={`El Refugio de Gatitos de ${studentName}`}
     >
       <div
-        className="surface-card w-full max-w-4xl rounded-3xl border-2 shadow-2xl overflow-hidden max-h-[93vh] flex flex-col animate-pop-bounce"
+        className="storybook-card storybook-banner w-full max-w-4xl rounded-[2rem] border-2 shadow-2xl overflow-hidden max-h-[93vh] flex flex-col animate-pop-bounce"
         style={{
-          borderColor: 'var(--surface-border)',
           color: 'var(--text-primary)'
         }}
       >
-        {/* Header Banner */}
-        <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 text-white flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shrink-0">
-              🐾
-            </div>
-            <div className="min-w-0">
-              <h2 className="font-display text-lg sm:text-2xl font-bold leading-tight truncate">
-                El Refugio de Gatitos de {studentName}
-              </h2>
-              <p className="text-xs sm:text-sm text-purple-100 font-semibold">
-                Adoptá gatitos, vestilos y desbloqueá magia para tu piano
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Pescaditos Balance Pill */}
-            <div className="px-3.5 py-1.5 rounded-2xl bg-white/20 border border-white/35 font-display font-bold text-base sm:text-lg flex items-center gap-1.5 shadow-sm">
-              <span>🐟</span>
-              <span>{rewards.coins}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 rounded-xl bg-black/20 hover:bg-black/30 text-white transition-colors"
-              aria-label="Cerrar Refugio"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Live Companion Stage + Soft Daily Goal Strip */}
+        {/* Illustrated Fairytale Sanctuary Header & Live Companion Stage */}
         <div
-          className="px-4 sm:px-6 py-3 border-b flex flex-col sm:flex-row items-center justify-between gap-3"
-          style={{
-            backgroundColor: 'var(--surface-muted)',
-            borderColor: 'var(--surface-border)'
-          }}
+          className="relative shrink-0 overflow-hidden border-b px-4 sm:px-6 pt-4 pb-4 space-y-3.5"
+          style={{ borderColor: 'var(--surface-border)' }}
         >
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <div
-              className="w-20 h-20 rounded-2xl border flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--surface-border)'
-              }}
-            >
-              <CatMascot
-                catId={rewards.equippedCatId}
-                accessories={rewards.equippedAccessories}
-                mood={petMood}
-                size="md"
-                interactive
-                onPet={handlePetCat}
-              />
+          <img
+            src="./images/hub/refugio.webp"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center scale-[1.03]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#170c2e]/84 via-[#1b0f35]/52 to-[#170c2e]/90"
+          />
+
+          {/* Top Bar: Title + Pescaditos + Close */}
+          <div className="relative z-10 flex items-center justify-between gap-3 text-white">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-10 h-10 rounded-2xl storybook-glass border flex items-center justify-center text-xl shrink-0">
+                🐾
+              </span>
+              <h2 className="font-display text-lg sm:text-2xl font-bold leading-tight truncate drop-shadow">
+                Refugio de {studentName}
+              </h2>
             </div>
 
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span
-                  className="font-display font-bold text-base sm:text-lg"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  {equippedCat.name}
-                </span>
-                <span
-                  className="text-[11px] font-extrabold px-2 py-0.5 rounded-full border"
-                  style={{
-                    backgroundColor: 'var(--pill-bg)',
-                    borderColor: 'var(--pill-border)',
-                    color: 'var(--pill-text)'
-                  }}
-                >
-                  Tocame para acariciar 💜
-                </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="px-3.5 py-1.5 rounded-2xl storybook-glass border font-display font-bold text-base sm:text-lg flex items-center gap-1.5 shadow-sm text-amber-100">
+                <span>🐟</span>
+                <span>{rewards.coins}</span>
               </div>
-              <p className="text-xs font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                {toastMessage ?? equippedCat.bio}
-              </p>
 
-              {rewards.equippedAccessories.length > 0 && (
-                <div className="flex flex-wrap gap-1 mt-1.5">
-                  {rewards.equippedAccessories.map((accId) => {
-                    const acc = ACCESSORY_MAP[accId];
-                    if (!acc) return null;
-                    return (
-                      <button
-                        key={accId}
-                        type="button"
-                        onClick={() => handleBuyOrToggleAccessory(accId)}
-                        className="text-[11px] font-bold px-2 py-0.5 rounded-full border hover:opacity-80 transition-opacity"
-                        style={{
-                          backgroundColor: 'var(--surface)',
-                          borderColor: 'var(--surface-border)',
-                          color: 'var(--text-secondary)'
-                        }}
-                        title="Tocá para sacar"
-                      >
-                        {acc.emoji} {acc.name} ×
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn-tactile p-2 rounded-2xl storybook-glass border text-white hover:bg-white/25 transition-colors"
+                aria-label="Cerrar Refugio"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
           </div>
 
-          {/* Soft Daily Goal Box */}
-          <div
-            className="w-full sm:w-64 rounded-2xl p-3 border shrink-0"
-            style={{
-              backgroundColor: 'var(--surface)',
-              borderColor: 'var(--surface-border)'
-            }}
-          >
-            <div className="flex items-center justify-between text-xs font-extrabold">
-              <span style={{ color: 'var(--text-primary)' }}>
-                {rewards.dailyGoal.claimed ? '✅ Misión de hoy lista' : '🌟 Misión del Día'}
-              </span>
-              <span className="font-display" style={{ color: 'var(--accent-gold)' }}>
-                +{ECONOMY.DAILY_GOAL_BONUS} 🐟
-              </span>
+          {/* Live Companion in the Illustrated Tower Room + Compact Daily Mission */}
+          <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5 w-full sm:w-auto">
+              <div className="relative w-20 h-20 rounded-2xl storybook-glass border flex items-center justify-center shrink-0 shadow-lg">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-1 rounded-full bg-amber-300/25 blur-lg"
+                />
+                <CatMascot
+                  catId={rewards.equippedCatId}
+                  accessories={rewards.equippedAccessories}
+                  mood={petMood}
+                  size="md"
+                  interactive
+                  onPet={handlePetCat}
+                />
+              </div>
+
+              <div className="min-w-0 flex-1 text-white">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-display font-bold text-lg sm:text-xl drop-shadow">
+                    {equippedCat.emoji} {equippedCat.name}
+                  </span>
+                </div>
+                <p className="text-xs font-semibold mt-0.5 text-white/90 drop-shadow-sm line-clamp-2">
+                  {toastMessage ?? equippedCat.bio}
+                </p>
+
+                {rewards.equippedAccessories.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {rewards.equippedAccessories.map((accId) => {
+                      const acc = ACCESSORY_MAP[accId];
+                      if (!acc) return null;
+                      return (
+                        <button
+                          key={accId}
+                          type="button"
+                          onClick={() => handleBuyOrToggleAccessory(accId)}
+                          className="text-[11px] font-bold px-2 py-0.5 rounded-full storybook-glass border text-white/95 hover:bg-white/25 transition-colors"
+                          title="Tocá para sacar"
+                        >
+                          {acc.emoji} {acc.name} ×
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
-            <div
-              className="w-full h-2.5 rounded-full overflow-hidden mt-1.5"
-              style={{ backgroundColor: 'var(--surface-muted)' }}
-            >
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-purple-500 via-pink-500 to-amber-400 transition-all duration-300"
-                style={{ width: `${dailyPct}%` }}
-              />
-            </div>
-            <div
-              className="text-[11px] font-semibold mt-1 flex items-center justify-between"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              <span>
-                {rewards.dailyGoal.claimed
-                  ? '¡Genial, ya ganaste tu cofre!'
-                  : `1 canción o ${rewards.dailyGoal.notesHit}/${ECONOMY.DAILY_GOAL_NOTES_TARGET} notas`}
-              </span>
-              <span>🔥 {rewards.dailyGoal.totalCompletedDays}d</span>
+
+            {/* Compact Glass Daily Goal Pill */}
+            <div className="w-full sm:w-56 rounded-2xl p-3 storybook-glass border shrink-0 text-white shadow-lg">
+              <div className="flex items-center justify-between text-xs font-display font-bold">
+                <span>{rewards.dailyGoal.claimed ? '✅ ¡Lista!' : '🌟 Hoy'}</span>
+                <span className="text-amber-300">+{ECONOMY.DAILY_GOAL_BONUS} 🐟</span>
+              </div>
+              <div className="w-full h-2 rounded-full overflow-hidden mt-1.5 bg-white/15">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-purple-400 via-pink-400 to-amber-300 transition-all duration-300"
+                  style={{ width: `${dailyPct}%` }}
+                />
+              </div>
+              <div className="text-[11px] font-bold mt-1 flex items-center justify-between text-white/80">
+                <span>{dailyPct}%</span>
+                <span>🔥 {rewards.dailyGoal.totalCompletedDays}d</span>
+              </div>
             </div>
           </div>
         </div>
 
         {/* 4 Navigation Tabs */}
         <div
-          className="px-4 sm:px-6 pt-3 pb-2 border-b grid grid-cols-2 sm:grid-cols-4 gap-2"
+          className="shrink-0 px-4 sm:px-6 pt-3 pb-2 border-b grid grid-cols-2 sm:grid-cols-4 gap-2"
           style={{
             backgroundColor: 'var(--surface)',
             borderColor: 'var(--surface-border)'
