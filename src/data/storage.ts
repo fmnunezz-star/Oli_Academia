@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
 export const DEFAULT_PROFILE: UserProfile = {
   settings: DEFAULT_SETTINGS,
   progress: {},
+  completedTheoryIds: [],
   totalPracticeSeconds: 0,
   totalNotesHit: 0,
   streakDays: 0,
@@ -58,6 +59,9 @@ export function loadProfile(): UserProfile {
         ...(parsed.settings ?? {})
       },
       progress: parsed.progress ?? {},
+      completedTheoryIds: Array.isArray(parsed.completedTheoryIds)
+        ? parsed.completedTheoryIds
+        : [],
       customSongs: Array.isArray(parsed.customSongs) ? parsed.customSongs : []
     };
   } catch {
@@ -137,6 +141,16 @@ export function deleteCustomSong(profile: UserProfile, songId: string): UserProf
   return nextProfile;
 }
 
+export function markTheoryCompleted(profile: UserProfile, courseId: string): UserProfile {
+  if (profile.completedTheoryIds.includes(courseId)) return profile;
+  const nextProfile: UserProfile = {
+    ...profile,
+    completedTheoryIds: [...profile.completedTheoryIds, courseId]
+  };
+  saveProfile(nextProfile);
+  return nextProfile;
+}
+
 export interface AchievementBadge {
   id: string;
   emoji: string;
@@ -210,6 +224,13 @@ export function computeBadges(profile: UserProfile): AchievementBadge[] {
       title: 'Mi Canción MIDI',
       description: 'Importá una canción MIDI propia',
       unlocked: profile.customSongs.length >= 1
+    },
+    {
+      id: 'estudiante-academia',
+      emoji: '🎓',
+      title: 'Teoría Musical',
+      description: 'Completá tu primera clase de teoría en Academia',
+      unlocked: profile.completedTheoryIds.length >= 1
     }
   ];
 }

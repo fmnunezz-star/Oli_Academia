@@ -33,6 +33,7 @@ import { SheetMusicView } from './SheetMusicView';
 interface LessonPlayerProps {
   lesson: Lesson;
   nextLesson?: Lesson;
+  initialPlayMode?: PlayMode;
   settings: UserSettings;
   micStatus: MicStatus;
   livePitch: PitchDetection | null;
@@ -101,6 +102,7 @@ function clampSpeed(val: number): number {
 export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   lesson,
   nextLesson,
+  initialPlayMode = 'wait',
   settings,
   micStatus,
   livePitch,
@@ -113,7 +115,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   onSelectLesson,
   onBack
 }) => {
-  const [playMode, setPlayMode] = useState<PlayMode>('wait');
+  const [playMode, setPlayMode] = useState<PlayMode>(initialPlayMode);
   const [speed, setSpeed] = useState<number>(1);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
   const [activeStepIndex, setActiveStepIndex] = useState(0);
@@ -195,10 +197,14 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   );
 
   useEffect(() => {
-    resetLesson('wait');
+    resetLesson(initialPlayMode);
     setShowTip(true);
+    if (initialPlayMode === 'demo') {
+      pianoSynth.unlock();
+      setIsPlayingAuto(true);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lesson.id]);
+  }, [lesson.id, initialPlayMode]);
 
   // Configure chord detector in micListener whenever activeStep changes
   useEffect(() => {

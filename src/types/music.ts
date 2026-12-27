@@ -34,6 +34,7 @@ export interface Lesson {
   keyRange: [number, number];
   steps: SongStep[];
   isCustomMidi?: boolean;
+  isFeatured?: boolean;
   category?: 'curso' | 'cancion' | 'midi';
   emoji?: string;
 }
@@ -75,6 +76,7 @@ export interface UserSettings {
 export interface UserProfile {
   settings: UserSettings;
   progress: Record<string, LessonProgress>;
+  completedTheoryIds: string[];
   totalPracticeSeconds: number;
   totalNotesHit: number;
   streakDays: number;
