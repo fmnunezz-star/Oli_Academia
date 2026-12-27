@@ -122,7 +122,7 @@ const MiniTheoryKeyboard: React.FC<{
                 key={midi}
                 type="button"
                 onClick={() => playKey(midi)}
-                className={`flex-1 rounded-b-xl border transition-all flex flex-col items-center justify-end pb-2 text-[11px] font-black shadow-sm ${
+                className={`flex-1 rounded-b-xl border transition-all flex flex-col items-center justify-end pb-2 text-[10px] sm:text-[11px] font-black shadow-sm ${
                   active
                     ? 'bg-fuchsia-300 border-fuchsia-500 text-purple-950 scale-[0.97]'
                     : highlighted
@@ -149,7 +149,7 @@ const MiniTheoryKeyboard: React.FC<{
                 type="button"
                 onClick={() => playKey(midi)}
                 style={{ left: `${leftPct - widthPct / 2}%`, width: `${widthPct}%` }}
-                className={`pointer-events-auto absolute top-0 h-full rounded-b-lg border transition-all flex items-end justify-center pb-1.5 text-[10px] font-black ${
+                className={`pointer-events-auto absolute top-0 h-full rounded-b-lg border transition-all flex items-end justify-center pb-1.5 text-[9px] sm:text-[10px] font-black ${
                   active
                     ? 'bg-pink-400 border-pink-200 text-purple-950 scale-[0.97]'
                     : highlighted
@@ -190,6 +190,60 @@ const VisualDiagram: React.FC<{ visual: TheoryVisual }> = ({ visual }) => {
   }
 
   if (visual.type === 'fingers') {
+    if (visual.hand === 'both') {
+      const leftItems = [...FINGER_LABELS].reverse();
+      return (
+        <div className="p-4 rounded-3xl bg-[var(--surface-muted)] border-2 border-[var(--surface-border)] space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--surface-border)] space-y-2">
+              <div className="text-xs font-extrabold text-[var(--text-secondary)] text-center">
+                🤚 Mano Izquierda (espejo · 5 → 1)
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {leftItems.map((f) => (
+                  <div
+                    key={`lh-${f.num}`}
+                    className={`p-2 rounded-xl bg-gradient-to-b ${f.color} text-white text-center shadow-sm border-b-4 border-black/15`}
+                  >
+                    <div className="font-display text-lg sm:text-xl font-bold leading-none">
+                      {f.num}
+                    </div>
+                    <div className="mt-1.5 px-1 py-0.5 rounded-lg bg-white/25 text-[11px] font-black">
+                      {f.leftNote}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--surface-border)] space-y-2">
+              <div className="text-xs font-extrabold text-[var(--text-secondary)] text-center">
+                ✋ Mano Derecha (1 → 5)
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {FINGER_LABELS.map((f) => (
+                  <div
+                    key={`rh-${f.num}`}
+                    className={`p-2 rounded-xl bg-gradient-to-b ${f.color} text-white text-center shadow-sm border-b-4 border-black/15`}
+                  >
+                    <div className="font-display text-lg sm:text-xl font-bold leading-none">
+                      {f.num}
+                    </div>
+                    <div className="mt-1.5 px-1 py-0.5 rounded-lg bg-white/25 text-[11px] font-black">
+                      {f.rightNote}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <p className="text-xs text-center text-[var(--text-secondary)] font-bold">
+            {visual.caption}
+          </p>
+        </div>
+      );
+    }
+
     const items = visual.hand === 'left' ? [...FINGER_LABELS].reverse() : FINGER_LABELS;
     return (
       <div className="p-4 rounded-3xl bg-[var(--surface-muted)] border-2 border-[var(--surface-border)] space-y-3">
@@ -217,9 +271,11 @@ const VisualDiagram: React.FC<{ visual: TheoryVisual }> = ({ visual }) => {
   }
 
   if (visual.type === 'rhythm') {
+    const rhythmGridCols =
+      visual.items.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3';
     return (
       <div className="p-4 rounded-3xl bg-[var(--surface-muted)] border-2 border-[var(--surface-border)] space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className={`grid ${rhythmGridCols} gap-3`}>
           {visual.items.map((item) => (
             <div
               key={item.name}
@@ -253,16 +309,49 @@ const VisualDiagram: React.FC<{ visual: TheoryVisual }> = ({ visual }) => {
     return (
       <div className="p-4 rounded-3xl bg-[var(--surface-muted)] border-2 border-[var(--surface-border)] space-y-3">
         {/* Crisp Musical Notebook Sheet Paper */}
-        <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[var(--sheet-bg)] border-2 border-[var(--sheet-border)] shadow-sm">
-          <div className="text-3xl sm:text-4xl text-purple-700 font-serif select-none leading-none">
-            {visual.clef === 'bass' ? '𝄢' : visual.clef === 'grand' ? '𝄞 + 𝄢' : '𝄞'}
+        {visual.clef === 'grand' ? (
+          <div className="flex items-stretch gap-2.5 px-4 py-3 rounded-2xl bg-[var(--sheet-bg)] border-2 border-[var(--sheet-border)] shadow-sm">
+            <div
+              className="flex items-center text-4xl sm:text-5xl text-purple-700/80 font-serif select-none leading-none pr-1 border-r-2 border-purple-900/45"
+              aria-hidden="true"
+            >
+              &#123;
+            </div>
+            <div className="flex-1 space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="w-7 text-center text-3xl text-purple-700 font-serif select-none leading-none">
+                  𝄞
+                </div>
+                <div className="flex-1 space-y-1.5">
+                  {[0, 1, 2, 3, 4].map((line) => (
+                    <div key={`t-${line}`} className="h-[2px] w-full bg-purple-900/45 rounded-full" />
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="w-7 text-center text-3xl text-indigo-700 font-serif select-none leading-none">
+                  𝄢
+                </div>
+                <div className="flex-1 space-y-1.5">
+                  {[0, 1, 2, 3, 4].map((line) => (
+                    <div key={`b-${line}`} className="h-[2px] w-full bg-purple-900/45 rounded-full" />
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="flex-1 space-y-2">
-            {[0, 1, 2, 3, 4].map((line) => (
-              <div key={line} className="h-[2px] w-full bg-purple-900/45 rounded-full" />
-            ))}
+        ) : (
+          <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[var(--sheet-bg)] border-2 border-[var(--sheet-border)] shadow-sm">
+            <div className="text-3xl sm:text-4xl text-purple-700 font-serif select-none leading-none">
+              {visual.clef === 'bass' ? '𝄢' : '𝄞'}
+            </div>
+            <div className="flex-1 space-y-2">
+              {[0, 1, 2, 3, 4].map((line) => (
+                <div key={line} className="h-[2px] w-full bg-purple-900/45 rounded-full" />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {visual.highlights.map((h) => (
@@ -289,9 +378,15 @@ const VisualDiagram: React.FC<{ visual: TheoryVisual }> = ({ visual }) => {
   }
 
   // accidentals
+  const accGridCols =
+    visual.examples.length === 3
+      ? 'grid-cols-1 sm:grid-cols-3'
+      : visual.examples.length === 2
+        ? 'grid-cols-1 sm:grid-cols-2'
+        : 'grid-cols-2 sm:grid-cols-4';
   return (
     <div className="p-4 rounded-3xl bg-[var(--surface-muted)] border-2 border-[var(--surface-border)] space-y-3">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div className={`grid ${accGridCols} gap-2.5`}>
         {visual.examples.map((ex) => (
           <button
             key={ex.symbol}
@@ -299,11 +394,11 @@ const VisualDiagram: React.FC<{ visual: TheoryVisual }> = ({ visual }) => {
             onClick={() => playAccidental(ex.midi)}
             className="btn-tactile p-3.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)]/60 border-2 border-[var(--surface-border)] hover:border-[var(--accent-primary)] text-left transition-all"
           >
-            <div className="flex items-center justify-between gap-1">
-              <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-fuchsia-500 to-purple-600 text-white text-xl font-black flex items-center justify-center shadow-sm">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="min-w-[2.5rem] h-9 px-2 rounded-xl bg-gradient-to-br from-fuchsia-500 to-purple-600 text-white text-sm sm:text-base font-black whitespace-nowrap flex items-center justify-center shadow-sm">
                 {ex.symbol}
               </span>
-              <Volume2 className="w-4 h-4 text-[var(--accent-primary)]" />
+              <Volume2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
             </div>
             <div className="font-display font-bold text-sm text-[var(--text-primary)] mt-2">
               {ex.name}
@@ -318,7 +413,7 @@ const VisualDiagram: React.FC<{ visual: TheoryVisual }> = ({ visual }) => {
         ))}
       </div>
       <p className="text-xs text-center text-[var(--text-secondary)] font-bold">
-        🔊 Tocá cada tarjeta para escuchar esa tecla negra · {visual.caption}
+        🔊 Tocá cada tarjeta para escuchar esa nota clave · {visual.caption}
       </p>
     </div>
   );
@@ -389,12 +484,13 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
     let maxEnd = 450;
     demo.steps.forEach((st) => {
       const dur = st.durationSec ?? 0.6;
+      const vel = st.velocity ?? (st.midis.length > 1 ? 0.65 : 0.72);
       maxEnd = Math.max(maxEnd, st.delayMs + dur * 1000);
       const id = window.setTimeout(() => {
         if (st.midis.length > 1) {
-          pianoSynth.playChord(st.midis, dur, 0.65);
+          pianoSynth.playChord(st.midis, dur, vel);
         } else if (st.midis.length === 1) {
-          pianoSynth.playNote(st.midis[0], dur, 0.72);
+          pianoSynth.playNote(st.midis[0], dur, vel);
         }
       }, st.delayMs);
       timersRef.current.push(id);
@@ -449,7 +545,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#241344]/55 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#0c061c]/75 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="theory-modal-title"
@@ -479,13 +575,13 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
         </div>
       )}
 
-      <div className="relative w-full max-w-3xl surface-card bg-michi-pattern border-2 rounded-[2rem] overflow-hidden flex flex-col max-h-[93vh] animate-pop-bounce">
+      <div className="relative w-full max-w-3xl surface-card bg-michi-pattern border-2 border-[var(--surface-border)] rounded-[2rem] overflow-hidden flex flex-col max-h-[93vh] animate-pop-bounce">
         {/* Illustrated Music Notebook Header */}
         <div
           className="relative px-5 sm:px-6 pt-5 pb-4 border-b border-[var(--surface-border)]"
           style={{
             background:
-              'linear-gradient(135deg, var(--piano-frame-dark) 0%, var(--accent-primary) 55%, var(--accent-secondary) 100%)'
+              'linear-gradient(135deg, var(--piano-frame-dark) 0%, var(--accent-solid) 58%, var(--accent-secondary) 100%)'
           }}
         >
           {/* Decorative notebook binder dots */}
@@ -559,9 +655,9 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
                     active
                       ? isQuizDot
                         ? 'flex-[1.5] bg-amber-400 border-amber-500 text-amber-950 shadow-sm'
-                        : 'flex-[1.5] bg-[var(--accent-primary)] border-[var(--accent-primary)] text-white shadow-sm'
+                        : 'flex-[1.5] bg-[var(--accent-solid)] border-[var(--accent-primary)] text-white shadow-sm'
                       : past
-                        ? 'flex-1 bg-[var(--accent-primary-soft)] border-[var(--pill-border)] text-[var(--pill-text)] hover:brightness-95'
+                        ? 'flex-1 bg-[var(--accent-primary-soft)] border-[var(--pill-border)] text-[var(--pill-text)] hover:brightness-110'
                         : 'flex-1 bg-[var(--surface)] border-[var(--surface-border)] text-[var(--text-muted)] hover:border-[var(--accent-primary)]/50'
                   }`}
                 >
@@ -618,7 +714,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
                         className="w-6 h-6 rounded-full text-white flex items-center justify-center text-xs font-black shrink-0 mt-0.5 shadow-sm"
                         style={{
                           background:
-                            'linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%)'
+                            'linear-gradient(135deg, var(--accent-solid) 0%, var(--accent-secondary) 100%)'
                         }}
                       >
                         {i + 1}
@@ -644,7 +740,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
                         onClick={() => playDemo(demo)}
                         className={`btn-tactile px-4 py-2.5 rounded-2xl font-extrabold text-sm flex items-center gap-2 border-2 transition-all ${
                           isPlaying
-                            ? 'bg-[var(--accent-primary)] text-white border-[var(--piano-frame-dark)] shadow-tactile-lila'
+                            ? 'bg-[var(--accent-solid)] text-white border-[var(--accent-primary)] shadow-tactile-lila'
                             : 'bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] text-[var(--text-primary)] border-[var(--pill-border)]'
                         }`}
                       >
@@ -751,9 +847,9 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
               {/* Festive Completion Card */}
               {(allQuizCorrect || isCompleted) && (
                 <div
-                  className="p-5 sm:p-6 rounded-3xl border-2 border-[var(--accent-primary)]/50 shadow-tactile-lila space-y-4 animate-pop-bounce"
+                  className="p-5 sm:p-6 rounded-3xl bg-[var(--surface)] border-2 border-[var(--accent-primary)]/50 shadow-tactile-lila space-y-4 animate-pop-bounce"
                   style={{
-                    background:
+                    backgroundImage:
                       'linear-gradient(135deg, var(--accent-primary-soft) 0%, var(--accent-secondary-soft) 100%)'
                   }}
                 >
@@ -878,7 +974,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
               className="btn-tactile px-6 py-2.5 rounded-2xl text-white font-display font-bold text-sm sm:text-base flex items-center gap-2 shadow-tactile-lila border-[var(--piano-frame-dark)]"
               style={{
                 background:
-                  'linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%)'
+                  'linear-gradient(135deg, var(--accent-solid) 0%, var(--accent-secondary) 100%)'
               }}
             >
               {stepIndex === module.slides.length - 1 ? 'Ir al Mini-Desafío ⭐' : 'Siguiente'}

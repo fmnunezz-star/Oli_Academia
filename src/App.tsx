@@ -1,7 +1,9 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { AcademyHub } from './app/AcademyHub';
+import { applyCurrentAcademyTheme, loadAcademyCompanion } from './core/academyCompanion';
 import { loadAcademyProfile, saveAcademyProfile } from './core/academyProfile';
 import type { AcademyModule, AcademyProfile, ModuleProps } from './core/types';
+import { CatMascot } from './modules/piano/components/CatMascot';
 import { getModuleById } from './modules/registry';
 
 // Cache lazy-loaded components per module ID so React doesn't re-create lazy wrappers on render
@@ -34,8 +36,15 @@ function writeModuleIdToHash(moduleId: string | null): void {
 }
 
 export function App() {
-  const [profile, setProfile] = useState<AcademyProfile>(() => loadAcademyProfile());
+  const [profile, setProfile] = useState<AcademyProfile>(() => {
+    applyCurrentAcademyTheme();
+    return loadAcademyProfile();
+  });
   const [activeModuleId, setActiveModuleId] = useState<string | null>(() => readModuleIdFromHash());
+
+  useEffect(() => {
+    applyCurrentAcademyTheme();
+  }, [activeModuleId]);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -44,6 +53,10 @@ export function App() {
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeModuleId]);
 
   const updateProfile = useCallback((patch: Partial<AcademyProfile>) => {
     setProfile((prev) => {
@@ -74,17 +87,38 @@ export function App() {
     () => (activeModule ? getLazyModuleComponent(activeModule) : null),
     [activeModule]
   );
+  const companion = useMemo(() => loadAcademyCompanion(), [activeModuleId]);
 
   if (activeModule && ActiveComponent) {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 bg-slate-950 text-slate-100">
-            <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-sky-500/30 via-indigo-500/30 to-fuchsia-500/30 border border-white/15 flex items-center justify-center text-5xl animate-bounce">
-              {activeModule.emoji}
-            </div>
-            <div className="text-xl font-black text-white">
-              Abriendo {activeModule.title}...
+          <div className="min-h-screen bg-michi-pattern flex flex-col items-center justify-center p-6">
+            <div
+              className="flex flex-col items-center justify-center gap-3 px-8 py-7 rounded-[2rem] border-2 text-center shadow-tactile-card animate-pop-bounce"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--surface-border)',
+                color: 'var(--text-primary)'
+              }}
+            >
+              <CatMascot
+                catId={companion.catId}
+                accessories={companion.accessories}
+                size="lg"
+                mood="happy"
+                label={`Cargando ${activeModule.title}`}
+              />
+              <div className="font-display text-2xl font-bold tracking-tight flex items-center gap-2">
+                <span>{activeModule.emoji}</span>
+                <span>Abriendo {activeModule.title}...</span>
+              </div>
+              <p
+                className="text-sm font-semibold"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {companion.equippedCat.name} está preparando todo para vos ✨
+              </p>
             </div>
           </div>
         }

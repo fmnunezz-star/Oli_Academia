@@ -1,20 +1,34 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Award,
   Camera,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Download,
   Flame,
   FolderHeart,
-  Pencil,
+  Gift,
   Play,
+  Sparkles,
   Star,
   Trash2,
   X
 } from 'lucide-react';
+import {
+  type AcademyCompanionSnapshot,
+  type DrawingPescaditoReward,
+  grantDrawingPescaditos,
+  loadAcademyCompanion,
+  pickDrawingGreeting,
+  playCatPetFeedback,
+  saveAcademyCompanionProfile
+} from '../../core/academyCompanion';
 import type { ModuleProps } from '../../core/types';
+import { CatMascot } from '../piano/components/CatMascot';
+import { RewardsHubModal } from '../piano/components/RewardsHubModal';
+import type { UserProfile } from '../piano/types/music';
 import { DrawingStageSvg } from './components/DrawingStageSvg';
 import { LessonGuidePlayer } from './components/LessonGuidePlayer';
 import {
@@ -38,29 +52,125 @@ type CategoryFilter = 'todos' | DrawingCategory;
 
 const FILTER_OPTIONS: Array<{ id: CategoryFilter; label: string; emoji: string }> = [
   { id: 'todos', label: 'Todos los niveles', emoji: '📚' },
-  { id: 'fundamentos', label: 'Base y Tonalidad', emoji: '📐' },
-  { id: 'rasgos', label: 'Rasgos Realistas', emoji: '👁️' },
-  { id: 'angulos', label: '3/4, Perfil y Luz', emoji: '🌗' },
-  { id: 'pelos', label: 'Cabello Realista', emoji: '✨' },
-  { id: 'manos', label: 'Manos y Retrato', emoji: '🏆' }
+  { id: 'fundamentos', label: 'Bases y Formas', emoji: '🎨' },
+  { id: 'rasgos', label: 'Ojos y Caras Anime', emoji: '✨' },
+  { id: 'angulos', label: 'Roblox y 3/4', emoji: '🎮' },
+  { id: 'pelos', label: 'Pelos Anime', emoji: '🎀' },
+  { id: 'manos', label: 'Manos y Retrato', emoji: '🏆' },
+  { id: 'outfits', label: 'Moda Roblox', emoji: '👗' },
+  { id: 'mascotas', label: 'Mascotas', emoji: '🐾' },
+  { id: 'poses', label: 'Poses', emoji: '💃' },
+  { id: 'mundos', label: 'Mundos Cozy', emoji: '🏡' },
+  { id: 'maestria', label: 'Nivel 10 Cómic', emoji: '👑' }
+];
+
+const HOW_IT_WORKS_STEPS = [
+  {
+    emoji: '📄',
+    title: '1. Agarrá tu hoja y lápiz',
+    detail: 'Dibujás en papel real'
+  },
+  {
+    emoji: '✨',
+    title: '2. Seguí cada trazo rosa',
+    detail: 'El iPad te guía paso a paso'
+  },
+  {
+    emoji: '🐟',
+    title: '3. Sumá estrellas y pescaditos',
+    detail: 'Para tu Refugio de Gatitos'
+  }
 ];
 
 export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partial<ModuleProps> = {}) {
   const [profile, setProfile] = useState<DrawingProfile>(() => loadDrawingProfile());
+  const profileRef = useRef<DrawingProfile>(profile);
+  profileRef.current = profile;
+
+  const [companion, setCompanion] = useState<AcademyCompanionSnapshot>(() => loadAcademyCompanion());
   const [activeLesson, setActiveLesson] = useState<DrawingLesson | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('todos');
+  const [expandedLevelIds, setExpandedLevelIds] = useState<Record<string, boolean>>({});
+  const [filteredCollapsedIds, setFilteredCollapsedIds] = useState<Record<string, boolean>>({});
   const [portfolioOpen, setPortfolioOpen] = useState(false);
   const [badgesOpen, setBadgesOpen] = useState(false);
+  const [rewardsOpen, setRewardsOpen] = useState(false);
+  const [rewardsTab, setRewardsTab] = useState<'cats' | 'wardrobe' | 'magic' | 'badges'>('cats');
+  const [pettedRecently, setPettedRecently] = useState(false);
+  const [petCount, setPetCount] = useState(0);
+  const [greetingSeed] = useState(() => Math.floor(Math.random() * 100));
   const [uploadBusy, setUploadBusy] = useState(false);
   const freePhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const petTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (petTimeoutRef.current !== null) {
+        window.clearTimeout(petTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const stats = useMemo(() => getDrawingStats(profile), [profile]);
   const nextLesson = useMemo(() => getNextDrawingLesson(profile), [profile]);
+  const { equippedCat } = companion;
 
   const visibleLevels = useMemo(() => {
     if (categoryFilter === 'todos') return DRAWING_LEVELS;
     return DRAWING_LEVELS.filter((level) => level.category === categoryFilter);
   }, [categoryFilter]);
+
+  const isSingleFilter = categoryFilter !== 'todos';
+
+  const isLevelExpanded = useCallback(
+    (levelId: string) =>
+      isSingleFilter ? !filteredCollapsedIds[levelId] : Boolean(expandedLevelIds[levelId]),
+    [isSingleFilter, filteredCollapsedIds, expandedLevelIds]
+  );
+
+  const toggleLevel = useCallback(
+    (levelId: string) => {
+      if (isSingleFilter) {
+        setFilteredCollapsedIds((prev) => ({ ...prev, [levelId]: !prev[levelId] }));
+      } else {
+        setExpandedLevelIds((prev) => ({ ...prev, [levelId]: !prev[levelId] }));
+      }
+    },
+    [isSingleFilter]
+  );
+
+  const handleSelectCategory = useCallback((nextCategory: CategoryFilter) => {
+    setCategoryFilter(nextCategory);
+    if (nextCategory !== 'todos') {
+      setFilteredCollapsedIds({});
+    }
+  }, []);
+
+  const allVisibleExpanded = useMemo(
+    () => visibleLevels.length > 0 && visibleLevels.every((level) => isLevelExpanded(level.id)),
+    [visibleLevels, isLevelExpanded]
+  );
+
+  const handleToggleAllLevels = useCallback(() => {
+    if (isSingleFilter) {
+      if (allVisibleExpanded) {
+        const next: Record<string, boolean> = {};
+        for (const level of visibleLevels) next[level.id] = true;
+        setFilteredCollapsedIds(next);
+      } else {
+        setFilteredCollapsedIds({});
+      }
+      return;
+    }
+
+    if (allVisibleExpanded) {
+      setExpandedLevelIds({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const level of DRAWING_LEVELS) next[level.id] = true;
+      setExpandedLevelIds(next);
+    }
+  }, [isSingleFilter, allVisibleExpanded, visibleLevels]);
 
   const levelBadges = useMemo(() => {
     return DRAWING_LEVELS.map((level) => {
@@ -80,31 +190,62 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
 
   const unlockedBadgesCount = levelBadges.filter((b) => b.unlocked).length;
 
+  const openRewards = useCallback((tab: 'cats' | 'wardrobe' | 'magic' | 'badges' = 'cats') => {
+    setCompanion(loadAcademyCompanion());
+    setRewardsTab(tab);
+    setRewardsOpen(true);
+  }, []);
+
+  const handleUpdateCompanionProfile = useCallback((next: UserProfile) => {
+    setCompanion(saveAcademyCompanionProfile(next));
+  }, []);
+
+  const handlePetCat = useCallback(() => {
+    const nextCount = petCount + 1;
+    setPetCount(nextCount);
+    playCatPetFeedback(companion.enableFeedbackSounds, nextCount);
+    setPettedRecently(true);
+    if (petTimeoutRef.current !== null) {
+      window.clearTimeout(petTimeoutRef.current);
+    }
+    petTimeoutRef.current = window.setTimeout(() => {
+      setPettedRecently(false);
+    }, 2200);
+  }, [petCount, companion.enableFeedbackSounds]);
+
   const handleToggleMirror = useCallback((mirror: boolean) => {
     setProfile((prev) => {
       const next = { ...prev, leftHandedMirror: mirror };
+      profileRef.current = next;
       saveDrawingProfile(next);
       return next;
     });
   }, []);
 
   const handleCompleteLesson = useCallback(
-    (stars: number, photoDataUrl?: string) => {
-      if (!activeLesson) return;
-      setProfile((prev) => {
-        let updated = recordDrawingLessonComplete(prev, activeLesson.id, stars);
-        if (photoDataUrl) {
-          const res = addPaperPhoto(updated, {
-            id: `papel-${Date.now()}`,
-            lessonId: activeLesson.id,
-            title: activeLesson.title,
-            dataUrl: photoDataUrl,
-            createdAt: new Date().toISOString()
-          });
-          updated = res.nextProfile;
-        }
-        return updated;
-      });
+    (stars: number, photoDataUrl?: string): DrawingPescaditoReward | undefined => {
+      if (!activeLesson) return undefined;
+      const current = profileRef.current;
+      const isFirst = !current.progress[activeLesson.id];
+
+      let updated = recordDrawingLessonComplete(current, activeLesson.id, stars);
+      if (photoDataUrl) {
+        const res = addPaperPhoto(updated, {
+          id: `papel-${Date.now()}`,
+          lessonId: activeLesson.id,
+          title: activeLesson.title,
+          dataUrl: photoDataUrl,
+          createdAt: new Date().toISOString()
+        });
+        updated = res.nextProfile;
+      }
+
+      profileRef.current = updated;
+      setProfile(updated);
+
+      const reward = grantDrawingPescaditos(stars, isFirst);
+      setCompanion(loadAcademyCompanion());
+      return reward;
     },
     [activeLesson]
   );
@@ -123,6 +264,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
           dataUrl,
           createdAt: new Date().toISOString()
         });
+        profileRef.current = res.nextProfile;
         return res.nextProfile;
       });
     } finally {
@@ -132,7 +274,11 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
   };
 
   const handleDeletePhoto = (photoId: string) => {
-    setProfile((prev) => removePaperPhoto(prev, photoId));
+    setProfile((prev) => {
+      const next = removePaperPhoto(prev, photoId);
+      profileRef.current = next;
+      return next;
+    });
   };
 
   // Active Step-by-Step Paper Lesson Guide
@@ -154,78 +300,154 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
           else setActiveLesson(null);
         }}
         onBack={() => setActiveLesson(null)}
+        catId={companion.catId}
+        catName={equippedCat.name}
+        catEmoji={equippedCat.emoji}
+        accessories={companion.accessories}
+        enableFeedbackSounds={companion.enableFeedbackSounds}
+        onOpenRewards={() => {
+          setActiveLesson(null);
+          openRewards('cats');
+        }}
       />
     );
   }
 
-  // Main Oli Dibuja Academy Dashboard (By Levels)
+  // Main Oli Dibuja Atelier Dashboard (Theme-aware across all 5 kitten themes!)
   return (
     <div
-      className="min-h-screen flex flex-col bg-slate-950 text-slate-100"
-      style={{
-        background: 'radial-gradient(circle at top left, #1e1b4b 0%, #0f172a 55%, #020617 100%)'
-      }}
+      className="min-h-screen flex flex-col bg-michi-pattern"
+      style={{ color: 'var(--text-primary)' }}
     >
       {/* Top Navbar */}
-      <header className="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-xl border-b border-slate-800/80 px-4 sm:px-8 py-3.5">
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <header
+        className="sticky top-0 z-30 backdrop-blur-xl border-b px-4 sm:px-8 py-3 shadow-sm"
+        style={{
+          backgroundColor: 'var(--surface-translucent)',
+          borderColor: 'var(--surface-border)'
+        }}
+      >
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+          {/* Back to Academia + Logo with mini CatMascot */}
           <div className="flex items-center gap-2.5 sm:gap-3">
             {onBackToAcademy && (
               <button
                 type="button"
                 onClick={onBackToAcademy}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 text-slate-200 font-extrabold text-xs sm:text-sm transition-colors"
+                className="btn-tactile flex items-center gap-1.5 px-3 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm"
+                style={{
+                  backgroundColor: 'var(--surface)',
+                  borderColor: 'var(--surface-border)',
+                  color: 'var(--text-primary)'
+                }}
                 title="Volver a Oli Academia"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span className="hidden sm:inline">Academia</span>
               </button>
             )}
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-pink-500 via-rose-500 to-amber-400 flex items-center justify-center text-2xl shadow-lg shadow-pink-500/30">
-              ✏️
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-400 via-fuchsia-400 to-pink-400 flex items-center justify-center shadow-tactile-lila border-2 border-white/40 overflow-visible shrink-0">
+              <CatMascot
+                catId={companion.catId}
+                accessories={companion.accessories}
+                mood={pettedRecently ? 'happy' : 'idle'}
+                size="xs"
+                label={`Logo ${equippedCat.name}`}
+              />
             </div>
             <div>
-              <div className="font-black text-lg sm:text-xl tracking-tight text-white leading-none">
-                Oli <span className="text-pink-400">Dibuja</span>
+              <div className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-none">
+                Oli{' '}
+                <span className="bg-gradient-to-r from-purple-400 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent">
+                  Dibuja
+                </span>
               </div>
-              <div className="text-xs text-slate-400 font-semibold mt-0.5">
-                Escuela de dibujo en papel paso a paso
+              <div
+                className="text-xs font-bold mt-0.5"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                🐾 Atelier en papel con {equippedCat.name}
               </div>
             </div>
           </div>
 
-          {/* Stats, Badges & Paper Folder */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          {/* Pescaditos / Refugio, Medallas, Racha & Mi Carpeta */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Pescaditos / Refugio CTA */}
+            <button
+              type="button"
+              onClick={() => openRewards('cats')}
+              className="btn-tactile relative flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-xs sm:text-sm shadow-tactile-lila"
+              title="Abrir El Refugio de Gatitos"
+            >
+              <span>🐟 {companion.coins}</span>
+              <span className="hidden md:inline text-white/95">· Refugio</span>
+              {companion.canAffordNewItem && (
+                <span
+                  className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-amber-300 border-2 border-purple-950/60 flex items-center justify-center text-[9px] text-purple-950 shadow animate-pulse-soft"
+                  title="¡Te alcanza para un premio nuevo!"
+                >
+                  ✨
+                </span>
+              )}
+            </button>
+
+            {/* Estrellas & Medallas */}
             <button
               type="button"
               onClick={() => setBadgesOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-300 font-black text-xs sm:text-sm transition-colors"
+              className="btn-tactile flex items-center gap-1.5 px-3 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm"
+              style={{
+                backgroundColor: 'var(--pill-bg)',
+                borderColor: 'var(--pill-border)',
+                color: 'var(--pill-text)'
+              }}
               title="Ver medallas y progreso"
             >
-              <Award className="w-4 h-4" />
+              <Award className="w-4 h-4 text-amber-400" />
               <span>⭐ {stats.totalStars}</span>
-              <span className="hidden md:inline text-amber-200/80 font-bold">
+              <span className="hidden lg:inline opacity-85">
                 · {stats.completedCount}/{ALL_DRAWING_LESSONS.length}
               </span>
             </button>
 
-            {profile.streakDays > 0 && (
-              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-500/15 border border-orange-400/30 text-orange-300 font-black text-xs sm:text-sm">
-                <Flame className="w-4 h-4" />
-                <span>
-                  {profile.streakDays} {profile.streakDays === 1 ? 'día' : 'días'}
-                </span>
-              </div>
-            )}
+            {/* Racha diaria */}
+            <div
+              className="hidden sm:flex items-center gap-1 px-3 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm"
+              style={{
+                backgroundColor: 'var(--surface-muted)',
+                borderColor: 'var(--surface-border)',
+                color: 'var(--text-primary)'
+              }}
+              title="Racha de días dibujando"
+            >
+              <Flame className="w-4 h-4 text-orange-400" />
+              <span>
+                {profile.streakDays} {profile.streakDays === 1 ? 'día' : 'días'}
+              </span>
+            </div>
 
+            {/* Mi Carpeta */}
             <button
               type="button"
               onClick={() => setPortfolioOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pink-500/20 hover:bg-pink-500/30 border border-pink-400/45 text-pink-200 font-extrabold text-xs sm:text-sm transition-colors"
+              className="btn-tactile flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--surface-border)',
+                color: 'var(--text-primary)'
+              }}
+              title="Ver fotos de tus dibujos en papel"
             >
-              <FolderHeart className="w-4 h-4" />
-              <span>Mi Carpeta</span>
-              <span className="px-1.5 py-0.5 rounded-md bg-pink-500/30 text-[11px] font-black">
+              <FolderHeart className="w-4 h-4 text-pink-400" />
+              <span className="hidden sm:inline">Mi Carpeta</span>
+              <span
+                className="px-1.5 py-0.5 rounded-lg text-[11px] font-black"
+                style={{
+                  backgroundColor: 'var(--pill-bg)',
+                  color: 'var(--pill-text)'
+                }}
+              >
                 {stats.photosCount}
               </span>
             </button>
@@ -233,197 +455,476 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-7">
-        {/* Hero Card: Next Paper Drawing Class */}
-        <section className="rounded-3xl bg-gradient-to-br from-pink-500/20 via-indigo-500/15 to-amber-500/20 border border-pink-400/35 p-5 sm:p-7 shadow-xl grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-5 items-center">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/60 border border-white/10 text-xs font-extrabold text-pink-200">
-              <Pencil className="w-3.5 h-3.5 text-amber-300" />
-              <span>Agarrá lápiz, goma y hoja de papel 📄</span>
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-5 sm:py-6 space-y-6 pb-12">
+        {/* TOP HERO: Interactive Cat Companion + "Cómo dibujar acá" | "Tu próxima clase" */}
+        <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Left (2 cols): Kitten Companion + 3-Step Visual Guide */}
+          <div
+            className="lg:col-span-2 surface-card relative overflow-hidden rounded-3xl border-2 p-5 flex flex-col justify-between gap-4"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--surface-border)'
+            }}
+          >
+            <div className="flex flex-col sm:flex-row items-center gap-4">
+              <div className="relative shrink-0 flex flex-col items-center">
+                <CatMascot
+                  catId={companion.catId}
+                  accessories={companion.accessories}
+                  mood={pettedRecently ? 'happy' : 'idle'}
+                  size="lg"
+                  interactive
+                  onPet={handlePetCat}
+                  label={`Acariciar a ${equippedCat.name}`}
+                />
+                <span
+                  className="mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-display font-bold border"
+                  style={{
+                    backgroundColor: 'var(--pill-bg)',
+                    borderColor: 'var(--pill-border)',
+                    color: 'var(--pill-text)'
+                  }}
+                >
+                  {equippedCat.emoji} {equippedCat.name}
+                </span>
+              </div>
+
+              <div className="flex-1 text-center sm:text-left min-w-0 space-y-2.5 w-full">
+                {/* Speech Bubble */}
+                <div
+                  className="relative rounded-2xl px-4 py-3 border"
+                  style={{
+                    backgroundColor: 'var(--surface-muted)',
+                    borderColor: 'var(--surface-border)'
+                  }}
+                >
+                  <p className="font-display font-semibold text-base sm:text-lg leading-snug">
+                    {pettedRecently
+                      ? `¡Prrr~ 💖 ¡Gracias por las caricias, ${studentName}! Agarrá tu lápiz que hoy dibujamos hermoso.`
+                      : pickDrawingGreeting(equippedCat.name, studentName, greetingSeed)}
+                  </p>
+                  <p
+                    className="text-xs font-semibold mt-1"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    Tocá a {equippedCat.name} para hacerle mimos · Cada clase terminada suma 🐟 para tu Refugio.
+                  </p>
+                </div>
+
+                {/* Quick Companion Shortcuts */}
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openRewards('cats')}
+                    className="btn-tactile px-3.5 py-1.5 rounded-2xl bg-gradient-to-r from-purple-500 to-fuchsia-500 hover:from-purple-400 hover:to-fuchsia-400 text-white border-purple-700 font-display font-bold text-xs flex items-center gap-1.5 shadow-tactile-lila"
+                  >
+                    <Gift className="w-3.5 h-3.5" />
+                    Refugio de Gatitos
+                    {companion.canAffordNewItem && (
+                      <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-300 text-purple-950 text-[10px] font-black">
+                        ¡Nuevo!
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openRewards('wardrobe')}
+                    className="btn-tactile px-3.5 py-1.5 rounded-2xl border font-display font-bold text-xs flex items-center gap-1.5"
+                    style={{
+                      backgroundColor: 'var(--pill-bg)',
+                      borderColor: 'var(--pill-border)',
+                      color: 'var(--pill-text)'
+                    }}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Vestidor y Temas
+                  </button>
+                </div>
+              </div>
             </div>
-            <h1 className="mt-3 text-2xl sm:text-3xl font-black text-white tracking-tight">
-              Próxima clase: {nextLesson.title}
-            </h1>
-            <p className="mt-1.5 text-sm sm:text-base text-slate-200/90 font-semibold leading-relaxed">
-              {nextLesson.subtitle}. Apoyá el iPad frente a tu cuaderno y seguí los trazos animados a tu ritmo.
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setActiveLesson(nextLesson)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-400 hover:to-rose-400 text-white font-black text-sm sm:text-base shadow-lg shadow-pink-500/30 transition-all hover:-translate-y-0.5"
+
+            {/* 3-Step Crystal-Clear Visual Ribbon ("Cómo dibujar acá") */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              {HOW_IT_WORKS_STEPS.map((step) => (
+                <div
+                  key={step.title}
+                  className="rounded-2xl border px-3 py-2.5 flex items-center gap-2.5"
+                  style={{
+                    backgroundColor: 'var(--surface-muted)',
+                    borderColor: 'var(--surface-border)'
+                  }}
+                >
+                  <span
+                    className="w-9 h-9 rounded-xl border flex items-center justify-center text-lg shrink-0"
+                    style={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--surface-border)'
+                    }}
+                  >
+                    {step.emoji}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-display font-bold text-xs leading-tight">
+                      {step.title}
+                    </div>
+                    <div
+                      className="text-[11px] font-semibold mt-0.5 leading-snug"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {step.detail}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Right (1 col): "Tu próxima clase" Card */}
+          <div
+            className="lg:col-span-1 surface-card rounded-3xl border-2 p-5 flex flex-col justify-between gap-3.5"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--surface-border)'
+            }}
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-display font-bold border"
+                style={{
+                  backgroundColor: 'var(--pill-bg)',
+                  borderColor: 'var(--pill-border)',
+                  color: 'var(--pill-text)'
+                }}
               >
-                <Play className="w-4 h-4 fill-white" />
-                <span>Empezar clase</span>
-              </button>
-              <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-sky-300" />
+                <Sparkles className="w-3 h-3" />
+                Tu próxima clase
+              </span>
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border"
+                style={{
+                  backgroundColor: 'var(--surface-muted)',
+                  borderColor: 'var(--surface-border)',
+                  color: 'var(--text-secondary)'
+                }}
+              >
+                <Clock className="w-3 h-3" />
                 {nextLesson.steps.length} pasos · ~{nextLesson.durationMinutes} min
               </span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveLesson(nextLesson)}
+              className="group relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-[#fffdf8] border-2 shadow-sm hover:scale-[1.015] transition-transform"
+              style={{ borderColor: 'var(--surface-border)' }}
+              title={`Abrir ${nextLesson.title}`}
+            >
+              <DrawingStageSvg
+                lesson={nextLesson}
+                currentStep={nextLesson.steps.length - 1}
+                preview
+                className="group-hover:scale-105 transition-transform duration-200"
+              />
+              <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-full bg-[#231642]/85 text-[#faf5ff] border border-purple-300/30 text-[11px] font-display font-bold shadow-sm">
+                Clase {nextLesson.order}
+              </span>
+            </button>
+
+            <div>
+              <h1 className="font-display font-bold text-lg sm:text-xl leading-tight">
+                {nextLesson.emoji} {nextLesson.title}
+              </h1>
+              <p
+                className="text-xs font-semibold mt-1 leading-relaxed line-clamp-2"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {nextLesson.subtitle}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveLesson(nextLesson)}
+              className="btn-tactile w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:from-purple-400 hover:via-fuchsia-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm sm:text-base shadow-tactile-lila"
+            >
+              <Play className="w-4 h-4 fill-white" />
+              <span>Empezar clase</span>
+            </button>
+          </div>
+        </section>
+
+        {/* Category Filter Pills + Expand/Collapse All */}
+        <section
+          className="flex flex-wrap items-center justify-between gap-2.5"
+          aria-label="Filtrar niveles"
+        >
+          <div className="flex items-center gap-2 overflow-x-auto pb-1.5 flex-1 min-w-0">
+            {FILTER_OPTIONS.map((opt) => {
+              const active = categoryFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleSelectCategory(opt.id)}
+                  className={`btn-tactile px-4 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm whitespace-nowrap border flex items-center gap-1.5 ${
+                    active
+                      ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white border-purple-700 shadow-tactile-lila'
+                      : ''
+                  }`}
+                  style={
+                    active
+                      ? undefined
+                      : {
+                          backgroundColor: 'var(--surface)',
+                          borderColor: 'var(--surface-border)',
+                          color: 'var(--text-primary)'
+                        }
+                  }
+                >
+                  <span>{opt.emoji}</span>
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
-            onClick={() => setActiveLesson(nextLesson)}
-            className="aspect-[4/3] w-full max-w-xs mx-auto rounded-2xl overflow-hidden bg-[#fffdf9] shadow-xl ring-2 ring-white/20 hover:scale-[1.02] transition-transform"
-            title={`Abrir ${nextLesson.title}`}
+            onClick={handleToggleAllLevels}
+            className="btn-tactile shrink-0 px-3.5 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm inline-flex items-center gap-1.5"
+            style={{
+              backgroundColor: 'var(--surface-muted)',
+              borderColor: 'var(--surface-border)',
+              color: 'var(--text-primary)'
+            }}
           >
-            <DrawingStageSvg lesson={nextLesson} currentStep={nextLesson.steps.length - 1} preview />
+            <ChevronDown
+              className={`w-4 h-4 transition-transform duration-200 ${
+                allVisibleExpanded ? 'rotate-180' : ''
+              }`}
+            />
+            <span>{allVisibleExpanded ? 'Cerrar todos' : 'Abrir todos'}</span>
           </button>
         </section>
 
-        {/* Category Filter Tabs */}
-        <section className="flex items-center gap-2 overflow-x-auto pb-1">
-          {FILTER_OPTIONS.map((opt) => {
-            const active = categoryFilter === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setCategoryFilter(opt.id)}
-                className={`px-4 py-2 rounded-2xl font-extrabold text-xs sm:text-sm whitespace-nowrap border transition-all flex items-center gap-1.5 ${
-                  active
-                    ? 'bg-pink-500 text-white border-pink-300 shadow-lg shadow-pink-500/25'
-                    : 'bg-slate-900/75 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                <span>{opt.emoji}</span>
-                <span>{opt.label}</span>
-              </button>
-            );
-          })}
-        </section>
-
-        {/* Levels List */}
-        <div className="space-y-7">
+        {/* 5 Progressive Drawing Levels (Collapsible Accordions) */}
+        <div className="space-y-3.5">
           {visibleLevels.map((level) => {
             const completedInLevel = level.lessons.filter((l) =>
               Boolean(profile.progress[l.id])
             ).length;
+            const levelDone = completedInLevel === level.lessons.length;
             const progressPct = Math.round((completedInLevel / level.lessons.length) * 100);
+            const isExpanded = isLevelExpanded(level.id);
 
             return (
               <section
                 key={level.id}
-                className={`rounded-3xl bg-gradient-to-br ${level.gradient} bg-slate-900/70 border ${level.accentBorder} p-5 sm:p-6 shadow-lg`}
+                className="surface-card rounded-3xl border-2 overflow-hidden transition-all"
+                style={{
+                  backgroundColor: 'var(--surface)',
+                  borderColor: 'var(--surface-border)'
+                }}
               >
-                {/* Level Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-slate-950/60 border border-white/15 flex items-center justify-center text-3xl shrink-0">
+                {/* Clickable Full-Width Accordion Level Header */}
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  onClick={() => toggleLevel(level.id)}
+                  className={`w-full text-left bg-gradient-to-r ${level.gradient} px-4 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row md:items-center justify-between gap-3.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                    isExpanded ? 'border-b' : ''
+                  }`}
+                  style={isExpanded ? { borderColor: 'var(--surface-border)' } : undefined}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border-2 flex items-center justify-center text-2xl sm:text-3xl shrink-0 shadow-sm"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--surface-border)'
+                      }}
+                    >
                       {level.emoji}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="px-2.5 py-0.5 rounded-full bg-slate-950/60 border border-white/10 text-[11px] font-black uppercase tracking-wider text-slate-200">
+                        <span
+                          className="px-2.5 py-0.5 rounded-full border text-[11px] font-display font-bold uppercase tracking-wider"
+                          style={{
+                            backgroundColor: 'var(--pill-bg)',
+                            borderColor: 'var(--pill-border)',
+                            color: 'var(--pill-text)'
+                          }}
+                        >
                           Nivel {level.number}
                         </span>
-                        {completedInLevel === level.lessons.length && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[11px] font-black text-emerald-200">
+                        {levelDone && (
+                          <span
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[11px] font-display font-bold"
+                            style={{ color: 'var(--accent-mint)' }}
+                          >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             {level.badgeEmoji} {level.badgeTitle}
                           </span>
                         )}
                       </div>
-                      <h2 className="text-xl sm:text-2xl font-black text-white mt-0.5">
+                      <h2 className="font-display font-bold text-lg sm:text-2xl mt-1 leading-tight">
                         {level.title}
                       </h2>
-                      <p className="text-xs sm:text-sm text-slate-300/90 font-semibold">
+                      <p
+                        className="text-xs sm:text-sm font-semibold mt-0.5 line-clamp-2"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
                         {level.subtitle}
                       </p>
                     </div>
                   </div>
 
-                  {/* Level Progress Pill */}
-                  <div className="sm:min-w-[160px] flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between text-xs font-extrabold text-slate-200">
-                      <span>Progreso</span>
-                      <span>
-                        {completedInLevel}/{level.lessons.length} clases
-                      </span>
-                    </div>
-                    <div className="h-2.5 rounded-full bg-slate-950/70 overflow-hidden border border-white/10">
+                  {/* Right Side: Progress Bar + Expand/Collapse Pill & Chevron */}
+                  <div className="flex flex-wrap sm:flex-nowrap items-center justify-between md:justify-end gap-3 shrink-0">
+                    <div className="min-w-[140px] sm:min-w-[160px] flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between text-xs font-display font-bold">
+                        <span style={{ color: 'var(--text-secondary)' }}>Progreso</span>
+                        <span>
+                          {completedInLevel}/{level.lessons.length} clases
+                        </span>
+                      </div>
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-pink-400 via-amber-300 to-emerald-400 transition-all duration-300"
-                        style={{ width: `${progressPct}%` }}
+                        className="h-2.5 rounded-full overflow-hidden border"
+                        style={{
+                          backgroundColor: 'var(--surface)',
+                          borderColor: 'var(--surface-border)'
+                        }}
+                      >
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${progressPct}%`,
+                            background: levelDone
+                              ? 'linear-gradient(90deg, #10b981 0%, #34d399 100%)'
+                              : 'linear-gradient(90deg, #a855f7 0%, #ec4899 60%, #fbbf24 100%)'
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <span
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border font-display font-bold text-xs shrink-0 shadow-sm"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--surface-border)',
+                        color: 'var(--text-primary)'
+                      }}
+                    >
+                      <span>{isExpanded ? 'Ocultar' : `Ver ${level.lessons.length} clases`}</span>
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform duration-200 ${
+                          isExpanded ? 'rotate-180' : ''
+                        }`}
                       />
+                    </span>
+                  </div>
+                </button>
+
+                {/* Lessons Grid (Expanded Only) */}
+                {isExpanded && (
+                  <div className="p-4 sm:p-6 animate-fade-soft">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {level.lessons.map((lesson) => {
+                        const prog = profile.progress[lesson.id];
+                        const isCompleted = Boolean(prog);
+
+                        return (
+                          <button
+                            key={lesson.id}
+                            type="button"
+                            onClick={() => setActiveLesson(lesson)}
+                            className="btn-tactile group text-left rounded-2xl border-2 overflow-hidden flex flex-col transition-all hover:scale-[1.01]"
+                            style={{
+                              backgroundColor: 'var(--surface-muted)',
+                              borderColor: isCompleted
+                                ? 'rgba(16, 185, 129, 0.5)'
+                                : 'var(--surface-border)'
+                            }}
+                          >
+                            {/* Live miniature paper SVG preview of the finished drawing */}
+                            <div
+                              className="relative aspect-[4/3] w-full bg-[#fffdf8] overflow-hidden border-b"
+                              style={{ borderColor: 'var(--surface-border)' }}
+                            >
+                              <DrawingStageSvg
+                                lesson={lesson}
+                                currentStep={lesson.steps.length - 1}
+                                preview
+                                className="group-hover:scale-105 transition-transform duration-200"
+                              />
+                              <div className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-[#231642]/85 text-[#faf5ff] border border-purple-300/30 text-[11px] font-display font-bold shadow-sm">
+                                Clase {lesson.order}
+                              </div>
+                              <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#231642]/75 text-[#f3e8ff] border border-purple-300/25 text-[10px] font-bold shadow-sm">
+                                {lesson.steps.length} pasos
+                              </div>
+                            </div>
+
+                            <div
+                              className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3"
+                              style={{ backgroundColor: 'var(--surface)' }}
+                            >
+                              <div>
+                                <h3 className="font-display font-bold text-sm sm:text-base leading-snug">
+                                  {lesson.emoji} {lesson.title}
+                                </h3>
+                                <p
+                                  className="text-xs font-semibold mt-1 leading-relaxed line-clamp-2"
+                                  style={{ color: 'var(--text-secondary)' }}
+                                >
+                                  {lesson.subtitle}
+                                </p>
+                              </div>
+
+                              <div
+                                className="flex items-center justify-between gap-2 pt-2.5 border-t"
+                                style={{ borderColor: 'var(--surface-border)' }}
+                              >
+                                <span
+                                  className="text-[11px] font-bold truncate"
+                                  style={{ color: 'var(--text-secondary)' }}
+                                >
+                                  {lesson.difficulty} · ~{lesson.durationMinutes} min
+                                </span>
+
+                                {isCompleted ? (
+                                  <div className="flex items-center gap-0.5 shrink-0">
+                                    {[1, 2, 3].map((n) => (
+                                      <Star
+                                        key={n}
+                                        className={`w-4 h-4 ${
+                                          n <= (prog?.stars ?? 0)
+                                            ? 'fill-amber-400 text-amber-400'
+                                            : 'opacity-25'
+                                        }`}
+                                      />
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span
+                                    className="px-2.5 py-1 rounded-xl font-display font-bold text-xs shrink-0 group-hover:translate-x-0.5 transition-transform"
+                                    style={{
+                                      backgroundColor: 'var(--pill-bg)',
+                                      color: 'var(--pill-text)'
+                                    }}
+                                  >
+                                    Dibujar →
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                </div>
-
-                {/* Lessons Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {level.lessons.map((lesson) => {
-                    const prog = profile.progress[lesson.id];
-                    const isCompleted = Boolean(prog);
-
-                    return (
-                      <button
-                        key={lesson.id}
-                        type="button"
-                        onClick={() => setActiveLesson(lesson)}
-                        className={`group text-left rounded-2xl bg-slate-950/80 hover:bg-slate-900/95 border transition-all duration-200 hover:-translate-y-0.5 overflow-hidden flex flex-col ${
-                          isCompleted
-                            ? 'border-emerald-400/40 shadow-md shadow-emerald-500/10'
-                            : 'border-slate-800 hover:border-pink-400/50'
-                        }`}
-                      >
-                        {/* Live miniature SVG preview of the finished drawing */}
-                        <div className="relative aspect-[4/3] w-full bg-[#fffdf9] overflow-hidden border-b border-slate-800">
-                          <DrawingStageSvg
-                            lesson={lesson}
-                            currentStep={lesson.steps.length - 1}
-                            preview
-                            className="group-hover:scale-105 transition-transform duration-200"
-                          />
-                          <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-slate-950/80 text-white text-[11px] font-black">
-                            Clase {lesson.order}
-                          </div>
-                          <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-slate-950/75 text-slate-200 text-[11px] font-extrabold">
-                            {lesson.steps.length} pasos
-                          </div>
-                        </div>
-
-                        <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                          <div>
-                            <h3 className="font-black text-base text-white group-hover:text-pink-200 transition-colors leading-snug">
-                              {lesson.emoji} {lesson.title}
-                            </h3>
-                            <p className="text-xs text-slate-400 font-semibold mt-1 leading-relaxed">
-                              {lesson.subtitle}
-                            </p>
-                          </div>
-
-                          <div className="flex items-center justify-between pt-2 border-t border-slate-800/80">
-                            <span className="text-[11px] font-extrabold text-slate-400">
-                              {lesson.difficulty} · ~{lesson.durationMinutes} min
-                            </span>
-
-                            {isCompleted ? (
-                              <div className="flex items-center gap-0.5">
-                                {[1, 2, 3].map((n) => (
-                                  <Star
-                                    key={n}
-                                    className={`w-4 h-4 ${
-                                      n <= (prog?.stars ?? 0)
-                                        ? 'fill-amber-400 text-amber-300'
-                                        : 'text-slate-700'
-                                    }`}
-                                  />
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="px-2.5 py-1 rounded-lg bg-pink-500/20 text-pink-200 text-xs font-black">
-                                Dibujar →
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                )}
               </section>
             );
           })}
@@ -433,19 +934,33 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
       {/* Paper Drawing Portfolio Modal ("Mi Carpeta") */}
       {portfolioOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0d061c]/75 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setPortfolioOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden"
+            className="surface-card w-full max-w-3xl max-h-[88vh] flex flex-col rounded-3xl border-2 shadow-2xl overflow-hidden"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--surface-border)',
+              color: 'var(--text-primary)'
+            }}
           >
-            <div className="px-6 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div
+              className="px-5 sm:px-6 py-4 border-b flex flex-wrap items-center justify-between gap-3"
+              style={{
+                backgroundColor: 'var(--surface-muted)',
+                borderColor: 'var(--surface-border)'
+              }}
+            >
               <div>
-                <h2 className="text-xl font-black text-white flex items-center gap-2">
+                <h2 className="font-display font-bold text-xl flex items-center gap-2">
                   <span>📸</span> Carpeta en papel de {studentName}
                 </h2>
-                <p className="text-xs text-slate-400 font-semibold mt-0.5">
+                <p
+                  className="text-xs font-semibold mt-0.5"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
                   Fotos de tus dibujos reales hechos en cuaderno ({profile.photos.length})
                 </p>
               </div>
@@ -462,7 +977,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                   type="button"
                   disabled={uploadBusy}
                   onClick={() => freePhotoInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/45 text-sky-200 font-extrabold text-xs sm:text-sm"
+                  className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-xs sm:text-sm shadow-tactile-lila disabled:opacity-60"
                 >
                   <Camera className="w-4 h-4" />
                   <span>{uploadBusy ? 'Guardando...' : 'Sacar foto nueva'}</span>
@@ -470,7 +985,12 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                 <button
                   type="button"
                   onClick={() => setPortfolioOpen(false)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800"
+                  className="btn-tactile p-2 rounded-2xl border"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    borderColor: 'var(--surface-border)',
+                    color: 'var(--text-primary)'
+                  }}
                   aria-label="Cerrar carpeta"
                 >
                   <X className="w-5 h-5" />
@@ -480,23 +1000,45 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
 
             <div className="p-5 overflow-y-auto">
               {profile.photos.length === 0 ? (
-                <div className="py-12 text-center">
-                  <div className="text-5xl mb-3">📒</div>
-                  <div className="text-lg font-black text-white">
-                    Tu carpeta de hojas está esperando su primera foto
+                <div className="py-8 text-center flex flex-col items-center">
+                  <CatMascot
+                    catId={companion.catId}
+                    accessories={companion.accessories}
+                    mood="encouraging"
+                    size="lg"
+                    label={`${equippedCat.name} te anima a guardar tu primer dibujo`}
+                  />
+                  <div className="font-display font-bold text-lg sm:text-xl mt-3">
+                    Tu carpeta de hojas espera su primera foto
                   </div>
-                  <p className="text-sm text-slate-400 font-semibold mt-1 max-w-md mx-auto">
-                    Al terminar cualquier clase en papel (o cuando quieras desde acá arriba), sacale una foto con el iPad para ver cómo vas mejorando.
+                  <p
+                    className="text-sm font-semibold mt-1.5 max-w-md mx-auto leading-relaxed"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    Al terminar cualquier clase en papel (o desde acá), sacale una foto con el iPad y {equippedCat.name} la guarda para que veas cuánto mejorás.
                   </p>
+                  <button
+                    type="button"
+                    disabled={uploadBusy}
+                    onClick={() => freePhotoInputRef.current?.click()}
+                    className="btn-tactile mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm shadow-tactile-lila"
+                  >
+                    <Camera className="w-4 h-4" />
+                    <span>Sacar mi primera foto</span>
+                  </button>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                   {profile.photos.map((photo) => (
                     <div
                       key={photo.id}
-                      className="rounded-2xl bg-slate-950/80 border border-slate-800 overflow-hidden flex flex-col"
+                      className="rounded-2xl border-2 overflow-hidden flex flex-col"
+                      style={{
+                        backgroundColor: 'var(--surface-muted)',
+                        borderColor: 'var(--surface-border)'
+                      }}
                     >
-                      <div className="aspect-[4/3] w-full bg-black/40 overflow-hidden">
+                      <div className="aspect-[4/3] w-full bg-black/30 overflow-hidden">
                         <img
                           src={photo.dataUrl}
                           alt={photo.title}
@@ -505,21 +1047,29 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                       </div>
                       <div className="p-3 flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="text-xs font-extrabold text-white truncate">
+                          <div className="font-display font-bold text-xs truncate">
                             {photo.title}
                           </div>
-                          <div className="text-[11px] text-slate-400 font-semibold">
+                          <div
+                            className="text-[11px] font-semibold"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
                             {new Date(photo.createdAt).toLocaleDateString('es-AR', {
                               day: 'numeric',
                               month: 'short'
                             })}
                           </div>
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <a
                             href={photo.dataUrl}
                             download={`${photo.id}.jpg`}
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-sky-500/25 text-sky-300"
+                            className="p-1.5 rounded-xl border transition-transform hover:scale-105"
+                            style={{
+                              backgroundColor: 'var(--surface)',
+                              borderColor: 'var(--surface-border)',
+                              color: 'var(--accent-primary)'
+                            }}
                             title="Descargar foto"
                           >
                             <Download className="w-4 h-4" />
@@ -527,7 +1077,11 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                           <button
                             type="button"
                             onClick={() => handleDeletePhoto(photo.id)}
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/25 text-rose-300"
+                            className="p-1.5 rounded-xl border text-rose-400 hover:bg-rose-500/20 transition-colors"
+                            style={{
+                              backgroundColor: 'var(--surface)',
+                              borderColor: 'var(--surface-border)'
+                            }}
                             title="Borrar foto"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -546,26 +1100,56 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
       {/* Level Badges Modal */}
       {badgesOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0d061c]/75 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setBadgesOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl p-6"
+            className="surface-card w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-3xl border-2 shadow-2xl p-5 sm:p-6"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--surface-border)',
+              color: 'var(--text-primary)'
+            }}
           >
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-xl font-black text-white">
-                  🏆 Medallas de Dibujo ({unlockedBadgesCount}/{levelBadges.length})
-                </h2>
-                <p className="text-xs text-slate-400 font-semibold mt-0.5">
-                  Completá todas las clases de cada nivel en tu cuaderno para desbloquearlas.
-                </p>
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--surface-muted)',
+                    borderColor: 'var(--surface-border)'
+                  }}
+                >
+                  <CatMascot
+                    catId={companion.catId}
+                    accessories={companion.accessories}
+                    mood={unlockedBadgesCount > 0 ? 'celebrating' : 'happy'}
+                    size="xs"
+                    label={`Medallas con ${equippedCat.name}`}
+                  />
+                </div>
+                <div>
+                  <h2 className="font-display font-bold text-xl leading-tight">
+                    🏆 Medallas de Dibujo ({unlockedBadgesCount}/{levelBadges.length})
+                  </h2>
+                  <p
+                    className="text-xs font-semibold mt-0.5"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    Completá todas las clases de cada nivel en tu hoja para desbloquearlas.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setBadgesOpen(false)}
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800"
+                className="btn-tactile p-2 rounded-2xl border shrink-0"
+                style={{
+                  backgroundColor: 'var(--surface-muted)',
+                  borderColor: 'var(--surface-border)',
+                  color: 'var(--text-primary)'
+                }}
                 aria-label="Cerrar medallas"
               >
                 <X className="w-5 h-5" />
@@ -573,36 +1157,96 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
             </div>
 
             <div className="space-y-2.5">
-              {levelBadges.map((b) => (
-                <div
-                  key={b.levelId}
-                  className={`rounded-2xl p-3.5 border flex items-center justify-between gap-3 ${
-                    b.unlocked
-                      ? 'bg-emerald-500/15 border-emerald-400/40'
-                      : 'bg-slate-950/70 border-slate-800'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`w-11 h-11 rounded-2xl flex items-center justify-center text-2xl ${
-                        b.unlocked ? 'bg-emerald-500/20' : 'bg-slate-900 grayscale opacity-60'
-                      }`}
-                    >
-                      {b.emoji}
-                    </div>
-                    <div>
-                      <div className="font-black text-sm text-white">{b.title}</div>
-                      <div className="text-xs text-slate-400 font-semibold">
-                        Nivel {b.levelNumber} · {b.done}/{b.total} clases completadas
+              {levelBadges.map((b) => {
+                const pct = Math.round((b.done / Math.max(1, b.total)) * 100);
+                return (
+                  <div
+                    key={b.levelId}
+                    className="rounded-2xl p-3.5 border-2 flex items-center justify-between gap-3"
+                    style={{
+                      backgroundColor: b.unlocked
+                        ? 'rgba(16, 185, 129, 0.14)'
+                        : 'var(--surface-muted)',
+                      borderColor: b.unlocked
+                        ? 'rgba(16, 185, 129, 0.45)'
+                        : 'var(--surface-border)'
+                    }}
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div
+                        className={`w-11 h-11 rounded-2xl border flex items-center justify-center text-2xl shrink-0 ${
+                          b.unlocked ? '' : 'grayscale opacity-55'
+                        }`}
+                        style={{
+                          backgroundColor: 'var(--surface)',
+                          borderColor: 'var(--surface-border)'
+                        }}
+                      >
+                        {b.emoji}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-display font-bold text-sm truncate">{b.title}</div>
+                        <div
+                          className="text-xs font-semibold"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          Nivel {b.levelNumber} · {b.done}/{b.total} clases completadas
+                        </div>
+                        <div
+                          className="mt-1.5 h-1.5 rounded-full overflow-hidden"
+                          style={{ backgroundColor: 'var(--surface)' }}
+                        >
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{
+                              width: `${pct}%`,
+                              background: b.unlocked
+                                ? 'linear-gradient(90deg, #10b981, #34d399)'
+                                : 'linear-gradient(90deg, #a855f7, #ec4899)'
+                            }}
+                          />
+                        </div>
                       </div>
                     </div>
+                    {b.unlocked && (
+                      <CheckCircle2
+                        className="w-5 h-5 shrink-0"
+                        style={{ color: 'var(--accent-mint)' }}
+                      />
+                    )}
                   </div>
-                  {b.unlocked && <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />}
-                </div>
-              ))}
+                );
+              })}
+            </div>
+
+            <div className="mt-5 pt-4 border-t flex items-center justify-between gap-3" style={{ borderColor: 'var(--surface-border)' }}>
+              <div className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                Tenés <span className="font-display font-bold" style={{ color: 'var(--text-primary)' }}>🐟 {companion.coins} pescaditos</span> para gastar
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setBadgesOpen(false);
+                  openRewards('cats');
+                }}
+                className="btn-tactile px-4 py-2 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-tactile-lila"
+              >
+                <Gift className="w-4 h-4" />
+                Ir al Refugio
+              </button>
             </div>
           </div>
         </div>
+      )}
+
+      {/* Shared Refugio de Gatitos Modal */}
+      {rewardsOpen && (
+        <RewardsHubModal
+          profile={companion.pianoProfile}
+          onUpdateProfile={handleUpdateCompanionProfile}
+          onClose={() => setRewardsOpen(false)}
+          initialTab={rewardsTab}
+        />
       )}
     </div>
   );

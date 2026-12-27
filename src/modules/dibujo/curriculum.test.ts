@@ -8,12 +8,23 @@ import {
 } from './curriculum';
 import { DEFAULT_DRAWING_PROFILE } from './storage';
 
-describe('Oli Dibuja realistic paper-drawing curriculum', () => {
-  it('defines 5 progressive realism levels with 20 lessons total', () => {
-    expect(DRAWING_LEVELS).toHaveLength(5);
-    expect(ALL_DRAWING_LESSONS).toHaveLength(20);
+describe('Oli Dibuja paper-drawing curriculum (10 levels · 40 lessons)', () => {
+  it('defines 10 progressive levels with 40 lessons total', () => {
+    expect(DRAWING_LEVELS).toHaveLength(10);
+    expect(ALL_DRAWING_LESSONS).toHaveLength(40);
     const categories = DRAWING_LEVELS.map((l) => l.category);
-    expect(categories).toEqual(['fundamentos', 'rasgos', 'angulos', 'pelos', 'manos']);
+    expect(categories).toEqual([
+      'fundamentos',
+      'rasgos',
+      'angulos',
+      'pelos',
+      'manos',
+      'outfits',
+      'mascotas',
+      'poses',
+      'mundos',
+      'maestria'
+    ]);
   });
 
   it('has unique lesson IDs, valid step indices, and no inverted single-arc circle bugs', () => {
@@ -53,5 +64,6 @@ describe('Oli Dibuja realistic paper-drawing curriculum', () => {
     });
     expect(afterFirstDone.id).toBe('n1-loomis-frontal');
     expect(getDrawingLessonById('n5-mano-escorzo')?.difficulty).toBe('Maestría');
+    expect(getDrawingLessonById('n10-hoja-personaje-oc')?.difficulty).toBe('Maestría');
   });
 });

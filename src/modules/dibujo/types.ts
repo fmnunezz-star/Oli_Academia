@@ -2,7 +2,17 @@ export type StrokeKind = 'guide' | 'ink' | 'detail' | 'shade' | 'highlight';
 
 export type PencilAction = 'suave' | 'normal' | 'firme' | 'goma';
 
-export type DrawingCategory = 'fundamentos' | 'rasgos' | 'angulos' | 'pelos' | 'manos';
+export type DrawingCategory =
+  | 'fundamentos'
+  | 'rasgos'
+  | 'angulos'
+  | 'pelos'
+  | 'manos'
+  | 'outfits'
+  | 'mascotas'
+  | 'poses'
+  | 'mundos'
+  | 'maestria';
 
 export interface DrawingStroke {
   /** Which 0-based step introduces this stroke */

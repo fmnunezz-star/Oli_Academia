@@ -15,10 +15,22 @@ export interface ThemeDefinition {
 
 export const THEMES: ThemeDefinition[] = [
   {
+    id: 'noche-estrellas',
+    name: 'Noche de Estrellas',
+    emoji: '🌙',
+    description: 'Cielo violeta nocturno con estrellitas y huellitas: el mundo mágico de Lulú.',
+    price: 0,
+    isDark: true,
+    previewColors: ['#1B1135', '#312059', '#C084FC'],
+    accentHex: '#C084FC',
+    laneBg: '#160E2B',
+    pianoFelt: '#A855F7'
+  },
+  {
     id: 'lila-sueno',
     name: 'Sueño Lila',
     emoji: '💜',
-    description: 'Lavanda luminoso, crema suave y toques violeta pastel: el mundo mágico de Lulú.',
+    description: 'Lavanda luminoso, crema suave y toques violeta pastel: versión clara y dulce.',
     price: 0,
     isDark: false,
     previewColors: ['#FAF5FF', '#E9D5FF', '#A855F7'],
@@ -51,18 +63,6 @@ export const THEMES: ThemeDefinition[] = [
     pianoFelt: '#34D399'
   },
   {
-    id: 'noche-estrellas',
-    name: 'Noche de Estrellas',
-    emoji: '🌙',
-    description: 'Cielo violeta aterciopelado con estrellitas doradas, ideal para tocar de noche.',
-    price: 80,
-    isDark: true,
-    previewColors: ['#1A1033', '#312059', '#C084FC'],
-    accentHex: '#C084FC',
-    laneBg: '#160E2B',
-    pianoFelt: '#A855F7'
-  },
-  {
     id: 'arcoiris-michi',
     name: 'Arcoíris Michi',
     emoji: '🌈',
@@ -85,7 +85,7 @@ export const THEME_MAP: Record<ThemeId, ThemeDefinition> = THEMES.reduce(
 );
 
 export function getThemeById(id: ThemeId): ThemeDefinition {
-  return THEME_MAP[id] ?? THEME_MAP['lila-sueno'];
+  return THEME_MAP[id] ?? THEME_MAP['noche-estrellas'];
 }
 
 export function applyThemeToDocument(themeId: ThemeId): void {

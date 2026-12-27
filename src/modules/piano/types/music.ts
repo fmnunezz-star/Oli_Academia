@@ -130,6 +130,7 @@ export interface RewardsState {
   celebratedBadgeIds: string[];
   dailyGoal: DailyGoalState;
   retroactiveBonusGranted: boolean;
+  darkDefaultMigrated?: boolean;
   freePlayVisits: number;
   maxLessonStreak: number;
 }

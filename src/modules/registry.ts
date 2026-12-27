@@ -1,6 +1,7 @@
 import type { AcademyModule } from '../core/types';
 import { ALL_DRAWING_LESSONS, DRAWING_LEVELS } from './dibujo/curriculum';
 import { getDrawingStats, loadDrawingProfile } from './dibujo/storage';
+import { ALL_LESSONS, COURSES } from './piano/data/curriculum';
 import { getTotalStars, loadProfile } from './piano/data/storage';
 
 /**
@@ -16,14 +17,15 @@ export const ACADEMY_MODULES: AcademyModule[] = [
     id: 'piano',
     title: 'Piano',
     subtitle: 'Simply Olivia',
-    description: 'Tocá tu piano real escuchando con el micrófono, clases de teoría y cancionero libre.',
+    description:
+      'Tocá tu piano real escuchando con el micrófono, clases de teoría y cancionero libre. ¡Sumás ⭐ estrellas y 🐟 pescaditos!',
     emoji: '🎹',
     category: 'Música',
     status: 'active',
-    cardGradient: 'from-sky-500/25 via-indigo-500/20 to-fuchsia-500/25',
-    accentBorder: 'border-sky-400/40 hover:border-sky-300/80',
-    badgeClass: 'bg-sky-400/20 text-sky-200 border border-sky-300/30',
-    highlights: ['Micrófono real', 'Clases y canciones', 'Importar MIDI'],
+    cardGradient: 'from-purple-500/15 via-fuchsia-500/10 to-pink-500/15',
+    accentBorder: 'border-purple-400/45 hover:border-purple-400/90',
+    badgeClass: 'bg-purple-500/15 text-[var(--text-primary)] border border-purple-400/40',
+    highlights: ['Micrófono real', '10 niveles · teoría y acordes', 'Canciones y ejercicios'],
     load: () => import('./piano/PianoModule'),
     getSummary: () => {
       const profile = loadProfile();
@@ -31,22 +33,25 @@ export const ACADEMY_MODULES: AcademyModule[] = [
       if (stars.earned > 0) {
         return { label: 'Progreso', value: `⭐ ${stars.earned} estrellas` };
       }
-      return { label: 'Listo para tocar', value: '6 niveles · 23 canciones' };
+      return {
+        label: 'Listo para tocar',
+        value: `${COURSES.length} niveles · ${ALL_LESSONS.length} clases`
+      };
     }
   },
   {
     id: 'dibujo',
     title: 'Oli Dibuja',
-    subtitle: 'Dibujo realista en papel',
+    subtitle: 'Anime, Roblox y Heartopia en papel',
     description:
-      'Escuela de realismo en papel por niveles: escala tonal HB–6B, Método Loomis (frente, 3/4 y perfil), rasgos sombreados, cabello con brillo y manos en escorzo.',
+      'Aprendé técnicas reales de dibujo en tu cuaderno paso a paso con ejemplos que te encantan: personajes anime, outfits de Roblox, casitas cozy de Heartopia y gatitos.',
     emoji: '✏️',
-    category: 'Realismo en papel',
+    category: 'Dibujo creativo',
     status: 'active',
-    cardGradient: 'from-pink-500/25 via-rose-500/20 to-amber-500/25',
-    accentBorder: 'border-pink-400/40 hover:border-pink-300/80',
-    badgeClass: 'bg-pink-400/20 text-pink-200 border border-pink-300/30',
-    highlights: ['Loomis y claroscuro', 'Rasgos, pelo y manos', '5 niveles · 20 clases'],
+    cardGradient: 'from-pink-500/15 via-rose-500/10 to-amber-400/15',
+    accentBorder: 'border-pink-400/45 hover:border-pink-400/90',
+    badgeClass: 'bg-pink-500/15 text-[var(--text-primary)] border border-pink-400/40',
+    highlights: ['Anime, Roblox y Heartopia', 'Técnicas paso a paso', '10 niveles · 40 clases'],
     load: () => import('./dibujo/DibujoModule'),
     getSummary: () => {
       const stats = getDrawingStats(loadDrawingProfile());
@@ -70,9 +75,9 @@ export const ACADEMY_MODULES: AcademyModule[] = [
     emoji: '🔢',
     category: 'Números',
     status: 'coming-soon',
-    cardGradient: 'from-emerald-500/15 via-teal-500/10 to-cyan-500/15',
-    accentBorder: 'border-emerald-400/20',
-    badgeClass: 'bg-emerald-400/15 text-emerald-200 border border-emerald-300/25',
+    cardGradient: 'from-emerald-500/15 via-teal-400/10 to-cyan-400/15',
+    accentBorder: 'border-emerald-400/35',
+    badgeClass: 'bg-emerald-500/15 text-[var(--text-primary)] border border-emerald-400/35',
     highlights: ['Cálculo mental', 'Juegos visuales', 'Desafíos por nivel']
   },
   {
@@ -83,9 +88,9 @@ export const ACADEMY_MODULES: AcademyModule[] = [
     emoji: '🪐',
     category: 'Ciencia',
     status: 'coming-soon',
-    cardGradient: 'from-violet-500/15 via-purple-500/10 to-indigo-500/15',
-    accentBorder: 'border-violet-400/20',
-    badgeClass: 'bg-violet-400/15 text-violet-200 border border-violet-300/25',
+    cardGradient: 'from-violet-500/15 via-purple-400/10 to-indigo-400/15',
+    accentBorder: 'border-violet-400/35',
+    badgeClass: 'bg-violet-500/15 text-[var(--text-primary)] border border-violet-400/35',
     highlights: ['Sistema Solar', 'Constelaciones', 'Trivia espacial']
   }
 ];

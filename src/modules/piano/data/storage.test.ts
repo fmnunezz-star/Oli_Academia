@@ -42,15 +42,16 @@ describe('storage rewards & gamification system', () => {
     });
   });
 
-  it('initializes a fresh profile with Lulú, Sueño Lila, sparkles, and 14 total badges', () => {
+  it('initializes a fresh profile with Lulú, Noche de Estrellas (plus free Sueño Lila), sparkles, and 14 total badges', () => {
     const profile = loadProfile('2026-12-27');
     const rewards = ensureRewards(profile, '2026-12-27');
 
     expect(rewards.coins).toBe(0);
     expect(rewards.equippedCatId).toBe('lulu');
     expect(rewards.unlockedCats).toEqual(['lulu']);
-    expect(rewards.equippedThemeId).toBe('lila-sueno');
-    expect(rewards.unlockedThemes).toEqual(['lila-sueno']);
+    expect(rewards.equippedThemeId).toBe('noche-estrellas');
+    expect(rewards.unlockedThemes).toEqual(['noche-estrellas', 'lila-sueno']);
+    expect(rewards.darkDefaultMigrated).toBe(true);
     expect(rewards.equippedEffectId).toBe('sparkles');
     expect(rewards.dailyGoal.date).toBe('2026-12-27');
     expect(canAffordAnyLockedItem(profile)).toBe(false);
@@ -58,6 +59,52 @@ describe('storage rewards & gamification system', () => {
     const badges = computeBadges(profile);
     expect(badges).toHaveLength(14);
     expect(badges.every((b) => !b.unlocked)).toBe(true);
+  });
+
+  it('migrates previous default lila-sueno profiles to noche-estrellas once while preserving custom choices', () => {
+    // Case 1: Saved profile using old default lila-sueno without darkDefaultMigrated
+    const oldDefaultProfile: UserProfile = {
+      ...DEFAULT_PROFILE,
+      rewards: {
+        ...DEFAULT_PROFILE.rewards!,
+        unlockedThemes: ['lila-sueno'],
+        equippedThemeId: 'lila-sueno',
+        darkDefaultMigrated: undefined
+      }
+    };
+    localStorage.setItem('simply-olivia-profile-v1', JSON.stringify(oldDefaultProfile));
+
+    const migrated = loadProfile('2026-12-27');
+    expect(migrated.rewards?.equippedThemeId).toBe('noche-estrellas');
+    expect(migrated.rewards?.unlockedThemes).toEqual(['noche-estrellas', 'lila-sueno']);
+    expect(migrated.rewards?.darkDefaultMigrated).toBe(true);
+
+    // If user explicitly switches back to Sueño Lila after migration, keep their choice across reloads
+    const switchedBack = equipRewardItem(migrated, 'theme', 'lila-sueno');
+    expect(switchedBack.rewards?.equippedThemeId).toBe('lila-sueno');
+    const reloaded = loadProfile('2026-12-27');
+    expect(reloaded.rewards?.equippedThemeId).toBe('lila-sueno');
+
+    // Case 2: Saved profile with another chosen theme (frutilla-pastel) preserves that theme
+    const customThemeProfile: UserProfile = {
+      ...DEFAULT_PROFILE,
+      rewards: {
+        ...DEFAULT_PROFILE.rewards!,
+        unlockedThemes: ['lila-sueno', 'frutilla-pastel'],
+        equippedThemeId: 'frutilla-pastel',
+        darkDefaultMigrated: undefined
+      }
+    };
+    localStorage.setItem('simply-olivia-profile-v1', JSON.stringify(customThemeProfile));
+
+    const preserved = loadProfile('2026-12-27');
+    expect(preserved.rewards?.equippedThemeId).toBe('frutilla-pastel');
+    expect(preserved.rewards?.unlockedThemes).toEqual([
+      'noche-estrellas',
+      'lila-sueno',
+      'frutilla-pastel'
+    ]);
+    expect(preserved.rewards?.darkDefaultMigrated).toBe(true);
   });
 
   it('migrates legacy v1 profile with retroactive Pescaditos chest once without double-granting', () => {
