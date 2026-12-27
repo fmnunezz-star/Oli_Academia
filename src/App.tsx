@@ -860,7 +860,7 @@ export function App() {
                     { id: 'destacadas', label: '✨ Destacadas' },
                     { id: 'facil', label: '🟢 Fáciles' },
                     { id: 'medio', label: '🟡 Intermedias' },
-                    { id: 'desafio', label: '🔴 Desafío' },
+                    { id: 'desafio', label: '🔴 Avanzadas' },
                     { id: 'dos-manos', label: '👐 2 Manos' },
                     ...(profile.customSongs.length > 0
                       ? [{ id: 'midi' as const, label: `💜 Mis MIDI (${profile.customSongs.length})` }]
@@ -947,7 +947,7 @@ export function App() {
                                   ? 'Fácil'
                                   : song.difficulty === 'medio'
                                     ? 'Intermedio'
-                                    : 'Desafío'}
+                                    : 'Avanzado'}
                             </span>
                             {song.isFeatured && (
                               <span className="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-[10px] font-black uppercase">
