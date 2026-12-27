@@ -36,7 +36,7 @@ const MiniPawIcon: React.FC<{ className?: string }> = ({ className = 'w-3 h-3' }
   </svg>
 );
 
-export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
+export const PianoKeyboard: React.FC<PianoKeyboardProps> = React.memo(({
   minMidi,
   maxMidi,
   targetNotes = [],
@@ -197,15 +197,15 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
           if (isHit) {
             bgStyle = {
               ...bgStyle,
-              background: 'linear-gradient(180deg, #ecfdf5 0%, #6ee7b7 48%, #10b981 100%)'
+              background: 'linear-gradient(180deg, #a7f3d0 0%, #34d399 45%, #059669 100%)'
             };
-            extraKeyClass = 'ring-2 ring-emerald-300 z-10';
+            extraKeyClass = 'ring-2 ring-emerald-300 shadow-[0_0_16px_rgba(16,185,129,0.55)] z-10';
           } else if (isWrong) {
             bgStyle = {
               ...bgStyle,
-              background: 'linear-gradient(180deg, #fff1f2 0%, #fda4af 46%, #f43f5e 100%)'
+              background: 'linear-gradient(180deg, #fecdd3 0%, #fb7185 38%, #e11d48 100%)'
             };
-            extraKeyClass = 'ring-2 ring-rose-400 z-10';
+            extraKeyClass = 'ring-2 ring-rose-500 shadow-[0_0_18px_rgba(244,63,94,0.65)] z-10';
           } else if (isDemo) {
             bgStyle = {
               ...bgStyle,
@@ -224,9 +224,9 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
           } else if (isHeard) {
             bgStyle = {
               ...bgStyle,
-              background: 'linear-gradient(180deg, #fffbeb 0%, #fcd34d 52%, #f59e0b 100%)'
+              background: 'linear-gradient(180deg, #fef3c7 0%, #fbbf24 46%, #d97706 100%)'
             };
-            extraKeyClass = 'ring-2 ring-amber-300 z-10';
+            extraKeyClass = 'ring-2 ring-amber-400 shadow-[0_0_14px_rgba(245,158,11,0.55)] z-10';
           } else if (isPressed) {
             bgStyle = {
               ...bgStyle,
@@ -246,9 +246,9 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
               style={bgStyle}
               className={`absolute top-0 bottom-0 border-r border-purple-200/90 ${
                 isC && idx > 0 ? 'border-l border-l-purple-400/55' : ''
-              } rounded-b-xl sm:rounded-b-2xl flex flex-col items-center justify-end pb-1.5 sm:pb-2 transition-transform duration-75 overflow-visible ${extraKeyClass} ${
+              } rounded-b-xl sm:rounded-b-2xl flex flex-col items-center justify-end pb-1.5 sm:pb-2 overflow-visible ${extraKeyClass} ${
                 isKeyDown
-                  ? 'translate-y-[3px] shadow-inner'
+                  ? 'translate-y-[4px] shadow-inner'
                   : 'shadow-[inset_0_-5px_0_rgba(147,51,234,0.12)]'
               } ${isSpotlight && !target ? 'ring-2 ring-inset ring-amber-400/90' : ''}`}
             >
@@ -257,16 +257,22 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
                 <KeySparkles effectId={keyEffectId} triggerKey={sparkleTrigger} />
               )}
 
-              {/* Wrong note clear indicator badge (Simply Piano style) */}
+              {/* Wrong note unmistakable top coral marker + key badge (Simply Piano style) */}
               {isWrong && !isHit && (
-                <span
-                  className={`mb-1 rounded-full bg-rose-600 text-white font-display font-bold shadow-md border border-white leading-none ${
-                    isDense49 ? 'px-1 py-0.5 text-[9px] sm:text-[10px]' : 'px-1.5 py-0.5 text-[10px] sm:text-xs'
-                  }`}
-                  title={`Tocaste ${midiToSolfege(k.midi, true)}`}
-                >
-                  {isDense49 ? '♪' : `♪ ${midiToSolfege(k.midi)}`}
-                </span>
+                <>
+                  <span
+                    className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-rose-500 border-2 border-white shadow-md z-30"
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={`mb-1 rounded-full bg-rose-700 text-white font-display font-bold shadow-md border border-white leading-none ${
+                      isDense49 ? 'px-1 py-0.5 text-[9px] sm:text-[10px]' : 'px-1.5 py-0.5 text-[10px] sm:text-xs'
+                    }`}
+                    title={`Tocaste ${midiToSolfege(k.midi, true)}`}
+                  >
+                    {isDense49 ? '♪' : `♪ ${midiToSolfege(k.midi)}`}
+                  </span>
+                </>
               )}
 
               {/* Target pulsing finger badge */}
@@ -421,17 +427,23 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
               onPointerLeave={() => handleUp(k.midi)}
               onPointerCancel={() => handleUp(k.midi)}
               style={bgStyle}
-              className={`absolute top-0 z-20 rounded-b-lg sm:rounded-b-xl border-x border-b border-[#24103d] shadow-lg flex flex-col items-center justify-end pb-1 sm:pb-1.5 transition-transform duration-75 overflow-visible ${keyClass} ${
-                isKeyDown ? 'translate-y-[2px]' : 'shadow-[inset_0_-3px_0_rgba(255,255,255,0.14)]'
+              className={`absolute top-0 z-20 rounded-b-lg sm:rounded-b-xl border-x border-b border-[#24103d] shadow-lg flex flex-col items-center justify-end pb-1 sm:pb-1.5 overflow-visible ${keyClass} ${
+                isKeyDown ? 'translate-y-[3px]' : 'shadow-[inset_0_-3px_0_rgba(255,255,255,0.14)]'
               }`}
             >
               {sparkleTrigger > 0 && (
                 <KeySparkles effectId={keyEffectId} triggerKey={sparkleTrigger} />
               )}
               {isWrong && !isHit && (
-                <span className="mb-0.5 px-1 py-0.5 rounded-full bg-white text-rose-600 font-display font-bold text-[8px] leading-none shadow">
-                  ♪
-                </span>
+                <>
+                  <span
+                    className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-white shadow-md z-30"
+                    aria-hidden="true"
+                  />
+                  <span className="mb-0.5 px-1 py-0.5 rounded-full bg-white text-rose-600 font-display font-bold text-[8px] leading-none shadow">
+                    ♪
+                  </span>
+                </>
               )}
               {!isWrong && isHeard && !target && !isHit && (
                 <span className="mb-0.5 px-1 py-0.5 rounded-full bg-white/90 text-amber-900 font-display font-bold text-[8px] leading-none shadow">
@@ -458,4 +470,4 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
       </div>
     </div>
   );
-};
+});

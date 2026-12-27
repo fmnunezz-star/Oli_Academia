@@ -34,6 +34,7 @@ import { midiToSolfege } from '../music/noteUtils';
 import { CatMascot } from './CatMascot';
 import { CelebrationOverlay } from './CelebrationOverlay';
 import { FallingNotesView } from './FallingNotesView';
+import { MicLevelMeter } from './MicLevelMeter';
 import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
 
@@ -52,7 +53,6 @@ interface LessonPlayerProps {
   micStatus: MicStatus;
   micError?: string;
   livePitch: PitchDetection | null;
-  liveRms: number;
   lastTriggeredNote: { midi: number; midis?: number[]; source?: 'mic' | 'midi'; seq: number } | null;
   catId?: CatId;
   accessories?: AccessoryId[];
@@ -146,7 +146,6 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   micStatus,
   micError,
   livePitch,
-  liveRms,
   lastTriggeredNote,
   catId = 'lulu',
   accessories = [],
@@ -621,9 +620,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         if (performance.now() - lastStepAdvanceRef.current < 120) {
           return;
         }
-        // Simply Piano style: highlight the exact key she actually played (even when wrong!)
+        // Simply Piano style: highlight every key she actually played (even when wrong!)
         const midi = playedMidis[0];
-        setWrongFlashMidis([midi]);
+        setWrongFlashMidis(playedMidis);
         if (wrongFlashTimerRef.current !== null) {
           window.clearTimeout(wrongFlashTimerRef.current);
         }
@@ -692,6 +691,17 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     [evaluatePlayedMidis]
   );
 
+  const handleKeyboardKeyPress = useCallback(
+    (midi: number) => {
+      pianoSynth.unlock();
+      if (settings.enableGuidePianoOnTouch) {
+        pianoSynth.playNote(midi, 0.9, 0.76, true);
+      }
+      evaluatePlayedMidi(midi);
+    },
+    [settings.enableGuidePianoOnTouch, evaluatePlayedMidi]
+  );
+
   // React to live microphone / MIDI note triggers (supports single notes and simultaneous chords!)
   useEffect(() => {
     if (!lastTriggeredNote || lastTriggeredNote.seq === lastSeqRef.current) return;
@@ -703,7 +713,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     evaluatePlayedMidis(batch);
   }, [lastTriggeredNote, evaluatePlayedMidis]);
 
-  // Release sustained hit protection as soon as Oli lifts her finger off the real key
+  // Release sustained hit protection on lift AND briefly latch quick wrong pokes so they visibly shade coral
   useEffect(() => {
     const active = livePitch?.activeMidis ?? [];
     setSustainedHitMidis((prev) => {
@@ -713,7 +723,33 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       const remaining = prev.filter((m) => activeSet.has(m));
       return remaining.length === prev.length ? prev : remaining;
     });
-  }, [livePitch]);
+
+    if (
+      active.length > 0 &&
+      !completionState &&
+      playMode !== 'demo' &&
+      activeStep &&
+      performance.now() - lastStepAdvanceRef.current >= 120
+    ) {
+      const targetMidis = activeStep.notes.map((n) => n.midi);
+      const sustainedSet = new Set(sustainedHitMidis);
+      const nonTargetHeard = active.filter(
+        (m) =>
+          !sustainedSet.has(m) &&
+          !targetMidis.some((t) => (settings.octaveLenient ? m % 12 === t % 12 : m === t))
+      );
+      if (nonTargetHeard.length > 0) {
+        setWrongFlashMidis(nonTargetHeard);
+        if (wrongFlashTimerRef.current !== null) {
+          window.clearTimeout(wrongFlashTimerRef.current);
+        }
+        wrongFlashTimerRef.current = window.setTimeout(() => {
+          setWrongFlashMidis([]);
+          wrongFlashTimerRef.current = null;
+        }, 480);
+      }
+    }
+  }, [livePitch, activeStep, completionState, playMode, settings.octaveLenient, sustainedHitMidis]);
 
   // PC Keyboard support for quick testing on desktop
   useEffect(() => {
@@ -739,8 +775,6 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         100
     )
   );
-
-  const micMeterPct = Math.min(100, Math.round(liveRms * 500));
 
   // Derive live CatMascot emotional state
   const catMood: CatMood = completionState
@@ -1158,12 +1192,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                       : midiToSolfege(livePitch.midi, true)
                     : 'Mic ON'}
                 </span>
-                <span className="w-8 h-2 bg-emerald-500/20 rounded-full overflow-hidden hidden sm:inline-block">
-                  <span
-                    className="block h-full bg-emerald-500"
-                    style={{ width: `${micMeterPct}%` }}
-                  />
-                </span>
+                <MicLevelMeter variant="pill" active={micStatus === 'listening'} />
               </span>
             ) : (
               <span>Mic OFF</span>
@@ -1328,7 +1357,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  pianoSynth.unlock();
+                  micListener.primeFromGesture();
                   onStartMicQuick();
                 }}
                 className="btn-tactile px-3 py-1.5 rounded-xl text-white font-display font-bold text-xs flex items-center gap-1 shadow-sm"
@@ -1436,9 +1465,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           <PianoKeyboard
             minMidi={kbMinMidi}
             maxMidi={kbMaxMidi}
-            targetNotes={activeStep?.notes ?? []}
+            targetNotes={activeStep?.notes}
             heardMidi={livePitch?.midi ?? null}
-            heardMidis={livePitch?.activeMidis ?? []}
+            heardMidis={livePitch?.activeMidis}
             hitMidis={hitFlashMidis}
             sustainedHitMidis={sustainedHitMidis}
             wrongMidis={wrongFlashMidis}
@@ -1448,13 +1477,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             showFingerNumbers={settings.showFingerNumbers}
             colorizeNotes={settings.colorizeNotes}
             heightClass={settings.viewMode === 'both' ? 'h-36 sm:h-40' : 'h-44 sm:h-48'}
-            onKeyPress={(midi) => {
-              pianoSynth.unlock();
-              if (settings.enableGuidePianoOnTouch) {
-                pianoSynth.playNote(midi, 0.9, 0.76, true);
-              }
-              evaluatePlayedMidi(midi);
-            }}
+            onKeyPress={handleKeyboardKeyPress}
           />
         </div>
       </main>

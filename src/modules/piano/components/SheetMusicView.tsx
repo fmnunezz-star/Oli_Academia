@@ -35,7 +35,7 @@ const PLAYHEAD_X = 164;
  * - Lilac/pink feline touches live strictly on the frame, playhead, and callout pill
  * - Supports Treble (Clave de Sol), Bass (Clave de Fa), and Grand Staff (Two Hands!)
  */
-export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
+export const SheetMusicView: React.FC<SheetMusicViewProps> = React.memo(({
   steps,
   clef,
   timeSignature,
@@ -561,4 +561,4 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
       </svg>
     </div>
   );
-};
+});

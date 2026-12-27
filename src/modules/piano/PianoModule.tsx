@@ -153,11 +153,10 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
     });
   }, []);
 
-  // Live microphone state shared across all screens
+  // Live microphone state shared across all screens (RMS meter updates directly via DOM refs — zero React churn!)
   const [micStatus, setMicStatus] = useState<MicStatus>('idle');
   const [micError, setMicError] = useState<string | undefined>(undefined);
   const [livePitch, setLivePitch] = useState<PitchDetection | null>(null);
-  const [liveRms, setLiveRms] = useState<number>(0);
   const [lastTriggeredNote, setLastTriggeredNote] = useState<{
     midi: number;
     midis: number[];
@@ -212,9 +211,8 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
         setMicStatus(status);
         setMicError(err);
       },
-      onPitchFrame: (det, rms) => {
+      onPitchFrame: (det) => {
         setLivePitch(det);
-        setLiveRms(rms);
       },
       onNotesTriggered: (midis, source) => {
         if (midis.length === 0) return;
@@ -233,7 +231,6 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
     const onFirstTap = () => {
       if (userStoppedMicRef.current) return;
       if (micListener.getStatus() === 'idle') {
-        pianoSynth.unlock();
         void micListener.start();
       } else if (micListener.isAudioContextSuspended()) {
         micListener.primeFromGesture();
@@ -317,7 +314,6 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
 
   const handleStartMic = useCallback(async () => {
     userStoppedMicRef.current = false;
-    pianoSynth.unlock();
     return micListener.start();
   }, []);
 
@@ -331,14 +327,19 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
   }, []);
 
   const ensureMicActiveOnGesture = useCallback(() => {
-    if (!userStoppedMicRef.current && micListener.getStatus() === 'idle') {
-      void micListener.start();
+    if (!userStoppedMicRef.current) {
+      micListener.primeFromGesture();
+      if (micListener.getStatus() === 'idle') {
+        void micListener.start();
+      }
     }
   }, []);
 
   const openLesson = useCallback(
     (lesson: Lesson, mode: PlayMode = 'wait') => {
-      pianoSynth.unlock();
+      if (mode === 'demo' || mode === 'rhythm') {
+        pianoSynth.unlock();
+      }
       ensureMicActiveOnGesture();
       setLessonInitialMode(mode);
       setActiveLesson(lesson);
@@ -348,7 +349,6 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
   );
 
   const openFreePlay = useCallback(() => {
-    pianoSynth.unlock();
     ensureMicActiveOnGesture();
     const { nextProfile } = recordFreePlayVisit(profileRef.current);
     commitProfile(nextProfile);
@@ -504,7 +504,6 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
       micStatus={micStatus}
       micError={micError}
       livePitch={livePitch}
-      liveRms={liveRms}
       settings={profile.settings}
       catId={rewards.equippedCatId}
       accessories={rewards.equippedAccessories}
@@ -536,7 +535,6 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
           micStatus={micStatus}
           micError={micError}
           livePitch={livePitch}
-          liveRms={liveRms}
           lastTriggeredNote={lastTriggeredNote}
           catId={rewards.equippedCatId}
           accessories={rewards.equippedAccessories}
@@ -1055,7 +1053,6 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
               <button
                 type="button"
                 onClick={() => {
-                  pianoSynth.unlock();
                   ensureMicActiveOnGesture();
                   setScreen('game');
                 }}

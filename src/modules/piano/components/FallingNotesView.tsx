@@ -22,7 +22,7 @@ const VISIBLE_BEATS_AHEAD = 4.2;
  * Synthesia-style falling notes lane aligned pixel-perfectly with PianoKeyboard below.
  * Uses a dreamy plum-lavender sky backdrop so rainbow NOTE_COLORS pop brightly on iPad.
  */
-export const FallingNotesView: React.FC<FallingNotesViewProps> = ({
+export const FallingNotesView: React.FC<FallingNotesViewProps> = React.memo(({
   steps,
   minMidi,
   maxMidi,
@@ -186,4 +186,4 @@ export const FallingNotesView: React.FC<FallingNotesViewProps> = ({
       />
     </div>
   );
-};
+});

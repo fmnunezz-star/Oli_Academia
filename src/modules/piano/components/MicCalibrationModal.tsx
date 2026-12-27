@@ -9,7 +9,7 @@ import {
   AlertTriangle,
   Sparkles
 } from 'lucide-react';
-import { MicStatus } from '../audio/micListener';
+import { MicStatus, micListener } from '../audio/micListener';
 import {
   AccessoryId,
   CatId,
@@ -21,6 +21,7 @@ import { getNoteColor, midiToAmerican, midiToSolfege } from '../music/noteUtils'
 import { pianoSynth } from '../audio/pianoSynth';
 import { CAT_MAP } from '../data/rewardsCatalog';
 import { CatMascot } from './CatMascot';
+import { MicLevelMeter } from './MicLevelMeter';
 
 export interface MicCalibrationModalProps {
   open: boolean;
@@ -28,7 +29,6 @@ export interface MicCalibrationModalProps {
   micStatus: MicStatus;
   micError?: string;
   livePitch: PitchDetection | null;
-  liveRms: number;
   settings: UserSettings;
   onStartMic: () => Promise<boolean>;
   onStopMic: () => void;
@@ -50,7 +50,6 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
   micStatus,
   micError,
   livePitch,
-  liveRms,
   settings,
   onStartMic,
   onStopMic,
@@ -61,29 +60,38 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
 }) => {
   const [calibrating, setCalibrating] = useState(false);
   const [testedMiddleC, setTestedMiddleC] = useState(false);
+  const [detailPitch, setDetailPitch] = useState<PitchDetection | null>(livePitch);
 
   useEffect(() => {
     if (!open) {
       setTestedMiddleC(false);
+      setDetailPitch(null);
+      return;
     }
-  }, [open]);
+    setDetailPitch(livePitch);
+    return micListener.subscribeDetail((det) => {
+      setDetailPitch(det);
+    });
+  }, [open, livePitch]);
+
+  const activePitch = detailPitch ?? livePitch;
 
   useEffect(() => {
     if (
       open &&
-      livePitch &&
-      (livePitch.midi === 60 || (settings.octaveLenient && livePitch.midi % 12 === 0))
+      activePitch &&
+      (activePitch.midi === 60 || (settings.octaveLenient && activePitch.midi % 12 === 0))
     ) {
       setTestedMiddleC(true);
     }
-  }, [open, livePitch, settings.octaveLenient]);
+  }, [open, activePitch, settings.octaveLenient]);
 
   if (!open) return null;
 
-  const rmsPct = Math.min(100, Math.round(liveRms * 520));
-  const heardColor = livePitch ? getNoteColor(livePitch.midi) : null;
+  const heardColor = activePitch ? getNoteColor(activePitch.midi) : null;
   const studentLabel = settings.studentName.trim() || 'Oli';
   const catName = CAT_MAP[catId]?.name ?? 'Lulú';
+  const diag = micStatus === 'listening' ? micListener.getDiagnostics() : null;
 
   const handleCalibrate = async () => {
     setCalibrating(true);
@@ -166,7 +174,11 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 </div>
                 <div className="text-xs font-semibold text-[var(--text-secondary)]">
                   {micStatus === 'listening'
-                    ? 'Tocá cualquier tecla en el piano para probar.'
+                    ? diag && diag.sampleRate > 0
+                      ? `Audio local en el iPad · ${(diag.sampleRate / 1000).toFixed(1)} kHz${
+                          diag.baseLatencyMs !== null ? ` · ${diag.baseLatencyMs}ms` : ''
+                        }${diag.echoCancellation === true ? ' · ⚠️ Filtro de voz activo' : ' · Sin filtro de voz'}`
+                      : 'Tocá cualquier tecla en el piano para probar.'
                     : 'Tocá el botón para darle permiso al navegador del iPad.'}
                 </div>
               </div>
@@ -185,7 +197,7 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  pianoSynth.unlock();
+                  micListener.primeFromGesture();
                   onStartMic();
                 }}
                 className="btn-tactile w-full sm:w-auto px-6 py-3 rounded-2xl text-white font-display font-bold text-sm sm:text-base shadow-tactile-lila border-[var(--piano-frame-dark)] flex items-center justify-center gap-2 shrink-0"
@@ -221,23 +233,23 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
               <span className="text-[11px] uppercase tracking-wider font-extrabold text-[var(--text-muted)] mb-1">
                 Nota detectada
               </span>
-              {livePitch ? (
-                <div className="text-center animate-pop">
+              {activePitch ? (
+                <div className="text-center">
                   <div
                     className="font-display text-3xl sm:text-4xl font-bold drop-shadow-sm"
                     style={{ color: heardColor?.hex ?? 'var(--accent-primary)' }}
                   >
-                    {livePitch.activeMidis && livePitch.activeMidis.length > 1
-                      ? livePitch.activeMidis.map((m) => midiToSolfege(m, true)).join(' + ')
-                      : midiToSolfege(livePitch.midi, true)}
+                    {activePitch.activeMidis && activePitch.activeMidis.length > 1
+                      ? activePitch.activeMidis.map((m) => midiToSolfege(m, true)).join(' + ')
+                      : midiToSolfege(activePitch.midi, true)}
                   </div>
                   <div className="text-xs text-[var(--text-secondary)] mt-1.5 font-bold">
-                    {midiToAmerican(livePitch.midi)} · {livePitch.frequency.toFixed(1)} Hz ·{' '}
-                    {Math.abs(livePitch.cents) <= 18
+                    {midiToAmerican(activePitch.midi)} · {activePitch.frequency.toFixed(1)} Hz ·{' '}
+                    {Math.abs(activePitch.cents) <= 18
                       ? '✅ Perfecta'
-                      : livePitch.cents > 0
-                        ? `+${livePitch.cents}c`
-                        : `${livePitch.cents}c`}
+                      : activePitch.cents > 0
+                        ? `+${activePitch.cents}c`
+                        : `${activePitch.cents}c`}
                   </div>
                 </div>
               ) : (
@@ -247,42 +259,28 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
               )}
             </div>
 
-            <div className="bg-[var(--surface-muted)] rounded-2xl p-4 border-2 border-[var(--surface-border)] flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between text-xs font-extrabold text-[var(--text-secondary)] mb-2">
-                  <span className="flex items-center gap-1.5">
-                    <Volume2 className="w-4 h-4 text-[var(--accent-primary)]" />
-                    Nivel de señal
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[var(--pill-bg)] text-[var(--pill-text)] text-[11px]">
-                    {rmsPct}%
-                  </span>
-                </div>
-                <div className="w-full h-4 bg-[var(--surface)] border border-[var(--surface-border)] rounded-full overflow-hidden p-0.5">
-                  <div
-                    className={`h-full transition-all duration-75 rounded-full ${
-                      rmsPct > 65
-                        ? 'bg-emerald-500'
-                        : rmsPct > 18
-                          ? 'bg-[var(--accent-primary)]'
-                          : 'bg-purple-300'
-                    }`}
-                    style={{ width: `${rmsPct}%` }}
-                  />
+            <div className="bg-[var(--surface-muted)] rounded-2xl p-4 border-2 border-[var(--surface-border)] flex flex-col justify-between gap-3">
+              <div className="flex items-start gap-2">
+                <Volume2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <MicLevelMeter variant="full" active={open && micStatus === 'listening'} />
                 </div>
               </div>
 
-              <div className="mt-4">
-                <button
-                  type="button"
-                  disabled={calibrating || micStatus !== 'listening'}
-                  onClick={handleCalibrate}
-                  className="btn-tactile w-full px-3.5 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] disabled:opacity-45 text-xs font-extrabold text-[var(--text-primary)] border border-[var(--surface-border)] flex items-center justify-center gap-1.5"
-                >
-                  <Sliders className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  {calibrating ? 'Midiendo silencio...' : 'Calibrar ruido ambiente'}
-                </button>
+              <div className="text-[11px] font-medium text-[var(--text-secondary)] leading-snug">
+                💡 <strong>Tip iPad:</strong> en el Centro de Control (arriba a la derecha) →{' '}
+                <em>Modo de micrófono</em> → usá <strong>Estándar</strong> (no Aislamiento de voz).
               </div>
+
+              <button
+                type="button"
+                disabled={calibrating || micStatus !== 'listening'}
+                onClick={handleCalibrate}
+                className="btn-tactile w-full px-3.5 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] disabled:opacity-45 text-xs font-extrabold text-[var(--text-primary)] border border-[var(--surface-border)] flex items-center justify-center gap-1.5"
+              >
+                <Sliders className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                {calibrating ? 'Midiendo silencio...' : 'Calibrar ruido ambiente'}
+              </button>
             </div>
           </div>
 
@@ -331,8 +329,8 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 <div className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] mt-0.5">
                   {testedMiddleC
                     ? '¡Qué lindo suena tu piano! Ya estás lista para empezar tus lecciones.'
-                    : livePitch && livePitch.midi !== 60
-                      ? `Escuché ${midiToSolfege(livePitch.midi, true)}. Si tocaste tu Do del medio y marcó otra nota, tocá "Alinear con mi Do4".`
+                    : activePitch && activePitch.midi !== 60
+                      ? `Escuché ${midiToSolfege(activePitch.midi, true)}. Si tocaste tu Do del medio y marcó otra nota, tocá "Alinear con mi Do4".`
                       : `${catName} tiene las orejitas atentas. Si querés oír cómo suena, tocá "Escuchar Do4".`}
                 </div>
               </div>
@@ -350,12 +348,12 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 🔊 Escuchar Do4
               </button>
 
-              {livePitch && livePitch.midi !== 60 && (
+              {activePitch && activePitch.midi !== 60 && (
                 <button
                   type="button"
                   onClick={() => {
                     const currentShift = settings.micTransposeSemitones ?? 0;
-                    const rawMidi = livePitch.midi - currentShift;
+                    const rawMidi = activePitch.midi - currentShift;
                     const nextShift = Math.max(-24, Math.min(24, 60 - rawMidi));
                     onUpdateSettings({ micTransposeSemitones: nextShift });
                     setTestedMiddleC(true);
