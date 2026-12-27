@@ -28,8 +28,37 @@ export function computeRms(buffer: Float32Array): number {
 }
 
 /**
+ * Compare RMS energy of the newest ~10ms slice of an AnalyserNode frame against
+ * the immediately preceding ~20ms slice. Catches fresh piano hammer strikes
+ * even when consecutive 60fps 4096-sample buffers overlap by >80%.
+ */
+export function computeAttackRatio(buffer: Float32Array, recentSamples = 512): number {
+  const n = buffer.length;
+  if (n < recentSamples * 3) return 1;
+
+  let recentSum = 0;
+  const recentStart = n - recentSamples;
+  for (let i = recentStart; i < n; i++) {
+    const v = buffer[i];
+    recentSum += v * v;
+  }
+  const recentRms = Math.sqrt(recentSum / recentSamples);
+
+  const prevCount = recentSamples * 2;
+  const prevStart = recentStart - prevCount;
+  let prevSum = 0;
+  for (let i = prevStart; i < recentStart; i++) {
+    const v = buffer[i];
+    prevSum += v * v;
+  }
+  const prevRms = Math.sqrt(prevSum / prevCount);
+
+  return recentRms / Math.max(prevRms, 1e-4);
+}
+
+/**
  * YIN Pitch Detection Algorithm (de Cheveigné & Kawahara, 2002)
- * Tuned specifically for acoustic & digital pianos captured via iPad microphones.
+ * Tuned specifically for acoustic & digital pianos captured via iPad/tablet microphones.
  *
  * Improvements over vanilla autocorrelation:
  * 1. Cumulative Mean Normalized Difference Function (CMNDF) prevents octave-doubling errors.
@@ -43,8 +72,8 @@ export function detectPitchYin(
 ): YinResult | null {
   const minFreq = options.minFrequency ?? 60;
   const maxFreq = options.maxFrequency ?? 2200;
-  const threshold = options.threshold ?? 0.16;
-  const minRms = options.minRms ?? 0.008;
+  const threshold = options.threshold ?? 0.2;
+  const minRms = options.minRms ?? 0.005;
 
   const rms = computeRms(buffer);
   if (rms < minRms) return null;
@@ -90,7 +119,7 @@ export function detectPitchYin(
     }
   }
 
-  // Fallback: global minimum if no valley crossed threshold but signal is clean
+  // Fallback: global minimum if no valley crossed threshold (handles real-room reverb & hammer attack)
   if (bestTau === -1) {
     let minVal = 1;
     for (let tau = minTau; tau <= maxTau; tau++) {
@@ -99,7 +128,7 @@ export function detectPitchYin(
         bestTau = tau;
       }
     }
-    if (minVal > 0.28 || bestTau === -1) {
+    if (minVal > 0.36 || bestTau === -1) {
       return null;
     }
   }
@@ -113,7 +142,7 @@ export function detectPitchYin(
     if (fHalf >= minFreq) {
       const magFund = goertzelMagnitude(buffer, sampleRate, fCandidate);
       const magHalf = goertzelMagnitude(buffer, sampleRate, fHalf);
-      if (magHalf > magFund * 0.35 && cmndf[doubleTau] < threshold) {
+      if (magHalf > magFund * 0.35 && cmndf[doubleTau] < Math.max(threshold, 0.24)) {
         let localMinTau = doubleTau;
         let localMinVal = cmndf[doubleTau];
         for (let t = Math.max(minTau, doubleTau - 2); t <= Math.min(maxTau, doubleTau + 2); t++) {
@@ -193,7 +222,7 @@ export function detectChordPresent(
   buffer: Float32Array,
   sampleRate: number,
   expectedMidis: number[],
-  minRms = 0.01
+  minRms = 0.008
 ): { matched: boolean; matchedNotes: number[]; score: number } {
   const rms = computeRms(buffer);
   if (rms < minRms || expectedMidis.length === 0) {
@@ -219,7 +248,7 @@ export function detectChordPresent(
     const relativeEnergy = energyTarget / Math.max(rms, 1e-6);
     const snr = energyTarget / Math.max(energyNeighbors, 1e-6);
 
-    if (relativeEnergy > 0.08 && snr > 1.35) {
+    if (relativeEnergy > 0.065 && snr > 1.28) {
       matchedNotes.push(midi);
       totalRatio += Math.min(1, snr / 3);
     }
@@ -236,28 +265,31 @@ export function detectChordPresent(
 /**
  * Onset & Repeated-Note Tracker:
  * Tracks pitch stability and detects fresh piano hammer strikes so repeated notes
- * (like Do -> Do -> Sol -> Sol in Estrellita) never double-trigger on sustain and
- * always trigger cleanly on a fresh key press.
+ * (like Do -> Do -> Do in Lesson 1 or Do -> Do -> Sol -> Sol in Estrellita)
+ * never double-trigger on sustain and always trigger cleanly on a fresh key press,
+ * even with overlapping 60fps 4096-sample frames.
  */
 export class PianoNoteTracker {
   private prevRms = 0;
   private emaRms = 0;
+  private recentMinRms = 0;
+  private pendingOnsetUntil = 0;
   private candidateMidi: number | null = null;
   private candidateFrames = 0;
   private lastTriggeredMidi: number | null = null;
   private lastTriggeredTime = 0;
   private silentFramesSinceTrigger = 0;
-  private lastSilentTime = 0;
 
   public reset() {
     this.prevRms = 0;
     this.emaRms = 0;
+    this.recentMinRms = 0;
+    this.pendingOnsetUntil = 0;
     this.candidateMidi = null;
     this.candidateFrames = 0;
     this.lastTriggeredMidi = null;
     this.lastTriggeredTime = 0;
     this.silentFramesSinceTrigger = 0;
-    this.lastSilentTime = 0;
   }
 
   public update(
@@ -268,6 +300,8 @@ export class PianoNoteTracker {
       minRms: number;
       requiredStableFrames?: number;
       repeatRefractoryMs?: number;
+      minConfidence?: number;
+      attackRatio?: number;
     }
   ): {
     activeMidi: number | null;
@@ -275,22 +309,32 @@ export class PianoNoteTracker {
     isOnset: boolean;
   } {
     const requiredFrames = options.requiredStableFrames ?? 2;
-    const refractoryMs = options.repeatRefractoryMs ?? 170;
+    const refractoryMs = options.repeatRefractoryMs ?? 160;
+    const minConfidence = options.minConfidence ?? 0.62;
 
-    // Detect sharp amplitude attack (hammer strike)
-    const isOnset =
-      rms > options.minRms * 1.4 &&
-      ((this.prevRms > 0 && rms > this.prevRms * 1.42) ||
-        (this.emaRms > 0 && rms > this.emaRms * 1.55));
+    // Detect fresh piano hammer strike via short-window attack ratio, frame jump, EMA rise, or dip-then-rise
+    const isAttack =
+      rms > options.minRms * 1.25 &&
+      ((options.attackRatio !== undefined && options.attackRatio >= 1.45) ||
+        (this.prevRms > 0 && rms > this.prevRms * 1.3) ||
+        (this.emaRms > 0 && rms > this.emaRms * 1.42) ||
+        (this.recentMinRms > 0 && rms > this.recentMinRms * 1.38));
+
+    if (isAttack) {
+      // Latch the onset briefly so a 1-2 frame noisy hammer transient doesn't lose the repeated strike
+      this.pendingOnsetUntil = Math.max(this.pendingOnsetUntil, nowMs + 180);
+    }
 
     this.prevRms = rms;
-    this.emaRms = this.emaRms === 0 ? rms : this.emaRms * 0.82 + rms * 0.18;
+    this.emaRms = this.emaRms === 0 ? rms : this.emaRms * 0.84 + rms * 0.16;
+    if (this.recentMinRms === 0 || rms < this.recentMinRms) {
+      this.recentMinRms = rms;
+    }
 
-    if (!yin || rms < options.minRms || yin.confidence < 0.72) {
+    if (!yin || rms < options.minRms || yin.confidence < minConfidence) {
       this.candidateMidi = null;
       this.candidateFrames = 0;
       this.silentFramesSinceTrigger++;
-      this.lastSilentTime = nowMs;
       return { activeMidi: null, triggeredMidi: null, isOnset: false };
     }
 
@@ -302,25 +346,28 @@ export class PianoNoteTracker {
     }
 
     if (this.candidateFrames < requiredFrames) {
-      return { activeMidi: yin.midi, triggeredMidi: null, isOnset };
+      return { activeMidi: yin.midi, triggeredMidi: null, isOnset: isAttack };
     }
 
     // Decide whether this counts as a NEW note event
     const elapsed = nowMs - this.lastTriggeredTime;
     const isDifferentNote = yin.midi !== this.lastTriggeredMidi;
     const hadSilenceGap = this.silentFramesSinceTrigger >= 3;
+    const hasLatchedOnset = nowMs <= this.pendingOnsetUntil;
     const isRepeatedStrike =
       !isDifferentNote &&
       elapsed >= refractoryMs &&
-      (hadSilenceGap || isOnset);
+      (hadSilenceGap || isAttack || hasLatchedOnset);
 
     if (isDifferentNote || isRepeatedStrike) {
       this.lastTriggeredMidi = yin.midi;
       this.lastTriggeredTime = nowMs;
       this.silentFramesSinceTrigger = 0;
+      this.recentMinRms = rms;
+      this.pendingOnsetUntil = 0;
       return { activeMidi: yin.midi, triggeredMidi: yin.midi, isOnset: true };
     }
 
-    return { activeMidi: yin.midi, triggeredMidi: null, isOnset };
+    return { activeMidi: yin.midi, triggeredMidi: null, isOnset: isAttack };
   }
 }

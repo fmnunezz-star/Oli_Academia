@@ -160,9 +160,12 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
   const [micError, setMicError] = useState<string | undefined>(undefined);
   const [livePitch, setLivePitch] = useState<PitchDetection | null>(null);
   const [liveRms, setLiveRms] = useState<number>(0);
-  const [lastTriggeredNote, setLastTriggeredNote] = useState<{ midi: number; seq: number } | null>(
-    null
-  );
+  const [lastTriggeredNote, setLastTriggeredNote] = useState<{
+    midi: number;
+    midis: number[];
+    source: 'mic' | 'midi';
+    seq: number;
+  } | null>(null);
   const seqRef = useRef(0);
   const petToggleRef = useRef(0);
   const petTimerRef = useRef<number | null>(null);
@@ -214,9 +217,10 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
         setLivePitch(det);
         setLiveRms(rms);
       },
-      onNoteTriggered: (midi) => {
+      onNotesTriggered: (midis, source) => {
+        if (midis.length === 0) return;
         seqRef.current += 1;
-        setLastTriggeredNote({ midi, seq: seqRef.current });
+        setLastTriggeredNote({ midi: midis[0], midis, source, seq: seqRef.current });
       }
     });
     return () => {
@@ -491,6 +495,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
           initialPlayMode={lessonInitialMode}
           settings={profile.settings}
           micStatus={micStatus}
+          micError={micError}
           livePitch={livePitch}
           liveRms={liveRms}
           lastTriggeredNote={lastTriggeredNote}

@@ -18,6 +18,7 @@ interface SheetMusicViewProps {
   showFingerNumbers: boolean;
   colorizeNotes: boolean;
   heardMidi?: number | null;
+  wrongMidi?: number | null;
   compact?: boolean;
   hideCallout?: boolean;
   keySignature?: 'G' | 'F';
@@ -45,6 +46,7 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
   showFingerNumbers,
   colorizeNotes,
   heardMidi = null,
+  wrongMidi = null,
   compact = false,
   hideCallout = false,
   keySignature
@@ -286,22 +288,50 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
           <circle cx={4.2} cy={-2} r={1.7} />
         </g>
 
-        {/* Live Microphone Ghost Note on the playhead so Olivia sees what she just played */}
-        {heardMidi !== null && heardMidi >= 36 && heardMidi <= 96 && (() => {
-          const { y } = getNoteY(heardMidi);
-          if (y < 8 || y > viewHeight - 8) return null;
+        {/* Live Microphone / Wrong Note Ghost Indicator on the playhead (Simply Piano style) */}
+        {(() => {
+          const ghostMidi = wrongMidi !== null ? wrongMidi : heardMidi;
+          const isWrongGhost = wrongMidi !== null;
+          if (ghostMidi === null || ghostMidi < 36 || ghostMidi > 96) return null;
+          const { y, staff } = getNoteY(ghostMidi);
+          const clampedY = Math.max(16, Math.min(viewHeight - 16, y));
+          const fillHex = isWrongGhost ? '#f43f5e' : '#f59e0b';
+          const haloHex = isWrongGhost ? '#fda4af' : '#fbbf24';
           return (
-            <g opacity={0.88}>
-              <circle cx={PLAYHEAD_X} cy={y} r={15} fill="#fbbf24" opacity={0.28} />
+            <g opacity={0.94}>
+              {y >= 8 && y <= viewHeight - 8 && renderLedgerLines(PLAYHEAD_X, ghostMidi, staff)}
+              <circle cx={PLAYHEAD_X} cy={clampedY} r={17} fill={haloHex} opacity={0.34} />
+              {isBlackKey(ghostMidi) && (
+                <text
+                  x={PLAYHEAD_X - 23}
+                  y={clampedY + 6}
+                  fontSize="18"
+                  fontWeight="900"
+                  fill={fillHex}
+                >
+                  ♯
+                </text>
+              )}
               <ellipse
                 cx={PLAYHEAD_X}
-                cy={y}
-                rx={12}
-                ry={8.5}
-                fill="#f59e0b"
+                cy={clampedY}
+                rx={12.5}
+                ry={9}
+                transform={`rotate(-14 ${PLAYHEAD_X} ${clampedY})`}
+                fill={fillHex}
                 stroke="#ffffff"
-                strokeWidth={2}
+                strokeWidth={2.2}
               />
+              <text
+                x={PLAYHEAD_X}
+                y={clampedY + 3.6}
+                fontSize="9.5"
+                fontWeight="900"
+                textAnchor="middle"
+                fill="#ffffff"
+              >
+                {midiToSolfege(ghostMidi).replace('#', '')}
+              </text>
             </g>
           );
         })()}

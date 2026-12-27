@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   colorizeNotes: true,
   viewMode: 'both',
   sensitivity: 'normal',
-  noiseFloor: 0.005,
+  noiseFloor: 0.0025,
   octaveLenient: false,
   enableFeedbackSounds: true,
   enableGuidePianoOnTouch: true,
