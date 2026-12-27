@@ -16,7 +16,7 @@ import {
 import { DEFAULT_DRAWING_PROFILE } from './storage';
 import type { DrawingStep, PencilAction } from './types';
 
-describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 20 clases + Línea Princesas · 6 clases · 30 pasos c/u)', () => {
+describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 clases + Línea Princesas · 6 clases · 30 pasos c/u)', () => {
   it('defines extensible style lines with Línea Anime active first, Línea Princesas active, and Línea Realismo coming soon', () => {
     expect(DRAWING_STYLE_LINES.map((l) => l.id)).toEqual(['anime', 'princesas', 'realismo']);
     expect(DRAWING_STYLE_LINES.find((l) => l.id === 'anime')?.status).toBe('active');
@@ -37,13 +37,18 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 20 c
       'anime-objetos',
       'anime-escenas'
     ]);
-    expect(getLessonsForStyleLine('anime')).toHaveLength(20);
+    expect(getLessonsForStyleLine('anime')).toHaveLength(68);
+    expect(animeLevels.find((l) => l.code === 'A1')?.lessons).toHaveLength(13);
+    expect(animeLevels.find((l) => l.code === 'A2')?.lessons).toHaveLength(13);
+    expect(animeLevels.find((l) => l.code === 'A3')?.lessons).toHaveLength(14);
+    expect(animeLevels.find((l) => l.code === 'A4')?.lessons).toHaveLength(14);
+    expect(animeLevels.find((l) => l.code === 'A5')?.lessons).toHaveLength(14);
     expect(getLessonsForStyleLine('princesas')).toHaveLength(6);
     expect(DRAWING_LEVELS).toHaveLength(11);
-    expect(ALL_DRAWING_LESSONS).toHaveLength(26);
+    expect(ALL_DRAWING_LESSONS).toHaveLength(74);
   });
 
-  it('has unique lesson IDs, 30 illustrated steps per lesson, valid 4-phase progression, and all 780 WebP assets non-empty on disk', () => {
+  it('has unique lesson IDs, 30 illustrated steps per lesson, valid 4-phase progression, and all 2220 WebP assets non-empty on disk', () => {
     const ids = ALL_DRAWING_LESSONS.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
 
@@ -137,7 +142,7 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 20 c
       }
     }
 
-    expect(verifiedAssets).toBe(780);
+    expect(verifiedAssets).toBe(2220);
   });
 
   it('resolves next and following lessons scoped to each style line starting with Línea Anime', () => {
@@ -165,14 +170,74 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 20 c
 
     const firstPrincess = getNextDrawingLesson(DEFAULT_DRAWING_PROFILE, 'princesas');
     expect(firstPrincess.id).toBe('cuentos-princesa-estrellas');
+    expect(getFollowingLesson('anime-chico')?.id).toBe('anime-perfil-lateral-dulce');
+    expect(getFollowingLesson('anime-perfil-trenza-flor')?.id).toBe('anime-sonrisa-picara');
+    expect(getFollowingLesson('anime-valiente-decidida')?.id).toBe('anime-bob-viento');
+    expect(getFollowingLesson('anime-coleta-baja-scrunchie')?.id).toBe('anime-uniforme-paz');
+    expect(getFollowingLesson('anime-heroina-capa-viento')?.id).toBe('anime-gatito');
     expect(getFollowingLesson('anime-chica-con-perrito')?.id).toBe('anime-nutria-estrellita');
-    expect(getFollowingLesson('anime-nutria-estrellita')).toBeNull();
+    expect(getFollowingLesson('anime-nutria-estrellita')?.id).toBe('anime-zorrito-bufanda');
+    expect(getFollowingLesson('anime-gatito-magico-alado')).toBeNull();
     expect(getDrawingLessonById('anime-coletas-gemelas')?.title).toBeTruthy();
-    expect(getDrawingLessonById('anime-chico')?.code).toBe('A1d');
-    expect(getDrawingLessonById('anime-nutria-estrellita')?.code).toBe('A5e');
+
+    const expectedPromotedCodes: Array<[string, string]> = [
+      ['anime-chico', 'A1d'],
+      ['anime-perfil-lateral-dulce', 'A1e'],
+      ['anime-ojos-felices-pestanas', 'A1f'],
+      ['anime-rostro-lentes-redondos', 'A1g'],
+      ['anime-ojo-galaxia', 'A1h'],
+      ['anime-cara-mirando-arriba', 'A1i'],
+      ['anime-chibi-carita-redonda', 'A1j'],
+      ['anime-ojos-gato-brillantes', 'A1k'],
+      ['anime-cara-pecas-gorra', 'A1l'],
+      ['anime-perfil-trenza-flor', 'A1m'],
+      ['anime-guino-alegre', 'A2d'],
+      ['anime-puchero-enojadito', 'A2e'],
+      ['anime-sonrojo-timido', 'A2f'],
+      ['anime-risa-carcajadas', 'A2g'],
+      ['anime-dormilona-bostezando', 'A2h'],
+      ['anime-emocion-genial', 'A2i'],
+      ['anime-dudando-pensativa', 'A2j'],
+      ['anime-guino-travieso', 'A2k'],
+      ['anime-lagrimas-emocion', 'A2l'],
+      ['anime-valiente-decidida', 'A2m'],
+      ['anime-cola-caballo-alta', 'A3e'],
+      ['anime-ondas-largas-sirena', 'A3f'],
+      ['anime-corte-hime', 'A3g'],
+      ['anime-trenzas-laterales-gemelas', 'A3h'],
+      ['anime-pixie-corto-moderno', 'A3i'],
+      ['anime-medio-recogido-lazo', 'A3j'],
+      ['anime-rulos-esponjosos', 'A3k'],
+      ['anime-melena-bicolor-degradada', 'A3l'],
+      ['anime-vincha-mechones-largos', 'A3m'],
+      ['anime-coleta-baja-scrunchie', 'A3n'],
+      ['anime-corriendo-mochila', 'A4e'],
+      ['anime-saludando-paraguas', 'A4f'],
+      ['anime-girando-vestido-largo', 'A4g'],
+      ['anime-sentada-abrazando-rodillas', 'A4h'],
+      ['anime-pose-magica-varita', 'A4i'],
+      ['anime-chibi-saludando-feliz', 'A4j'],
+      ['anime-caminando-bufanda', 'A4k'],
+      ['anime-sentada-leyendo-libro', 'A4l'],
+      ['anime-pose-deportiva-patines', 'A4m'],
+      ['anime-heroina-capa-viento', 'A4n'],
+      ['anime-nutria-estrellita', 'A5e'],
+      ['anime-zorrito-bufanda', 'A5f'],
+      ['anime-shiba-feliz', 'A5g'],
+      ['anime-panda-rojo-bambu', 'A5h'],
+      ['anime-hamster-semilla', 'A5i'],
+      ['anime-gatito-calico-dormilon', 'A5j'],
+      ['anime-ciervito-flores', 'A5k'],
+      ['anime-buho-gordito', 'A5l'],
+      ['anime-alpaca-esponjosa', 'A5m'],
+      ['anime-gatito-magico-alado', 'A5n']
+    ];
+    for (const [id, code] of expectedPromotedCodes) {
+      expect(getDrawingLessonById(id)?.code, `Code mismatch for ${id}`).toBe(code);
+    }
   });
 
-  it('defines valid Próximamente preview variants per anime section (A1..A10, with A1-7 -> A1d, A5-8 -> A5e, and 18 initial A6..A10 ideas) and none on P1 without polluting lessons', () => {
+  it('leaves zero Próximamente placeholders on A1..A5 and P1 and validates the 18 initial Próximamente ideas on A6..A10', () => {
     const publicDir = path.resolve(process.cwd(), 'public');
     const animeLevels = getLevelsForStyleLine('anime');
     expect(animeLevels.map((l) => l.code)).toEqual([
@@ -188,9 +253,16 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 20 c
       'A10'
     ]);
 
+    for (const completedCode of ['A1', 'A2', 'A3', 'A4', 'A5']) {
+      const level = animeLevels.find((l) => l.code === completedCode);
+      expect(level, `Missing level ${completedCode}`).toBeDefined();
+      expect(
+        level?.upcomingVariants,
+        `Expected no upcomingVariants on ${completedCode}`
+      ).toBeUndefined();
+    }
+
     const expectedCodesByLevel: Record<string, string[]> = {
-      A1: ['A1-1', 'A1-2', 'A1-3', 'A1-4', 'A1-5', 'A1-6', 'A1-8', 'A1-9', 'A1-10'],
-      A5: ['A5-1', 'A5-2', 'A5-3', 'A5-4', 'A5-5', 'A5-6', 'A5-7', 'A5-9', 'A5-10'],
       A6: ['A6-1', 'A6-2', 'A6-3', 'A6-4', 'A6-5'],
       A7: ['A7-1', 'A7-2', 'A7-5'],
       A8: ['A8-1', 'A8-2', 'A8-3', 'A8-4', 'A8-5'],
@@ -201,21 +273,19 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 20 c
     const seenCodes = new Set<string>();
     let totalVariants = 0;
 
-    for (const level of animeLevels) {
-      expect(level.upcomingVariants, `Missing upcomingVariants on ${level.code}`).toBeDefined();
-      const expectedCodes =
-        expectedCodesByLevel[level.code] ??
-        Array.from({ length: 10 }, (_, idx) => `${level.code}-${idx + 1}`);
-      expect(level.upcomingVariants!.map((v) => v.code)).toEqual(expectedCodes);
+    for (const [levelCode, expectedCodes] of Object.entries(expectedCodesByLevel)) {
+      const level = animeLevels.find((l) => l.code === levelCode);
+      expect(level?.upcomingVariants, `Missing upcomingVariants on ${levelCode}`).toBeDefined();
+      expect(level!.upcomingVariants!.map((v) => v.code)).toEqual(expectedCodes);
 
-      level.upcomingVariants!.forEach((variant) => {
+      level!.upcomingVariants!.forEach((variant) => {
         expect(seenCodes.has(variant.code), `Duplicate variant code: ${variant.code}`).toBe(false);
         seenCodes.add(variant.code);
 
         expect(variant.title.trim().length, `Empty title for ${variant.code}`).toBeGreaterThan(0);
         expect(variant.emoji.trim().length, `Empty emoji for ${variant.code}`).toBeGreaterThan(0);
         expect(variant.coverImage).toMatch(
-          /^\.\/images\/dibujo\/anime\/variants\/a([1-9]|10)-([1-9]|10)\.webp$/
+          /^\.\/images\/dibujo\/anime\/variants\/a([6-9]|10)-([1-9]|10)\.webp$/
         );
 
         const absFile = path.join(publicDir, variant.coverImage.replace(/^\.\//, ''));
@@ -225,8 +295,8 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 20 c
       });
     }
 
-    expect(totalVariants).toBe(66);
-    expect(seenCodes.size).toBe(66);
+    expect(totalVariants).toBe(18);
+    expect(seenCodes.size).toBe(18);
 
     const princessLevel = DRAWING_LEVELS.find((l) => l.id === 'nivel-cuentos');
     expect(princessLevel).toBeDefined();

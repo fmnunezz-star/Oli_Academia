@@ -1,4 +1,23 @@
 import type { DrawingLesson } from '../types';
+import { A1E_LESSON } from './faces/a1ePerfilDulce';
+import { A1F_LESSON } from './faces/a1fOjosFelices';
+import { A1G_LESSON } from './faces/a1gLentesRedondos';
+import { A1H_LESSON } from './faces/a1hOjoGalaxia';
+import { A1I_LESSON } from './faces/a1iMirandoArriba';
+import { A1J_LESSON } from './faces/a1jChibiCarita';
+import { A1K_LESSON } from './faces/a1kOjosGato';
+import { A1L_LESSON } from './faces/a1lPecasGorra';
+import { A1M_LESSON } from './faces/a1mPerfilTrenza';
+import { A2D_LESSON } from './expressions/a2dGuinoAlegre';
+import { A2E_LESSON } from './expressions/a2ePuchero';
+import { A2F_LESSON } from './expressions/a2fSonrojoTimido';
+import { A2G_LESSON } from './expressions/a2gRisaCarcajadas';
+import { A2H_LESSON } from './expressions/a2hDormilona';
+import { A2I_LESSON } from './expressions/a2iEmocionGenial';
+import { A2J_LESSON } from './expressions/a2jDudando';
+import { A2K_LESSON } from './expressions/a2kGuinoTravieso';
+import { A2L_LESSON } from './expressions/a2lLagrimas';
+import { A2M_LESSON } from './expressions/a2mValiente';
 
 const ANIME_MATERIALS = [
   'Lápiz celeste o HB suave',
@@ -15,7 +34,7 @@ function animeSteps(slug: string): { coverImage: string; stepImages: string[] } 
   };
 }
 
-/** Sección 1: Solo Caras y Ojos (4 lecciones · 30 pasos c/u) */
+/** Sección 1: Solo Caras y Ojos (13 lecciones · 30 pasos c/u) */
 export const ANIME_CARAS_LESSONS: DrawingLesson[] = [
   {
     id: 'anime-rostro-frontal',
@@ -924,10 +943,19 @@ export const ANIME_CARAS_LESSONS: DrawingLesson[] = [
       }
     ],
     strokes: []
-  }
+  },
+  A1E_LESSON,
+  A1F_LESSON,
+  A1G_LESSON,
+  A1H_LESSON,
+  A1I_LESSON,
+  A1J_LESSON,
+  A1K_LESSON,
+  A1L_LESSON,
+  A1M_LESSON
 ];
 
-/** Sección 2: Caras y Expresiones (3 lecciones · 30 pasos c/u) */
+/** Sección 2: Caras y Expresiones (13 lecciones · 30 pasos c/u) */
 export const ANIME_EXPRESIONES_LESSONS: DrawingLesson[] = [
   {
     id: 'anime-sonrisa-picara',
@@ -1609,5 +1637,15 @@ export const ANIME_EXPRESIONES_LESSONS: DrawingLesson[] = [
       }
     ],
     strokes: []
-  }
+  },
+  A2D_LESSON,
+  A2E_LESSON,
+  A2F_LESSON,
+  A2G_LESSON,
+  A2H_LESSON,
+  A2I_LESSON,
+  A2J_LESSON,
+  A2K_LESSON,
+  A2L_LESSON,
+  A2M_LESSON
 ];

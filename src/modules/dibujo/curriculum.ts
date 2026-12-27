@@ -13,11 +13,6 @@ import {
   ANIME_PELOS_LESSONS
 } from './lessons/animeLine';
 import { PRINCESS_STORYBOOK_LESSONS } from './lessons/princessStorybook';
-import { A1_UPCOMING_VARIANTS } from './variants/a1Variants';
-import { A2_UPCOMING_VARIANTS } from './variants/a2Variants';
-import { A3_UPCOMING_VARIANTS } from './variants/a3Variants';
-import { A4_UPCOMING_VARIANTS } from './variants/a4Variants';
-import { A5_UPCOMING_VARIANTS } from './variants/a5Variants';
 import { A6_UPCOMING_VARIANTS } from './variants/a6Variants';
 import { A7_UPCOMING_VARIANTS } from './variants/a7Variants';
 import { A8_UPCOMING_VARIANTS } from './variants/a8Variants';
@@ -84,8 +79,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     badgeTitle: 'Maestra de Rostros Anime',
     badgeEmoji: '🎀',
     coverImage: './images/dibujo/anime/rostro-frontal-paso-30.webp',
-    lessons: ANIME_CARAS_LESSONS,
-    upcomingVariants: A1_UPCOMING_VARIANTS
+    lessons: ANIME_CARAS_LESSONS
   },
   {
     id: 'nivel-anime-expresiones',
@@ -101,8 +95,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     badgeTitle: 'Reina de Expresiones',
     badgeEmoji: '✨',
     coverImage: './images/dibujo/anime/mirada-estrellitas-paso-30.webp',
-    lessons: ANIME_EXPRESIONES_LESSONS,
-    upcomingVariants: A2_UPCOMING_VARIANTS
+    lessons: ANIME_EXPRESIONES_LESSONS
   },
   {
     id: 'nivel-anime-pelos',
@@ -118,8 +111,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     badgeTitle: 'Estilista Anime',
     badgeEmoji: '💇‍♀️',
     coverImage: './images/dibujo/anime/coletas-gemelas-paso-30.webp',
-    lessons: ANIME_PELOS_LESSONS,
-    upcomingVariants: A3_UPCOMING_VARIANTS
+    lessons: ANIME_PELOS_LESSONS
   },
   {
     id: 'nivel-anime-cuerpo',
@@ -135,8 +127,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     badgeTitle: 'Directora de Poses',
     badgeEmoji: '💃',
     coverImage: './images/dibujo/anime/uniforme-paz-paso-30.webp',
-    lessons: ANIME_CUERPO_LESSONS,
-    upcomingVariants: A4_UPCOMING_VARIANTS
+    lessons: ANIME_CUERPO_LESSONS
   },
   {
     id: 'nivel-anime-animales',
@@ -152,8 +143,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     badgeTitle: 'Amiga de Animales Anime',
     badgeEmoji: '🐾',
     coverImage: './images/dibujo/anime/gatito-anime-paso-30.webp',
-    lessons: ANIME_ANIMALES_LESSONS,
-    upcomingVariants: A5_UPCOMING_VARIANTS
+    lessons: ANIME_ANIMALES_LESSONS
   },
   {
     id: 'nivel-anime-ropa',

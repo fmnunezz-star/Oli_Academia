@@ -1,4 +1,13 @@
 import type { DrawingLesson } from '../types';
+import { A5F_LESSON } from './animals/a5fZorrito';
+import { A5G_LESSON } from './animals/a5gShiba';
+import { A5H_LESSON } from './animals/a5hPandaRojo';
+import { A5I_LESSON } from './animals/a5iHamster';
+import { A5J_LESSON } from './animals/a5jCalico';
+import { A5K_LESSON } from './animals/a5kCiervito';
+import { A5L_LESSON } from './animals/a5lBuho';
+import { A5M_LESSON } from './animals/a5mAlpaca';
+import { A5N_LESSON } from './animals/a5nGatitoAlado';
 
 const ANIME_MATERIALS = [
   'Lápiz celeste o HB suave',
@@ -15,7 +24,7 @@ function animeSteps(slug: string): { coverImage: string; stepImages: string[] } 
   };
 }
 
-/** Sección 5: Animales Anime (5 lecciones · 30 micro-pasos c/u) */
+/** Sección 5: Animales Anime (14 lecciones · 30 micro-pasos c/u) */
 export const ANIME_ANIMALES_LESSONS: DrawingLesson[] = [
   {
     id: 'anime-gatito',
@@ -1151,5 +1160,14 @@ export const ANIME_ANIMALES_LESSONS: DrawingLesson[] = [
       }
     ],
     strokes: []
-  }
+  },
+  A5F_LESSON,
+  A5G_LESSON,
+  A5H_LESSON,
+  A5I_LESSON,
+  A5J_LESSON,
+  A5K_LESSON,
+  A5L_LESSON,
+  A5M_LESSON,
+  A5N_LESSON
 ];

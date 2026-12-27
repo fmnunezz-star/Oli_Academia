@@ -1,4 +1,14 @@
 import type { DrawingLesson } from '../types';
+import { A4E_LESSON } from './poses/a4eCorriendoMochila';
+import { A4F_LESSON } from './poses/a4fParaguas';
+import { A4G_LESSON } from './poses/a4gGirandoVestido';
+import { A4H_LESSON } from './poses/a4hAbrazandoRodillas';
+import { A4I_LESSON } from './poses/a4iPoseMagica';
+import { A4J_LESSON } from './poses/a4jChibiSaludando';
+import { A4K_LESSON } from './poses/a4kCaminandoBufanda';
+import { A4L_LESSON } from './poses/a4lLeyendoLibro';
+import { A4M_LESSON } from './poses/a4mPatines';
+import { A4N_LESSON } from './poses/a4nHeroinaCapa';
 
 const ANIME_MATERIALS = [
   'Lápiz celeste o HB suave',
@@ -15,7 +25,7 @@ function animeSteps(slug: string): { coverImage: string; stepImages: string[] } 
   };
 }
 
-/** Sección 4: Cuerpo Entero y Posturas (4 lecciones · 30 pasos c/u) */
+/** Sección 4: Cuerpo Entero y Posturas (14 lecciones · 30 pasos c/u) */
 export const ANIME_CUERPO_LESSONS: DrawingLesson[] = [
   {
     id: 'anime-uniforme-paz',
@@ -924,5 +934,15 @@ export const ANIME_CUERPO_LESSONS: DrawingLesson[] = [
       }
     ],
     strokes: []
-  }
+  },
+  A4E_LESSON,
+  A4F_LESSON,
+  A4G_LESSON,
+  A4H_LESSON,
+  A4I_LESSON,
+  A4J_LESSON,
+  A4K_LESSON,
+  A4L_LESSON,
+  A4M_LESSON,
+  A4N_LESSON
 ];

@@ -1,4 +1,14 @@
 import type { DrawingLesson } from '../types';
+import { A3E_LESSON } from './hair/a3eColaAlta';
+import { A3F_LESSON } from './hair/a3fOndasSirena';
+import { A3G_LESSON } from './hair/a3gCorteHime';
+import { A3H_LESSON } from './hair/a3hTrenzasGemelas';
+import { A3I_LESSON } from './hair/a3iPixieModerno';
+import { A3J_LESSON } from './hair/a3jMedioRecogido';
+import { A3K_LESSON } from './hair/a3kRulosEsponjosos';
+import { A3L_LESSON } from './hair/a3lMelenaBicolor';
+import { A3M_LESSON } from './hair/a3mVinchaMechones';
+import { A3N_LESSON } from './hair/a3nColetaBaja';
 
 const ANIME_MATERIALS = [
   'Lápiz celeste o HB suave',
@@ -15,7 +25,7 @@ function animeSteps(slug: string): { coverImage: string; stepImages: string[] } 
   };
 }
 
-/** Sección 3: Pelos y Peinados Anime (4 lecciones · 30 pasos c/u) */
+/** Sección 3: Pelos y Peinados Anime (14 lecciones · 30 pasos c/u) */
 export const ANIME_PELOS_LESSONS: DrawingLesson[] = [
   {
     id: 'anime-bob-viento',
@@ -924,5 +934,15 @@ export const ANIME_PELOS_LESSONS: DrawingLesson[] = [
       }
     ],
     strokes: []
-  }
+  },
+  A3E_LESSON,
+  A3F_LESSON,
+  A3G_LESSON,
+  A3H_LESSON,
+  A3I_LESSON,
+  A3J_LESSON,
+  A3K_LESSON,
+  A3L_LESSON,
+  A3M_LESSON,
+  A3N_LESSON
 ];
