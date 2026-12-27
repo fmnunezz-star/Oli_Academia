@@ -1236,6 +1236,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
                 maxMidi={currentExercise.keyRange[1]}
                 targetNotes={keyboardTargetNotes}
                 heardMidi={livePitch?.midi ?? null}
+                heardMidis={livePitch?.activeMidis ?? []}
                 hitMidis={hitFlashMidis}
                 demoMidis={demoMidis}
                 spotlightMidis={currentExercise.spotlightMidis}

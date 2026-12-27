@@ -40,7 +40,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   viewMode: 'both',
   keyboardLayoutMode: 'oli-49',
   sensitivity: 'normal',
-  noiseFloor: 0.0025,
+  noiseFloor: 0.0012,
   micTransposeSemitones: 0,
   octaveLenient: false,
   enableFeedbackSounds: true,

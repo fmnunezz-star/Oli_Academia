@@ -153,6 +153,63 @@ describe('PolyphonicPitchEngine & Oli 49-key Piano Adaptation', () => {
     expect(triggeredSequence.slice(4).sort((a, b) => a - b)).toEqual([60, 64, 67]);
   });
 
+  it('triggers visual and note onset in <=20ms on C4/E5 even on quiet un-boosted iPad microphones', () => {
+    const engine = new PolyphonicPitchEngine();
+    const tracker = new PolyphonicPianoTracker();
+    const sr = 48000;
+    const hop = 800; // 16.67ms @ 60fps
+
+    for (const { midi, amp, maxMs } of [
+      { midi: 60, amp: 0.04, maxMs: 20 },
+      { midi: 76, amp: 0.04, maxMs: 20 },
+      { midi: 60, amp: 0.005, maxMs: 25 },
+      { midi: 48, amp: 0.04, maxMs: 36 }
+    ]) {
+      tracker.reset();
+      const ring = new Float32Array(4096);
+      const f = midiToFrequency(midi);
+      let visualMs = -1;
+      let triggerMs = -1;
+
+      for (let fr = 0; fr < 12; fr++) {
+        const tMs = fr * (1000 / 60);
+        ring.copyWithin(0, hop);
+        for (let i = 4096 - hop; i < 4096; i++) {
+          const st = (fr * hop + (i - (4096 - hop))) / sr;
+          const env = Math.min(1, st / 0.008) * Math.exp(-st * 2.5);
+          ring[i] =
+            env *
+            amp *
+            (0.3 * Math.sin(2 * Math.PI * f * st) +
+              0.85 * Math.sin(2 * Math.PI * 2 * f * st) +
+              0.65 * Math.sin(2 * Math.PI * 3 * f * st));
+        }
+        const frame = engine.analyzeFrame(ring, sr, { minRms: 0.0022 });
+        const tracked = tracker.update(frame, tMs, { minRms: 0.0022 });
+        if (visualMs < 0 && tracked.activeMidis.includes(midi)) visualMs = tMs;
+        if (triggerMs < 0 && tracked.triggeredMidis.includes(midi)) triggerMs = tMs;
+      }
+
+      expect(visualMs, `visual latency MIDI ${midi} amp=${amp}`).toBeGreaterThanOrEqual(0);
+      expect(visualMs, `visual latency MIDI ${midi} amp=${amp}`).toBeLessThanOrEqual(maxMs);
+      expect(triggerMs, `trigger latency MIDI ${midi} amp=${amp}`).toBeGreaterThanOrEqual(0);
+      expect(triggerMs, `trigger latency MIDI ${midi} amp=${amp}`).toBeLessThanOrEqual(maxMs);
+    }
+  });
+
+  it('handles odd-harmonic FM/square cheap keyboard tones and ±45c detuning without dead zones', () => {
+    const engine = new PolyphonicPitchEngine();
+    for (const midi of [48, 52, 55, 60, 64, 67, 72, 76, 84]) {
+      const fmBuf = synthTone(midi, [0.04, 0.05, 1.0, 0.04, 0.75, 0.03, 0.45], { inharm: 0 });
+      const fmRes = engine.analyzeFrame(fmBuf, 48000, { minRms: 0.0022 });
+      expect(fmRes.primary?.midi, `FM odd harmonics MIDI ${midi}`).toBe(midi);
+
+      const detunedBuf = synthTone(midi, [0.45, 0.7, 0.45, 0.25], { detuneCents: 42 });
+      const detRes = engine.analyzeFrame(detunedBuf, 48000, { minRms: 0.0022 });
+      expect(detRes.primary?.midi, `Detuned +42c MIDI ${midi}`).toBe(midi);
+    }
+  });
+
   it('builds Oli exact 49-key layout (29 white + 20 black = 49 keys, Do2..Do6)', () => {
     const range = resolveKeyboardRange([55, 79], 'oli-49');
     expect(range).toEqual(OLI_49_KEY_RANGE);

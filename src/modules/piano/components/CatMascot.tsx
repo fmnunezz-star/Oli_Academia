@@ -153,7 +153,7 @@ const SIZE_CLASSES: Record<NonNullable<CatMascotProps['size']>, string> = {
   xl: 'w-36 h-36'
 };
 
-export const CatMascot: React.FC<CatMascotProps> = ({
+export const CatMascot: React.FC<CatMascotProps> = React.memo(({
   catId = 'lulu',
   mood = 'idle',
   accessories = [],
@@ -702,6 +702,6 @@ export const CatMascot: React.FC<CatMascotProps> = ({
   }
 
   return svgContent;
-};
+});
 
 export default CatMascot;
