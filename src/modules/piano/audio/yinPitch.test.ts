@@ -179,4 +179,47 @@ describe('YIN Piano Pitch Detection Engine', () => {
     });
     expect(fLock2.triggeredMidi).toBe(60);
   });
+
+  it('recovers true fundamentals on small-speaker electronic keyboards with dominant 2nd or 3rd harmonics without false drops on genuine high notes', () => {
+    const synthCustom = (midi: number, harmonics: number[], inharm = 0.002) => {
+      const buf = new Float32Array(4096);
+      const f0 = midiToFrequency(midi);
+      for (let i = 0; i < buf.length; i++) {
+        const t = i / 48000;
+        let s = 0;
+        for (let h = 0; h < harmonics.length; h++) {
+          const n = h + 1;
+          const fn = f0 * n * Math.sqrt(1 + inharm * n * n);
+          s += harmonics[h] * Math.sin(2 * Math.PI * fn * t + h * 0.4);
+        }
+        buf[i] = s * 0.2 + 0.005 * Math.sin(i * 12.9898) * Math.cos(i * 78.233);
+      }
+      return buf;
+    };
+
+    // Dominant 2nd harmonic (octave-up speaker rolloff)
+    for (const midi of [48, 52, 60, 64, 67, 72, 76]) {
+      const res = detectPitchYin(synthCustom(midi, [0.15, 0.85, 0.1, 0.08]), 48000, {
+        minRms: 0.005
+      });
+      expect(res, `2nd-harmonic MIDI ${midi}`).not.toBeNull();
+      expect(res!.midi).toBe(midi);
+    }
+
+    // Dominant 3rd harmonic (e.g. Mi4 -> Si5 or Mi3 -> Si4 on cheap keyboard speakers!)
+    for (const midi of [48, 52, 60, 64, 67, 72, 76]) {
+      const res = detectPitchYin(synthCustom(midi, [0.1, 0.15, 0.85, 0.05]), 48000, {
+        minRms: 0.005
+      });
+      expect(res, `3rd-harmonic MIDI ${midi}`).not.toBeNull();
+      expect(res!.midi).toBe(midi);
+    }
+
+    // Genuine pure high notes must NEVER falsely drop an octave or fifth
+    for (const midi of [64, 71, 76, 84, 88, 96]) {
+      const res = detectPitchYin(synthCustom(midi, [1.0, 0, 0, 0], 0), 48000, { minRms: 0.005 });
+      expect(res, `Pure high MIDI ${midi}`).not.toBeNull();
+      expect(res!.midi).toBe(midi);
+    }
+  });
 });
