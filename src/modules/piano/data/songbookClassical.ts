@@ -1,4 +1,12 @@
 import { createSongbookEntry, SongbookEntry } from './songbookHelper';
+import {
+  DANSE_MACABRE_AVANZADO_BPM,
+  DANSE_MACABRE_AVANZADO_ITEMS,
+  DANSE_MACABRE_FACIL_BPM,
+  DANSE_MACABRE_FACIL_ITEMS,
+  DANSE_MACABRE_INTERMEDIO_BPM,
+  DANSE_MACABRE_INTERMEDIO_ITEMS
+} from './danseMacabre';
 
 export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
   // 1. Para Elisa — Ludwig van Beethoven
@@ -267,93 +275,30 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
       'Dejá que los arpegios suenen susurrados y hacé cantar bien clara la melodía aguda (Si–Si–Si–Do–Si–La–Fa#–Mi) al final.'
   }),
 
-  // 4. Danse Macabre — Camille Saint-Saëns
+  // 4. Danse Macabre — Camille Saint-Saëns / Franz Liszt S. 555 (versión Kassia)
   createSongbookEntry({
     id: 'danse-macabre',
     title: 'Danse Macabre',
-    artist: 'Camille Saint-Saëns',
+    artist: 'Saint-Saëns / Liszt (Kassia)',
     genre: 'clasica',
     emoji: '🎻',
     featured: true,
     description:
-      '¡Las doce campanadas de medianoche despiertan un vals travieso y misterioso! Un clásico teatral y súper divertido en compás de 3/4.',
-    bpm: 112,
+      '¡La versión de concierto al estilo Kassia! Campanadas de medianoche, el tritono del violín, el Vals de los Esqueletos y el Gran Vals Cromático en Sol menor.',
+    bpm: DANSE_MACABRE_INTERMEDIO_BPM,
+    easyBpm: DANSE_MACABRE_FACIL_BPM,
+    hardBpm: DANSE_MACABRE_AVANZADO_BPM,
     timeSignature: [3, 4],
-    melody: [
-      // Campanadas de medianoche y tritono del violín
-      ['D5', 1, 5, '¡Din!'],
-      ['D5', 1, 5, '¡Don!'],
-      ['D5', 1, 5, '¡Dan!'],
-      ['A4', 1, 2],
-      ['Eb5', 1, 5],
-      ['A4', 1, 2],
-      // Vals cromático misterioso en Sol menor
-      ['G4', 2, 4],
-      ['G4', 1, 4],
-      ['F4', 2, 3],
-      ['F4', 1, 3],
-      ['E4', 2, 2],
-      ['E4', 1, 2],
-      ['Eb4', 2, 2],
-      ['Eb4', 1, 2],
-      ['D4', 1, 1],
-      ['E4', 1, 2],
-      ['G4', 1, 4],
-      ['F#4', 1, 3],
-      ['E4', 1, 2],
-      ['D4', 1, 1],
-      // Segundo giro del vals hacia el cierre
-      ['G4', 2, 3],
-      ['G4', 1, 3],
-      ['F4', 2, 2],
-      ['Eb4', 1, 2],
-      ['D4', 1, 1],
-      ['G4', 1, 3],
-      ['Bb4', 1, 5],
-      ['A4', 1, 4],
-      ['F#4', 1, 3],
-      ['D4', 1, 1],
-      ['G4', 3, 3]
-    ],
-    bassByStep: [
-      'G2',
-      null,
-      null,
-      'D3',
-      'D3',
-      null,
-      ['G2', 'D3'],
-      'D3',
-      ['G2', 'D3'],
-      'D3',
-      ['G2', 'D3'],
-      'D3',
-      ['C3', 'G3'],
-      'G3',
-      ['D3', 'F#3'],
-      null,
-      'D3',
-      'D3',
-      'A2',
-      null,
-      ['G2', 'D3'],
-      'D3',
-      ['G2', 'D3'],
-      'C3',
-      ['G2', 'D3'],
-      null,
-      'D3',
-      ['D3', 'F#3'],
-      'D3',
-      null,
-      ['G2', 'D3']
-    ],
+    melody: DANSE_MACABRE_INTERMEDIO_ITEMS,
+    easyItems: DANSE_MACABRE_FACIL_ITEMS,
+    mediumItems: DANSE_MACABRE_INTERMEDIO_ITEMS,
+    hardItems: DANSE_MACABRE_AVANZADO_ITEMS,
     tipFacil:
-      'Contá "un-dos-tres" como en un vals juguetón: disfrutá las tres campanadas del comienzo y bajá pasito a pasito.',
+      '¡Mantiene las teclas negras reales (Mib, Fa#, Lab y Sib) para sonar igual al video de Kassia! Arrancá tranquila en Modo Espera.',
     tipMedio:
-      'Atenta a las teclas negras Mib, Fa# y Sib: son las que le dan ese sabor misterioso y travieso al vals de Saint-Saëns.',
+      'Marcá bien el tritono La+Mib del comienzo, hacé saltar las corcheas staccato del Vals de los Esqueletos y cantá fuerte el Vals Cromático.',
     tipDificil:
-      'Marcá bien el pulso de vals en la mano izquierda (bajo firme en el tiempo 1) para que la danza suene elegante y atrapante.'
+      'Versión concierto a 2 manos fiel a Kassia/Liszt: bajos resonantes en el tiempo 1, modulación a Fa menor y bajada cromática paralela hasta el gran acorde final.'
   }),
 
   // 5. Canon en Do — Johann Pachelbel

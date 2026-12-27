@@ -45,12 +45,43 @@ describe('Cancionero Libre 40-song repertoire', () => {
         }
       }
 
-      // Fácil stays friendly on white keys
-      for (const step of facil.steps) {
-        for (const note of step.notes) {
-          expect(isBlackKey(note.midi), `${entry.id} facil has black key ${note.midi}`).toBe(false);
+      // Fácil stays friendly on white keys (except chromatic pieces like Danse Macabre
+      // where preserving Eb, Bb, F#, Ab is essential for the authentic melody)
+      if (entry.id !== 'danse-macabre') {
+        for (const step of facil.steps) {
+          for (const note of step.notes) {
+            expect(isBlackKey(note.midi), `${entry.id} facil has black key ${note.midi}`).toBe(
+              false
+            );
+          }
         }
       }
     }
+  });
+
+  it('keeps Danse Macabre faithful to Kassia/Liszt across Fácil, Intermedio, and Difícil', () => {
+    const entry = SONGBOOK_ENTRIES.find((e) => e.id === 'danse-macabre');
+    expect(entry).toBeDefined();
+
+    for (const variant of [entry!.variants.facil, entry!.variants.medio, entry!.variants.desafio]) {
+      const last = variant.steps[variant.steps.length - 1];
+      const totalBeats = last.beat + last.duration;
+      expect(totalBeats % 3).toBe(0);
+
+      // Must preserve real G-minor accidentals (Eb5=75, Eb4=63, Bb4=70, F#4=66, Ab4=68)
+      const allMidis = new Set(variant.steps.flatMap((s) => s.notes.map((n) => n.midi)));
+      expect(allMidis.has(75)).toBe(true); // Eb5 tritone
+      expect(allMidis.has(63)).toBe(true); // Eb4 chromatic descent
+      expect(allMidis.has(70)).toBe(true); // Bb4 skeleton waltz
+      expect(allMidis.has(66)).toBe(true); // F#4 dominant tension
+      expect(allMidis.has(68)).toBe(true); // Ab4 F-minor modulation
+    }
+
+    // Difícil includes deep midnight chimes (D2=38) and authentic F-minor bass (F2=41)
+    const hardMidis = new Set(
+      entry!.variants.desafio.steps.flatMap((s) => s.notes.map((n) => n.midi))
+    );
+    expect(hardMidis.has(38)).toBe(true); // D2 midnight chime
+    expect(hardMidis.has(41)).toBe(true); // F2 F-minor bass
   });
 });

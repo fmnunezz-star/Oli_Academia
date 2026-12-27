@@ -1,9 +1,9 @@
-import { Course, Lesson, SongNote, SongStep } from '../types/music';
+import { Course, Lesson, SongNote, SongStep, StepExpression } from '../types/music';
 import { clampKeyRange, parseNoteName } from '../music/noteUtils';
 
 export type StepInput =
-  | [string, number, (1 | 2 | 3 | 4 | 5)?, string?]
-  | [string[], number, (1 | 2 | 3 | 4 | 5)[]?, string?];
+  | [string, number, (1 | 2 | 3 | 4 | 5)?, string?, StepExpression?]
+  | [string[], number, (1 | 2 | 3 | 4 | 5)[]?, string?, StepExpression?];
 
 export function buildSteps(
   prefix: string,
@@ -15,7 +15,7 @@ export function buildSteps(
   let maxMidi = 0;
 
   const steps: SongStep[] = items.map((item, idx) => {
-    const [rawNotes, duration, rawFingers, lyric] = item;
+    const [rawNotes, duration, rawFingers, lyric, expr] = item;
     const noteList = Array.isArray(rawNotes) ? rawNotes : [rawNotes];
     const fingerList = Array.isArray(rawFingers)
       ? rawFingers
@@ -45,7 +45,10 @@ export function buildSteps(
       beat,
       duration,
       notes,
-      lyric
+      lyric,
+      velocity: expr?.velocity,
+      pedal: expr?.pedal,
+      staccato: expr?.staccato
     };
     beat += duration;
     return step;

@@ -385,12 +385,24 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           if (b >= st.beat - 0.04 && !demoPlayedStepsRef.current.has(st.id)) {
             demoPlayedStepsRef.current.add(st.id);
             setActiveStepIndex(i);
-            const durSec = Math.max(0.25, (st.duration / beatsPerSec) * 0.92);
+            const beatsPerBar = lesson.timeSignature[0] || 4;
+            const barDurSec = beatsPerBar / beatsPerSec;
+            const beatInBar = ((st.beat % beatsPerBar) + beatsPerBar) % beatsPerBar;
+            const isDownbeat = Math.abs(beatInBar) < 0.02;
+            const durSec = Math.max(0.14, (st.duration / beatsPerSec) * 0.94);
+            const expressiveVel = st.velocity ?? (isDownbeat ? 0.78 : 0.68);
+            const autoPedal =
+              st.pedal ?? (isDownbeat && st.notes.some((n) => n.midi < 57) && beatsPerBar === 3);
             pianoSynth.playChord(
               st.notes.map((n) => n.midi),
               durSec,
-              0.62,
-              false
+              expressiveVel,
+              false,
+              {
+                pedal: autoPedal,
+                staccato: st.staccato,
+                barDurSec
+              }
             );
             setHitFlashMidis(st.notes.map((n) => n.midi));
           }
@@ -670,7 +682,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       const midi = PC_KEY_MAP[e.key.toLowerCase()];
       if (midi !== undefined) {
         pianoSynth.unlock();
-        pianoSynth.playNote(midi, 0.7, 0.58, true);
+        pianoSynth.playNote(midi, 0.85, 0.76, true);
         evaluatePlayedMidi(midi);
       }
     };
@@ -706,10 +718,11 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     if (!activeStep) return;
     pianoSynth.unlock();
     const midis = activeStep.notes.map((n) => n.midi);
+    const vel = activeStep.velocity ?? 0.78;
     if (midis.length > 1) {
-      pianoSynth.playChord(midis, 0.75, 0.65, true);
+      pianoSynth.playChord(midis, 0.9, vel, true, { pedal: activeStep.pedal });
     } else if (midis.length === 1) {
-      pianoSynth.playNote(midis[0], 0.75, 0.65, true);
+      pianoSynth.playNote(midis[0], 0.9, vel, true, 0, activeStep.pedal ? 1.7 : 1.05);
     }
   };
 
@@ -1352,7 +1365,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             onKeyPress={(midi) => {
               pianoSynth.unlock();
               if (settings.enableGuidePianoOnTouch) {
-                pianoSynth.playNote(midi, 0.7, 0.6, true);
+                pianoSynth.playNote(midi, 0.9, 0.76, true);
               }
               evaluatePlayedMidi(midi);
             }}

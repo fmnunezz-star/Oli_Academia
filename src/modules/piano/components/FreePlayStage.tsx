@@ -254,7 +254,7 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
           keyEffectId={keyEffectId}
           sparkleNotes={sparkleNotes}
           onKeyPress={(midi) => {
-            pianoSynth.playNote(midi, 0.85, 0.65, true);
+            pianoSynth.playNote(midi, 0.95, 0.78, true);
             pushNote(midi);
           }}
         />

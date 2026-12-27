@@ -10,12 +10,21 @@ export interface SongNote {
   hand?: Hand;
 }
 
+export interface StepExpression {
+  velocity?: number; // 0.15..1.0 expressive dynamic (pp..ff) for Demo playback
+  pedal?: boolean; // true = concert sustain pedal rings generously across the bar
+  staccato?: boolean; // true = crisp, short, playful staccato articulation
+}
+
 export interface SongStep {
   id: string;
   beat: number;
   duration: number; // in quarter-note beats
   notes: SongNote[];
   lyric?: string;
+  velocity?: number;
+  pedal?: boolean;
+  staccato?: boolean;
 }
 
 export interface Lesson {

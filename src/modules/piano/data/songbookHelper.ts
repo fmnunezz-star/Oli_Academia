@@ -1,4 +1,4 @@
-import { Lesson, SongNote, SongStep } from '../types/music';
+import { Lesson, SongNote, SongStep, StepExpression } from '../types/music';
 import { clampKeyRange, parseNoteName } from '../music/noteUtils';
 
 export type SongbookGenre = 'clasica' | 'pop' | 'cine-anime' | 'juegos-clasicos';
@@ -18,12 +18,12 @@ export interface SongbookEntry {
 
 /**
  * Compact step tuple used to author authentic piano melodies & 2-hand arrangements:
- * - Single note: `[noteName, beats, finger?, lyric?]`
- * - Chord / 2-hand simultaneity: `[noteNames[], beats, fingers[]?, lyric?]`
+ * - Single note: `[noteName, beats, finger?, lyric?, expr?]`
+ * - Chord / 2-hand simultaneity: `[noteNames[], beats, fingers[]?, lyric?, expr?]`
  */
 export type SongStepInput =
-  | [string, number, (1 | 2 | 3 | 4 | 5)?, string?]
-  | [string[], number, (1 | 2 | 3 | 4 | 5)[]?, string?];
+  | [string, number, (1 | 2 | 3 | 4 | 5)?, string?, StepExpression?]
+  | [string[], number, (1 | 2 | 3 | 4 | 5)[]?, string?, StepExpression?];
 
 export interface SongAuthorConfig {
   id: string;
@@ -34,6 +34,8 @@ export interface SongAuthorConfig {
   featured?: boolean;
   description: string;
   bpm: number;
+  easyBpm?: number;
+  hardBpm?: number;
   timeSignature: [number, number];
   /** Right-hand melody steps (used for Intermedio, and auto-simplified for Fácil if easyItems omitted) */
   melody: SongStepInput[];
@@ -84,7 +86,7 @@ function buildSongSteps(
   let maxMidi = 0;
 
   const steps: SongStep[] = items.map((item, idx) => {
-    const [rawNotes, duration, rawFingers, lyric] = item;
+    const [rawNotes, duration, rawFingers, lyric, expr] = item;
     const noteList = Array.isArray(rawNotes) ? rawNotes : [rawNotes];
     const fingerList = Array.isArray(rawFingers)
       ? rawFingers
@@ -114,7 +116,10 @@ function buildSongSteps(
       beat,
       duration,
       notes,
-      lyric
+      lyric,
+      velocity: expr?.velocity,
+      pedal: expr?.pedal,
+      staccato: expr?.staccato
     };
     beat += duration;
     return step;
@@ -220,8 +225,8 @@ export function createSongbookEntry(cfg: SongAuthorConfig): SongbookEntry {
   );
   const hardBuilt = buildSongSteps(`sb-${cfg.id}-dificil`, hardInput, 'both');
 
-  const easyBpm = Math.max(60, Math.round(cfg.bpm * 0.82));
-  const hardBpm = Math.min(148, Math.round(cfg.bpm * 1.06));
+  const easyBpm = cfg.easyBpm ?? Math.max(60, Math.round(cfg.bpm * 0.82));
+  const hardBpm = cfg.hardBpm ?? Math.min(148, Math.round(cfg.bpm * 1.06));
 
   const facil: Lesson = {
     id: `sb-${cfg.id}-facil`,

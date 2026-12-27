@@ -165,20 +165,20 @@ function decodeAudioDataCompat(ctx: AudioContext, raw: ArrayBuffer): Promise<Aud
 }
 
 /**
- * Build a warm stereo wooden-room / piano-soundboard impulse response for subtle acoustic space.
+ * Build a lush stereo concert-hall impulse response for warm, crystalline grand-piano resonance.
  */
-function createAcousticRoomImpulse(ctx: AudioContext, durationSec = 1.25): AudioBuffer {
+function createAcousticRoomImpulse(ctx: AudioContext, durationSec = 1.9): AudioBuffer {
   const sampleRate = ctx.sampleRate;
   const length = Math.floor(sampleRate * durationSec);
   const impulse = ctx.createBuffer(2, length, sampleRate);
 
-  const preDelaySamples = Math.floor(sampleRate * 0.008);
+  const preDelaySamples = Math.floor(sampleRate * 0.011);
   const earlyReflections = [
-    { ms: 12, gain: 0.34, pan: -0.25 },
-    { ms: 19, gain: 0.28, pan: 0.3 },
-    { ms: 29, gain: 0.22, pan: -0.35 },
-    { ms: 41, gain: 0.16, pan: 0.22 },
-    { ms: 56, gain: 0.11, pan: -0.15 }
+    { ms: 14, gain: 0.36, pan: -0.28 },
+    { ms: 23, gain: 0.30, pan: 0.32 },
+    { ms: 35, gain: 0.24, pan: -0.38 },
+    { ms: 49, gain: 0.18, pan: 0.26 },
+    { ms: 67, gain: 0.13, pan: -0.18 }
   ];
 
   // Deterministic PRNG so reverb sounds identical and clean every session
@@ -191,25 +191,24 @@ function createAcousticRoomImpulse(ctx: AudioContext, durationSec = 1.25): Audio
   for (let ch = 0; ch < 2; ch++) {
     const out = impulse.getChannelData(ch);
 
-    // Subtle early wooden-room reflections
+    // Subtle early concert-hall wood reflections
     for (const tap of earlyReflections) {
       const idx = Math.floor((tap.ms / 1000) * sampleRate);
       if (idx < length) {
         const chWeight = ch === 0 ? 1 - Math.max(0, tap.pan) : 1 + Math.min(0, tap.pan);
-        out[idx] += tap.gain * chWeight * 0.45;
+        out[idx] += tap.gain * chWeight * 0.48;
       }
     }
 
-    // Warm low-passed diffuse tail (exponential decay, progressively darker like wood/carpet)
+    // Warm silky diffuse hall tail (smooth exponential decay, gently darkening over time)
     let lpState = 0;
     for (let i = preDelaySamples; i < length; i++) {
       const t = (i - preDelaySamples) / (length - preDelaySamples);
-      const decay = Math.pow(1 - t, 3.1) * Math.exp(-3.4 * t);
+      const decay = Math.pow(1 - t, 2.75) * Math.exp(-2.85 * t);
       const white = nextRand();
-      // Gently darken as tail decays so it never sounds metallic or hissy
-      const cutoffAlpha = 0.28 - 0.16 * t;
+      const cutoffAlpha = 0.34 - 0.18 * t;
       lpState = lpState + cutoffAlpha * (white - lpState);
-      out[i] += lpState * decay * 0.24;
+      out[i] += lpState * decay * 0.27;
     }
   }
 
@@ -218,7 +217,7 @@ function createAcousticRoomImpulse(ctx: AudioContext, durationSec = 1.25): Audio
 
 /**
  * Real Acoustic Grand Piano Engine (Salamander Yamaha C5 Samples)
- * + Acoustic Room Reverb + Velocity Timbre Modeling + Stereo Key Panning
+ * + Concert-Hall Reverb + Velocity Timbre Modeling + Expressive Pedal/Staccato + Stereo Key Panning
  * + Upgraded Physical-Modeling Fallback (used only in the first milliseconds before samples finish loading)
  * + Crisp Metronome + Kid-Friendly Festive & Cat Chimes.
  *
@@ -289,49 +288,56 @@ class PianoSynthEngine {
 
       // Master output bus with gentle acoustic compressor to prevent chord clipping
       const compressor = this.ctx.createDynamicsCompressor();
-      compressor.threshold.setValueAtTime(-12, this.ctx.currentTime);
-      compressor.knee.setValueAtTime(18, this.ctx.currentTime);
-      compressor.ratio.setValueAtTime(3.2, this.ctx.currentTime);
+      compressor.threshold.setValueAtTime(-10, this.ctx.currentTime);
+      compressor.knee.setValueAtTime(16, this.ctx.currentTime);
+      compressor.ratio.setValueAtTime(3.0, this.ctx.currentTime);
       compressor.attack.setValueAtTime(0.004, this.ctx.currentTime);
       compressor.release.setValueAtTime(0.18, this.ctx.currentTime);
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.88;
+      this.masterGain.gain.value = 0.92;
 
       compressor.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
 
-      // Piano acoustic bus: subtle warmth EQ + dry/reverb blend
+      // Piano acoustic bus: concert-grand warmth + crystalline treble clarity + hall reverb blend
       this.pianoBus = this.ctx.createGain();
       this.pianoBus.gain.value = 1.0;
 
-      // Subtle soundboard warmth shelf (+1.8 dB around 220 Hz)
+      // Rich concert soundboard warmth (+2.4 dB below 195 Hz)
       const warmthShelf = this.ctx.createBiquadFilter();
       warmthShelf.type = 'lowshelf';
-      warmthShelf.frequency.setValueAtTime(220, this.ctx.currentTime);
-      warmthShelf.gain.setValueAtTime(1.8, this.ctx.currentTime);
+      warmthShelf.frequency.setValueAtTime(195, this.ctx.currentTime);
+      warmthShelf.gain.setValueAtTime(2.4, this.ctx.currentTime);
+
+      // Crystalline concert-grand sparkle (+1.8 dB above 2800 Hz)
+      const presenceShelf = this.ctx.createBiquadFilter();
+      presenceShelf.type = 'highshelf';
+      presenceShelf.frequency.setValueAtTime(2800, this.ctx.currentTime);
+      presenceShelf.gain.setValueAtTime(1.8, this.ctx.currentTime);
 
       // Dry path
       const dryGain = this.ctx.createGain();
-      dryGain.gain.value = 0.96;
+      dryGain.gain.value = 0.95;
 
       this.pianoBus.connect(warmthShelf);
-      warmthShelf.connect(dryGain);
+      warmthShelf.connect(presenceShelf);
+      presenceShelf.connect(dryGain);
       dryGain.connect(compressor);
 
-      // Subtle acoustic concert-room reverb send
+      // Lush acoustic concert-hall reverb send
       try {
         const convolver = this.ctx.createConvolver();
-        convolver.buffer = createAcousticRoomImpulse(this.ctx, 1.25);
+        convolver.buffer = createAcousticRoomImpulse(this.ctx, 1.9);
 
         const reverbTone = this.ctx.createBiquadFilter();
         reverbTone.type = 'lowpass';
-        reverbTone.frequency.setValueAtTime(3400, this.ctx.currentTime);
+        reverbTone.frequency.setValueAtTime(4600, this.ctx.currentTime);
 
         const wetGain = this.ctx.createGain();
-        wetGain.gain.value = 0.2;
+        wetGain.gain.value = 0.27;
 
-        warmthShelf.connect(convolver);
+        presenceShelf.connect(convolver);
         convolver.connect(reverbTone);
         reverbTone.connect(wetGain);
         wetGain.connect(compressor);
@@ -484,24 +490,41 @@ class PianoSynthEngine {
   public playNote(
     midi: number,
     durationSec = 0.85,
-    velocity = 0.65,
+    velocity = 0.72,
     blankMic = false,
-    startDelaySec = 0
+    startDelaySec = 0,
+    sustainScale = 1
   ) {
     const ctx = this.ensureContext();
     if (!this.pianoBus) return;
 
     const clampedMidi = Math.max(21, Math.min(108, Math.round(midi)));
     const clampedVel = Math.max(0.05, Math.min(1, velocity));
+    const clampedSustain = Math.max(0.35, Math.min(2.6, sustainScale));
     const startAt = ctx.currentTime + Math.max(0, startDelaySec);
 
     const nearestMidi = findNearestSampleMidi(clampedMidi, this.decodedSamples.keys(), 7);
     const sample = nearestMidi !== null ? this.decodedSamples.get(nearestMidi) : undefined;
 
     if (sample) {
-      this.playSampledNote(ctx, sample, clampedMidi, durationSec, clampedVel, startAt);
+      this.playSampledNote(
+        ctx,
+        sample,
+        clampedMidi,
+        durationSec,
+        clampedVel,
+        startAt,
+        clampedSustain
+      );
     } else {
-      this.playAcousticSynthFallback(ctx, clampedMidi, durationSec, clampedVel, startAt);
+      this.playAcousticSynthFallback(
+        ctx,
+        clampedMidi,
+        durationSec,
+        clampedVel,
+        startAt,
+        clampedSustain
+      );
     }
 
     if (blankMic) {
@@ -515,7 +538,8 @@ class PianoSynthEngine {
     midi: number,
     durationSec: number,
     velocity: number,
-    startAt: number
+    startAt: number,
+    sustainScale = 1
   ) {
     if (!this.pianoBus) return;
 
@@ -524,19 +548,19 @@ class PianoSynthEngine {
     const playbackRate = computePlaybackRate(midi, sample.midi);
     source.playbackRate.setValueAtTime(playbackRate, startAt);
 
-    // Velocity-to-timbre filter: soft touches are warmer/darker, strong hits are bright & open
+    // Velocity-to-timbre filter: soft touches are velvety, forte hits ring with concert brilliance
     const freq = midiToFrequency(midi);
     const toneFilter = ctx.createBiquadFilter();
     toneFilter.type = 'lowpass';
     toneFilter.Q.setValueAtTime(0.55, startAt);
-    const velCutoff = Math.min(17500, Math.max(1400, 1800 + Math.pow(velocity, 1.45) * 14000));
+    const velCutoff = Math.min(18500, Math.max(1800, 2200 + Math.pow(velocity, 1.25) * 15500));
     toneFilter.frequency.setValueAtTime(velCutoff, startAt);
 
-    // Acoustic amplitude envelope: clean attack -> natural hold -> realistic felt-damper release
+    // Acoustic amplitude envelope: clean attack -> responsive hold (staccato or pedal) -> damper release
     const noteGain = ctx.createGain();
-    const targetGain = Math.pow(velocity, 1.35) * 0.92;
-    const holdSec = Math.max(0.32, durationSec);
-    const releaseSec = computeDamperReleaseSec(midi);
+    const targetGain = Math.pow(velocity, 1.2) * 0.98;
+    const holdSec = Math.max(0.14, durationSec);
+    const releaseSec = computeDamperReleaseSec(midi) * sustainScale;
     const releaseStart = startAt + holdSec;
     const stopAt = releaseStart + releaseSec + 0.04;
 
@@ -630,13 +654,14 @@ class PianoSynthEngine {
     midi: number,
     durationSec: number,
     velocity: number,
-    startAt: number
+    startAt: number,
+    sustainScale = 1
   ) {
     if (!this.pianoBus) return;
 
     const freq = midiToFrequency(midi);
-    const holdSec = Math.max(0.32, durationSec);
-    const releaseSec = computeDamperReleaseSec(midi);
+    const holdSec = Math.max(0.14, durationSec);
+    const releaseSec = computeDamperReleaseSec(midi) * sustainScale;
     const releaseStart = startAt + holdSec;
     const stopAt = releaseStart + releaseSec + 0.06;
 
@@ -753,28 +778,56 @@ class PianoSynthEngine {
   }
 
   /**
-   * Play a piano chord with natural pianist micro-voicing (subtle 0-12ms roll & top-note clarity).
+   * Play a piano chord with natural pianist micro-voicing (subtle 0-12ms roll, top-note clarity,
+   * concert sustain-pedal bloom on pedaled/bass notes, and crisp staccato when requested).
    */
-  public playChord(midis: number[], durationSec = 0.9, velocity = 0.58, blankMic = false) {
+  public playChord(
+    midis: number[],
+    durationSec = 0.9,
+    velocity = 0.72,
+    blankMic = false,
+    expr?: { pedal?: boolean; staccato?: boolean; barDurSec?: number }
+  ) {
     if (midis.length === 0) return;
+
+    const isPedal = Boolean(expr?.pedal);
+    const isStaccato = Boolean(expr?.staccato) && !isPedal;
+    const barDurSec = expr?.barDurSec ?? durationSec;
+
     if (midis.length === 1) {
-      this.playNote(midis[0], durationSec, velocity, blankMic);
+      const m = midis[0];
+      const isBass = m < 57;
+      const noteDur = isStaccato
+        ? Math.max(0.14, durationSec * 0.52)
+        : isPedal
+          ? Math.max(durationSec * 1.15, isBass ? barDurSec * 0.94 : durationSec * 1.15)
+          : durationSec;
+      const sustainScale = isStaccato ? 0.52 : isPedal ? 1.85 : 1.05;
+      this.playNote(m, noteDur, velocity, blankMic, 0, sustainScale);
       return;
     }
 
     const sorted = [...midis].sort((a, b) => a - b);
-    const baseVel = velocity / Math.pow(sorted.length, 0.32);
+    const baseVel = velocity / Math.pow(sorted.length, 0.28);
 
     sorted.forEach((m, idx) => {
-      // Gentle pianist voicing: melody note on top slightly clearer, subtle 5ms natural spread
+      // Concert pianist voicing: melody note on top sings clearly, warm bass anchor, subtle natural roll
       const isTop = idx === sorted.length - 1;
-      const isBass = idx === 0;
+      const isBass = m < 57;
       const voiceVel = Math.min(
         1,
-        baseVel * (isTop ? 1.07 : isBass ? 0.94 : 0.96)
+        baseVel * (isTop ? 1.1 : isBass ? 0.92 : 0.96)
       );
-      const microRollSec = idx * 0.0055;
-      this.playNote(m, durationSec, voiceVel, blankMic && idx === 0, microRollSec);
+      const microRollSec = idx * (isStaccato ? 0.0025 : 0.0055);
+      const noteDur = isStaccato
+        ? Math.max(0.14, durationSec * 0.52)
+        : isPedal
+          ? isBass
+            ? Math.max(durationSec * 1.25, barDurSec * 0.94)
+            : Math.max(durationSec * 1.12, barDurSec * 0.72)
+          : durationSec;
+      const sustainScale = isStaccato ? 0.52 : isPedal ? (isBass ? 1.95 : 1.7) : 1.05;
+      this.playNote(m, noteDur, voiceVel, blankMic && idx === 0, microRollSec, sustainScale);
     });
   }
 
