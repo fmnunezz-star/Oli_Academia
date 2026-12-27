@@ -45,7 +45,7 @@ export interface DrawingStroke {
 export interface DrawingStep {
   title: string;
   instruction: string;
-  tip: string;
+  tip?: string;
   action: PencilAction;
 }
 

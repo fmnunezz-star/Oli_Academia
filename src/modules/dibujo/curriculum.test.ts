@@ -27,19 +27,44 @@ describe('Oli Dibuja paper-drawing curriculum (10 levels · 40 lessons)', () => 
     ]);
   });
 
-  it('has unique lesson IDs, valid step indices, and no inverted single-arc circle bugs', () => {
+  it('has unique lesson IDs, gradual step-by-step progression, concise text, and valid strokes', () => {
     const ids = ALL_DRAWING_LESSONS.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
 
     for (const lesson of ALL_DRAWING_LESSONS) {
-      expect(lesson.steps.length).toBeGreaterThanOrEqual(4);
+      expect(lesson.steps.length).toBeGreaterThanOrEqual(8);
       expect(lesson.strokes.length).toBeGreaterThanOrEqual(lesson.steps.length);
+
+      const strokesPerStep = Array.from({ length: lesson.steps.length }, () => 0);
+
+      for (const step of lesson.steps) {
+        expect(step.title.trim().length).toBeGreaterThan(0);
+        expect(step.title.length).toBeLessThanOrEqual(40);
+        expect(step.instruction.trim().length).toBeGreaterThan(0);
+        expect(step.instruction.length).toBeLessThanOrEqual(90);
+        if (step.tip !== undefined) {
+          expect(step.tip.trim().length).toBeGreaterThan(0);
+          expect(step.tip.length).toBeLessThanOrEqual(75);
+        }
+      }
+
       for (const stroke of lesson.strokes) {
         expect(stroke.step).toBeGreaterThanOrEqual(0);
         expect(stroke.step).toBeLessThan(lesson.steps.length);
+        strokesPerStep[stroke.step] += 1;
         expect(stroke.d.trim().length).toBeGreaterThan(0);
         // Guard against the single-arc ".9" inverted circle bug
         expect(stroke.d).not.toMatch(/0 1 0 [0-9]+\.9/);
+        if (stroke.hideFromStep !== undefined) {
+          expect(stroke.hideFromStep).toBeGreaterThan(stroke.step);
+          expect(stroke.hideFromStep).toBeLessThanOrEqual(lesson.steps.length);
+        }
+      }
+
+      // Every step must introduce a small, gradual number of strokes (no empty steps or giant jumps)
+      for (const count of strokesPerStep) {
+        expect(count).toBeGreaterThanOrEqual(1);
+        expect(count).toBeLessThanOrEqual(6);
       }
     }
   });
