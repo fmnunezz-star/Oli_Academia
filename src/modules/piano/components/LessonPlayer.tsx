@@ -37,6 +37,21 @@ import { FallingNotesView } from './FallingNotesView';
 import { MicLevelMeter } from './MicLevelMeter';
 import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
+import {
+  SustainedHitEntry,
+  TriggeredNotePacket,
+  extractUnprocessedTriggers,
+  filterOctaveLenientHarmonicGhosts,
+  findHeldWrongMidi,
+  getNextSustainedExpiryDelayMs,
+  getVisibleSustainedMidis,
+  groupTriggerEvents,
+  isWithinRhythmHitWindow,
+  matchesExpectedMidi,
+  recordSustainedHits,
+  reconcileSustainedHits,
+  shouldSuppressWrongMicTrigger
+} from './lessonNoteLogic';
 
 export interface LessonCompletionResult {
   accuracy: number;
@@ -53,7 +68,7 @@ interface LessonPlayerProps {
   micStatus: MicStatus;
   micError?: string;
   livePitch: PitchDetection | null;
-  lastTriggeredNote: { midi: number; midis?: number[]; source?: 'mic' | 'midi'; seq: number } | null;
+  lastTriggeredNote: TriggeredNotePacket | null;
   catId?: CatId;
   accessories?: AccessoryId[];
   keyEffectId?: KeyEffectId;
@@ -184,6 +199,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     maxStreak: number;
   } | null>(null);
 
+  const [triggerDrainTick, setTriggerDrainTick] = useState(0);
+
   const startTimeRef = useRef<number>(Date.now());
   const lastSeqRef = useRef<number>(lastTriggeredNote?.seq ?? -1);
   const beatRef = useRef<number>(0);
@@ -196,7 +213,38 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const hasCompletedRef = useRef<boolean>(false);
   const wrongFlashTimerRef = useRef<number | null>(null);
   const hitFlashTimerRef = useRef<number | null>(null);
+  const sustainedCleanupTimerRef = useRef<number | null>(null);
+  const sustainedEntriesRef = useRef<SustainedHitEntry[]>([]);
+  const liveActiveMidisRef = useRef<number[]>(livePitch?.activeMidis ?? []);
   const lastStepAdvanceRef = useRef<number>(0);
+
+  liveActiveMidisRef.current = livePitch?.activeMidis ?? [];
+
+  const syncSustainedState = useCallback(
+    (nextEntries: SustainedHitEntry[], activeMidis: number[], nowMs: number) => {
+      sustainedEntriesRef.current = nextEntries;
+      const visible = getVisibleSustainedMidis(nextEntries, nowMs);
+      setSustainedHitMidis((prev) =>
+        prev.length === visible.length && prev.every((m, idx) => m === visible[idx]) ? prev : visible
+      );
+
+      if (sustainedCleanupTimerRef.current !== null) {
+        window.clearTimeout(sustainedCleanupTimerRef.current);
+        sustainedCleanupTimerRef.current = null;
+      }
+      const nextDelay = getNextSustainedExpiryDelayMs(nextEntries, activeMidis, nowMs);
+      if (nextDelay !== null) {
+        sustainedCleanupTimerRef.current = window.setTimeout(() => {
+          sustainedCleanupTimerRef.current = null;
+          const tickNow = performance.now();
+          const activeNow = liveActiveMidisRef.current;
+          const pruned = reconcileSustainedHits(sustainedEntriesRef.current, activeNow, tickNow);
+          syncSustainedState(pruned, activeNow, tickNow);
+        }, nextDelay);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     return () => {
@@ -205,6 +253,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       }
       if (hitFlashTimerRef.current !== null) {
         window.clearTimeout(hitFlashTimerRef.current);
+      }
+      if (sustainedCleanupTimerRef.current !== null) {
+        window.clearTimeout(sustainedCleanupTimerRef.current);
       }
     };
   }, []);
@@ -243,6 +294,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       setStepStatuses({});
       setMatchedChordNotes([]);
       setHitFlashMidis([]);
+      sustainedEntriesRef.current = [];
       setSustainedHitMidis([]);
       setWrongFlashMidis([]);
       if (wrongFlashTimerRef.current !== null) {
@@ -252,6 +304,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       if (hitFlashTimerRef.current !== null) {
         window.clearTimeout(hitFlashTimerRef.current);
         hitFlashTimerRef.current = null;
+      }
+      if (sustainedCleanupTimerRef.current !== null) {
+        window.clearTimeout(sustainedCleanupTimerRef.current);
+        sustainedCleanupTimerRef.current = null;
       }
       setSparkleNotes({});
       setStreak(0);
@@ -430,6 +486,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             setStepMissCount(0);
             idx++;
           }
+          if (idx !== currIdx) {
+            lastStepAdvanceRef.current = performance.now();
+          }
           return idx;
         });
 
@@ -511,18 +570,34 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
   // Evaluate any note(s) played (by Mic, Touch Piano, USB MIDI, or PC Keyboard)
   const evaluatePlayedMidis = useCallback(
-    (playedMidis: number[]) => {
+    (playedMidis: number[], source: 'mic' | 'midi' | 'touch' | 'keyboard' = 'touch') => {
       if (playedMidis.length === 0) return;
       if (completionState || playMode === 'demo') return;
       if (playMode === 'rhythm' && (!isPlayingAuto || countIn !== null)) return;
       const step = lesson.steps[activeStepIndex];
       if (!step) return;
+      if (playMode === 'rhythm' && !isWithinRhythmHitWindow(beatRef.current, step.beat)) {
+        return;
+      }
 
-      const matchesNote = (playedMidi: number, expectedMidi: number) =>
-        settings.octaveLenient ? playedMidi % 12 === expectedMidi % 12 : playedMidi === expectedMidi;
+      const nowMs = performance.now();
+      const activeNow = liveActiveMidisRef.current;
+      const targetMidisList = step.notes.map((n) => n.midi);
+      const effectivePlayedMidis = filterOctaveLenientHarmonicGhosts({
+        playedMidis,
+        targetMidis: targetMidisList,
+        sustainedEntries: sustainedEntriesRef.current,
+        activeMidis: activeNow,
+        octaveLenient: settings.octaveLenient,
+        source,
+        nowMs
+      });
+      if (effectivePlayedMidis.length === 0) return;
 
       const matchingTargets = step.notes.filter((targetNote) =>
-        playedMidis.some((m) => matchesNote(m, targetNote.midi))
+        effectivePlayedMidis.some((m) =>
+          matchesExpectedMidi(m, targetNote.midi, settings.octaveLenient)
+        )
       );
 
       if (matchingTargets.length > 0) {
@@ -533,11 +608,22 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           wrongFlashTimerRef.current = null;
         }
 
-        const matchedPlayedMidis = playedMidis.filter((m) =>
-          step.notes.some((t) => matchesNote(m, t.midi))
-        );
-        const sustainedNow = Array.from(
-          new Set([...matchedPlayedMidis, ...matchingTargets.map((n) => n.midi)])
+        const hitPairs = matchingTargets.map((target) => {
+          const exact = effectivePlayedMidis.find((m) => m === target.midi);
+          const matched =
+            exact ??
+            effectivePlayedMidis.find((m) =>
+              matchesExpectedMidi(m, target.midi, settings.octaveLenient)
+            ) ??
+            target.midi;
+          return { playedMidi: matched, targetMidi: target.midi };
+        });
+
+        const nextSustainedEntries = recordSustainedHits(
+          sustainedEntriesRef.current,
+          hitPairs,
+          activeNow,
+          nowMs
         );
 
         const nextMatched = Array.from(
@@ -548,8 +634,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         if (!allMatched) {
           // Partial chord hit: keep lit and wait for the remaining chord key(s)
           setMatchedChordNotes(nextMatched);
-          setHitFlashMidis(nextMatched);
-          setSustainedHitMidis((prev) => Array.from(new Set([...prev, ...sustainedNow])));
+          setHitFlashMidis(
+            Array.from(new Set([...nextMatched, ...hitPairs.map((p) => p.playedMidi)]))
+          );
+          syncSustainedState(nextSustainedEntries, activeNow, nowMs);
           triggerKeySparkles(matchingTargets.map((n) => n.midi));
           setFeedback({
             text: `¡Bien ${matchingTargets.map((n) => midiToSolfege(n.midi)).join(' + ')}! Falta ${step.notes
@@ -570,8 +658,11 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         const hitMidisList = step.notes.map((n) => n.midi);
         setStepStatuses((prev) => ({ ...prev, [step.id]: 'hit' }));
         setMatchedChordNotes([]);
-        setHitFlashMidis(hitMidisList);
-        setSustainedHitMidis(Array.from(new Set([...hitMidisList, ...matchedPlayedMidis])));
+        setHitFlashMidis(
+          Array.from(new Set([...hitMidisList, ...hitPairs.map((p) => p.playedMidi)]))
+        );
+        // Merge sustained hits rather than wiping previously held left-hand bass notes
+        syncSustainedState(nextSustainedEntries, activeNow, nowMs);
         triggerKeySparkles(hitMidisList);
         if (hitFlashTimerRef.current !== null) {
           window.clearTimeout(hitFlashTimerRef.current);
@@ -603,7 +694,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         }
 
         const nextIndex = activeStepIndex + 1;
-        lastStepAdvanceRef.current = performance.now();
+        lastStepAdvanceRef.current = nowMs;
         if (nextIndex >= lesson.steps.length) {
           setActiveStepIndex(nextIndex);
           if (playMode === 'wait') {
@@ -616,13 +707,22 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           setActiveStepIndex(nextIndex);
         }
       } else {
-        // Brief grace window right after advancing so release tail of the previous key never flashes red
-        if (performance.now() - lastStepAdvanceRef.current < 120) {
+        // Ignore residual mic triggers from still-sustained correct keys, their overtones, or post-advance grace
+        if (
+          shouldSuppressWrongMicTrigger({
+            playedMidis: effectivePlayedMidis,
+            sustainedEntries: sustainedEntriesRef.current,
+            activeMidis: activeNow,
+            lastStepAdvanceMs: lastStepAdvanceRef.current,
+            nowMs,
+            source
+          })
+        ) {
           return;
         }
         // Simply Piano style: highlight every key she actually played (even when wrong!)
-        const midi = playedMidis[0];
-        setWrongFlashMidis(playedMidis);
+        const midi = effectivePlayedMidis[0];
+        setWrongFlashMidis(effectivePlayedMidis);
         if (wrongFlashTimerRef.current !== null) {
           window.clearTimeout(wrongFlashTimerRef.current);
         }
@@ -680,6 +780,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       settings.studentName,
       stepMissCount,
       streak,
+      syncSustainedState,
       triggerKeySparkles,
       triggerLessonComplete,
       wrongAttempts
@@ -687,7 +788,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   );
 
   const evaluatePlayedMidi = useCallback(
-    (midi: number) => evaluatePlayedMidis([midi]),
+    (midi: number, source: 'touch' | 'keyboard' = 'touch') => evaluatePlayedMidis([midi], source),
     [evaluatePlayedMidis]
   );
 
@@ -697,59 +798,34 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       if (settings.enableGuidePianoOnTouch) {
         pianoSynth.playNote(midi, 0.9, 0.76, true);
       }
-      evaluatePlayedMidi(midi);
+      evaluatePlayedMidi(midi, 'touch');
     },
     [settings.enableGuidePianoOnTouch, evaluatePlayedMidi]
   );
 
-  // React to live microphone / MIDI note triggers (supports single notes and simultaneous chords!)
+  // React to live microphone / MIDI note triggers (drains queued batches so rapid/chord triggers are never dropped)
   useEffect(() => {
-    if (!lastTriggeredNote || lastTriggeredNote.seq === lastSeqRef.current) return;
-    lastSeqRef.current = lastTriggeredNote.seq;
-    const batch =
-      lastTriggeredNote.midis && lastTriggeredNote.midis.length > 0
-        ? lastTriggeredNote.midis
-        : [lastTriggeredNote.midi];
-    evaluatePlayedMidis(batch);
-  }, [lastTriggeredNote, evaluatePlayedMidis]);
+    const unseen = extractUnprocessedTriggers(lastTriggeredNote, lastSeqRef.current);
+    if (unseen.length === 0) return;
+    const groups = groupTriggerEvents(unseen);
+    const first = groups[0];
+    lastSeqRef.current = first.maxSeq;
+    evaluatePlayedMidis(first.midis, first.source ?? 'mic');
+    if (groups.length > 1) {
+      setTriggerDrainTick((t) => t + 1);
+    }
+  }, [lastTriggeredNote, evaluatePlayedMidis, triggerDrainTick]);
 
-  // Release sustained hit protection on lift AND briefly latch quick wrong pokes so they visibly shade coral
+  // Reconcile sustained hit protection with release hysteresis (never wipes on 1-frame activeMidis dips
+  // and never latches unconfirmed raw activeMidis blips into 480ms coral wrong-flashes)
   useEffect(() => {
     const active = livePitch?.activeMidis ?? [];
-    setSustainedHitMidis((prev) => {
-      if (prev.length === 0) return prev;
-      if (active.length === 0) return [];
-      const activeSet = new Set(active);
-      const remaining = prev.filter((m) => activeSet.has(m));
-      return remaining.length === prev.length ? prev : remaining;
-    });
-
-    if (
-      active.length > 0 &&
-      !completionState &&
-      playMode !== 'demo' &&
-      activeStep &&
-      performance.now() - lastStepAdvanceRef.current >= 120
-    ) {
-      const targetMidis = activeStep.notes.map((n) => n.midi);
-      const sustainedSet = new Set(sustainedHitMidis);
-      const nonTargetHeard = active.filter(
-        (m) =>
-          !sustainedSet.has(m) &&
-          !targetMidis.some((t) => (settings.octaveLenient ? m % 12 === t % 12 : m === t))
-      );
-      if (nonTargetHeard.length > 0) {
-        setWrongFlashMidis(nonTargetHeard);
-        if (wrongFlashTimerRef.current !== null) {
-          window.clearTimeout(wrongFlashTimerRef.current);
-        }
-        wrongFlashTimerRef.current = window.setTimeout(() => {
-          setWrongFlashMidis([]);
-          wrongFlashTimerRef.current = null;
-        }, 480);
-      }
-    }
-  }, [livePitch, activeStep, completionState, playMode, settings.octaveLenient, sustainedHitMidis]);
+    liveActiveMidisRef.current = active;
+    if (sustainedEntriesRef.current.length === 0) return;
+    const nowMs = performance.now();
+    const nextEntries = reconcileSustainedHits(sustainedEntriesRef.current, active, nowMs);
+    syncSustainedState(nextEntries, active, nowMs);
+  }, [livePitch, syncSustainedState]);
 
   // PC Keyboard support for quick testing on desktop
   useEffect(() => {
@@ -760,7 +836,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       if (midi !== undefined) {
         pianoSynth.unlock();
         pianoSynth.playNote(midi, 0.85, 0.76, true);
-        evaluatePlayedMidi(midi);
+        evaluatePlayedMidi(midi, 'keyboard');
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1418,15 +1494,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
         {/* Interactive Sheet Music */}
         {(settings.viewMode === 'sheet' || settings.viewMode === 'both') && (() => {
-          const activeTargetMidis = new Set((activeStep?.notes ?? []).map((n) => n.midi));
-          const sustainedSet = new Set(sustainedHitMidis);
-          const heldWrongMidi =
-            (livePitch?.activeMidis ?? []).find(
-              (m) =>
-                !activeTargetMidis.has(m) &&
-                !sustainedSet.has(m) &&
-                !(settings.octaveLenient && Array.from(activeTargetMidis).some((t) => t % 12 === m % 12))
-            ) ?? null;
+          const heldWrongMidi = findHeldWrongMidi({
+            targetMidis: (activeStep?.notes ?? []).map((n) => n.midi),
+            heardMidis: livePitch?.activeMidis ?? [],
+            hitMidis: hitFlashMidis,
+            sustainedHitMidis,
+            octaveLenient: settings.octaveLenient,
+            lastStepAdvanceMs: lastStepAdvanceRef.current,
+            nowMs: performance.now()
+          });
           return (
             <SheetMusicView
               steps={lesson.steps}
@@ -1471,6 +1547,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             hitMidis={hitFlashMidis}
             sustainedHitMidis={sustainedHitMidis}
             wrongMidis={wrongFlashMidis}
+            octaveLenient={settings.octaveLenient}
             keyEffectId={keyEffectId}
             sparkleNotes={sparkleNotes}
             showNoteNames={settings.showNoteNames}

@@ -96,8 +96,14 @@ export interface PolyphonicFrameResult {
   dominantPeakFreq: number;
   /** Dominant whitened peak local SNR (0 during broadband noise) */
   dominantPeakSnr?: number;
-  /** Per-note raw harmonic energy indexed by (midi - PIANO_MIN_MIDI) */
+  /** Per-note continuous cliff-free harmonic excess energy indexed by (midi - PIANO_MIN_MIDI) */
   noteEnergies: Float32Array;
+  /** Per-note matching local spectral noise-floor energy in the same units as noteEnergies */
+  noteBgEnergies?: Float32Array;
+  /** Per-note continuous fundamental (h1) excess energy (for polyphonic upper-harmonic bleed guard) */
+  noteFundEnergies?: Float32Array;
+  /** Per-note continuous upper-harmonic (h2..h5) excess energy (for legato hammer-brightness onset) */
+  noteUpperEnergies?: Float32Array;
 }
 
 export type PolyphonicFrame = PolyphonicFrameResult;
@@ -113,8 +119,10 @@ export interface SpectralEngineOptions {
 
 const HARMONIC_WEIGHTS = [1.0, 0.88, 0.72, 0.52, 0.38, 0.28, 0.2, 0.14] as const;
 
-// Block length (in frames @ ~60fps) for stationary hum minimum-statistics tracking
+// Block length (in frames @ ~60fps) for stationary AC mains hum minimum-statistics tracking
 const HUM_BLOCK_FRAMES = 28; // ~460ms
+// Narrowband AC mains harmonic frequencies (50 Hz & 60 Hz grids) safely clear of all piano keys C2..C6
+const AC_MAINS_HARMONICS = [50, 60, 100, 120, 150, 180, 200, 240, 250] as const;
 
 /**
  * Ultra-low-latency zero-allocation Polyphonic Spectral Piano Pitch Engine (<1.2 ms/frame).
@@ -127,7 +135,7 @@ const HUM_BLOCK_FRAMES = 28; // ~460ms
  * 2. Estimates local spectral background via O(1) prefix-sum guard-band flanking CFAR (±4-bin
  *    guard band so fundamentals C2–F4 retain >94% of peak amplitude instead of self-cancelling)
  *    combined with an adaptive per-bin temporal noise floor (suppresses stationary 50/60 Hz hum
- *    and steady room rumble without attenuating fresh piano strikes).
+ *    and steady room rumble without attenuating fresh or held piano keys).
  * 3. Gates and scores MIDI 36..96 using dimensionless local spectral SNR (not wideband `rmsWin`),
  *    recovering weak/missing fundamentals and Volume-1 notes buried at 0 to +6 dB broadband SNR
  *    while rejecting white/pink/brown noise and 50/60 Hz AC hum.
@@ -150,6 +158,9 @@ export class PolyphonicPitchEngine {
   private salience = new Float32Array(MAX_ANALYSIS_BIN + 2);
   private residual = new Float32Array(MAX_ANALYSIS_BIN + 2);
   private noteEnergies = new Float32Array(NUM_NOTES);
+  private noteBgEnergies = new Float32Array(NUM_NOTES);
+  private noteFundEnergies = new Float32Array(NUM_NOTES);
+  private noteUpperEnergies = new Float32Array(NUM_NOTES);
   private noteScores = new Float32Array(NUM_NOTES);
   private notePeakSnr = new Float32Array(NUM_NOTES);
   private noteSnrValid = new Uint8Array(NUM_NOTES);
@@ -179,6 +190,10 @@ export class PolyphonicPitchEngine {
     this.humMinPrev.fill(0);
     this.humMaxCurr.fill(0);
     this.humMaxPrev.fill(0);
+    this.noteEnergies.fill(0);
+    this.noteBgEnergies.fill(0);
+    this.noteFundEnergies.fill(0);
+    this.noteUpperEnergies.fill(0);
     this.frameCount = 0;
     this.humBlockFrames = 0;
     this.prevRmsWin = 0;
@@ -213,6 +228,9 @@ export class PolyphonicPitchEngine {
 
     const n = Math.min(buffer.length, MAX_WINDOW_LEN);
     this.noteEnergies.fill(0);
+    this.noteBgEnergies.fill(0);
+    this.noteFundEnergies.fill(0);
+    this.noteUpperEnergies.fill(0);
     if (n < 512) {
       return {
         notes: [],
@@ -221,7 +239,10 @@ export class PolyphonicPitchEngine {
         rmsWin: 0,
         dominantPeakFreq: 0,
         dominantPeakSnr: 0,
-        noteEnergies: this.noteEnergies
+        noteEnergies: this.noteEnergies,
+        noteBgEnergies: this.noteBgEnergies,
+        noteFundEnergies: this.noteFundEnergies,
+        noteUpperEnergies: this.noteUpperEnergies
       };
     }
 
@@ -253,8 +274,10 @@ export class PolyphonicPitchEngine {
     const rms = Math.max(rmsRaw, rmsRecent);
     const rmsWin = Math.sqrt(sumWinSq / Math.max(1, winSumSq));
 
-    // Thermal silence gate only (allows Volume-1 signals down to ~-75 dBFS into the FFT)
-    if (rms < minRms || rmsWin < minRms * 0.25) {
+    // Thermal silence gate: skip FFT only below 0.35*minRms so continuous noteEnergies decay
+    // smoothly across the minRms boundary without binary 1->0->1 cliffs on quiet Volume-1 tails!
+    const belowMinRms = rms < minRms || rmsWin < minRms * 0.25;
+    if (rms < minRms * 0.35 || rmsWin < minRms * 0.1) {
       return {
         notes: [],
         primary: null,
@@ -262,7 +285,10 @@ export class PolyphonicPitchEngine {
         rmsWin,
         dominantPeakFreq: 0,
         dominantPeakSnr: 0,
-        noteEnergies: this.noteEnergies
+        noteEnergies: this.noteEnergies,
+        noteBgEnergies: this.noteBgEnergies,
+        noteFundEnergies: this.noteFundEnergies,
+        noteUpperEnergies: this.noteUpperEnergies
       };
     }
 
@@ -344,6 +370,28 @@ export class PolyphonicPitchEngine {
       this.humBlockFrames = 0;
     }
     this.humBlockFrames++;
+
+    // Log-magnitude parabolic interpolation helper (quadratic in dB -> sub-0.1c accuracy on Hann-family lobes)
+    const refineBinLogParabolic = (b: number): number => {
+      if (b <= 1 || b >= maxBin - 1) return b;
+      const y0 = mag[b - 1];
+      const y1 = mag[b];
+      const y2 = mag[b + 1];
+      if (y1 <= 0 || y0 <= 0 || y2 <= 0) return b;
+      const l0 = Math.log(y0);
+      const l1 = Math.log(y1);
+      const l2 = Math.log(y2);
+      const denom = 2 * (2 * l1 - l2 - l0);
+      if (denom > 1e-9) {
+        const shift = (l2 - l0) / denom;
+        if (Math.abs(shift) <= 0.55) {
+          return b + shift;
+        }
+      }
+      return b;
+    };
+
+    const mainsBinPreTolHz = df * 0.75 + 1.5;
 
     let topPeakSnr = 0;
     let topPeakSal = 0;
@@ -444,34 +492,57 @@ export class PolyphonicPitchEngine {
         }
       }
 
-      // Track stationary narrowband hum/drones in the low band (<= 280 Hz) via 2-block min/max statistics:
-      // Stationary 50/60/100/120/150/180/200/240 Hz hum stays constant (min/max > 0.72) across >460ms,
-      // whereas a struck piano note decays steeply or starts from a lower pre-strike floor.
+      // Track stationary narrowband AC mains hum ONLY at exact 50/60 Hz harmonic frequencies
+      // (±1.25 Hz refined peak frequency — safely clear of all piano keys C2..C#4 including G2=98,
+      // B2=123.5, G3=196, B3=246.9, and C4=261.6 Hz!) with a smooth stationarity ramp (0.80..0.90)
+      // so held keyboard notes NEVER self-erase or fire phantom triggers on hold or key release.
       let humFloor = 0;
       const m = mag[b];
       if (b <= humTrackMaxBin) {
-        if (!this.hasTemporalBg) {
-          humMinCurr[b] = m;
-          humMaxCurr[b] = m;
-          humMinPrev[b] = 0;
-          humMaxPrev[b] = 0;
-        } else {
-          if (rotateHumBlock) {
-            humMinPrev[b] = humMinCurr[b];
-            humMaxPrev[b] = humMaxCurr[b];
+        const binFreq = b * df;
+        let nearMainsTarget = 0;
+        for (let k = 0; k < AC_MAINS_HARMONICS.length; k++) {
+          const mh = AC_MAINS_HARMONICS[k];
+          if (Math.abs(binFreq - mh) <= mainsBinPreTolHz) {
+            nearMainsTarget = mh;
+            break;
+          }
+        }
+        if (nearMainsTarget > 0) {
+          if (!this.hasTemporalBg) {
             humMinCurr[b] = m;
             humMaxCurr[b] = m;
+            humMinPrev[b] = 0;
+            humMaxPrev[b] = 0;
           } else {
-            if (m < humMinCurr[b]) humMinCurr[b] = m;
-            if (m > humMaxCurr[b]) humMaxCurr[b] = m;
-          }
+            if (rotateHumBlock) {
+              humMinPrev[b] = humMinCurr[b];
+              humMaxPrev[b] = humMaxCurr[b];
+              humMinCurr[b] = m;
+              humMaxCurr[b] = m;
+            } else {
+              if (m < humMinCurr[b]) humMinCurr[b] = m;
+              if (m > humMaxCurr[b]) humMaxCurr[b] = m;
+            }
 
-          if (this.frameCount >= HUM_BLOCK_FRAMES + 4 && humMaxPrev[b] > 0) {
-            const steadyMin = humMinCurr[b] < humMinPrev[b] ? humMinCurr[b] : humMinPrev[b];
-            const steadyMax = humMaxCurr[b] > humMaxPrev[b] ? humMaxCurr[b] : humMaxPrev[b];
-            // Only treat as stationary hum when bin amplitude is nearly flat over >= 0.5s
-            if (steadyMax > 0 && steadyMin / steadyMax > 0.72) {
-              humFloor = steadyMin * 1.08;
+            if (
+              this.frameCount >= HUM_BLOCK_FRAMES + 4 &&
+              humMaxPrev[b] > 0 &&
+              m >= mag[b - 1] &&
+              m >= mag[b + 1]
+            ) {
+              const refinedHz = refineBinLogParabolic(b) * df;
+              if (Math.abs(refinedHz - nearMainsTarget) <= 1.25) {
+                const steadyMin = humMinCurr[b] < humMinPrev[b] ? humMinCurr[b] : humMinPrev[b];
+                const steadyMax = humMaxCurr[b] > humMaxPrev[b] ? humMaxCurr[b] : humMaxPrev[b];
+                if (steadyMax > 0) {
+                  const ratio = steadyMin / steadyMax;
+                  if (ratio > 0.62) {
+                    const ramp = ratio >= 0.78 ? 1.0 : (ratio - 0.62) / 0.16;
+                    humFloor = steadyMin * 1.08 * ramp;
+                  }
+                }
+              }
             }
           }
         }
@@ -497,26 +568,6 @@ export class PolyphonicPitchEngine {
     }
     this.hasTemporalBg = true;
     residual.set(sal);
-
-    // Log-magnitude parabolic interpolation helper (quadratic in dB -> sub-0.1c accuracy on Hann-family lobes)
-    const refineBinLogParabolic = (b: number): number => {
-      if (b <= 1 || b >= maxBin - 1) return b;
-      const y0 = mag[b - 1];
-      const y1 = mag[b];
-      const y2 = mag[b + 1];
-      if (y1 <= 0 || y0 <= 0 || y2 <= 0) return b;
-      const l0 = Math.log(y0);
-      const l1 = Math.log(y1);
-      const l2 = Math.log(y2);
-      const denom = 2 * (2 * l1 - l2 - l0);
-      if (denom > 1e-9) {
-        const shift = (l2 - l0) / denom;
-        if (Math.abs(shift) <= 0.55) {
-          return b + shift;
-        }
-      }
-      return b;
-    };
 
     let dominantPeakFreq = 0;
     if (topPeakBin > 0 && topPeakSnr >= 3.8 * snrScale) {
@@ -614,6 +665,10 @@ export class PolyphonicPitchEngine {
         let weightedAmpSum = 0;
         let weightedSnrSum = 0;
         let weightNorm = 0;
+        let rawExcessSum = 0;
+        let rawBgSum = 0;
+        let fundExcess = 0;
+        let upperExcessSum = 0;
         let h1 = 0;
         let h2 = 0;
         let h3 = 0;
@@ -636,10 +691,22 @@ export class PolyphonicPitchEngine {
           const snr = pk.snr;
           if (h <= baseMaxH) {
             weightNorm += w;
+            if (storeRawEnergy) {
+              rawExcessSum += w * amp;
+              const bgBin =
+                amp > 0
+                  ? pk.bin
+                  : Math.min(maxBin - 1, Math.max(minValidBin, Math.round(hFreq * invDf)));
+              rawBgSum += w * localBg[bgBin];
+              if (h === 1) {
+                fundExcess = amp;
+              } else {
+                upperExcessSum += w * amp;
+              }
+            }
           }
 
-          // Smooth SNR reliability ramp (1.25 -> 2.0) eliminates step discontinuities in noteEnergies
-          // that could otherwise trigger false re-attack double-triggers during sustain in noise!
+          // Smooth SNR reliability ramp (1.25 -> 2.0) eliminates step discontinuities in ampScore
           const snrWeight = snr <= 1.25 ? 0 : snr >= 2.0 ? 1 : (snr - 1.25) / 0.75;
           const effAmp = amp * snrWeight;
           weightedAmpSum += w * effAmp;
@@ -678,7 +745,13 @@ export class PolyphonicPitchEngine {
           this.noteScores[idx] = 0;
           this.notePeakSnr[idx] = 0;
           this.noteSnrValid[idx] = 0;
-          if (storeRawEnergy) this.noteEnergies[idx] = 0;
+          if (storeRawEnergy) {
+            const normDiv = weightNorm > 0 ? Math.pow(weightNorm, 0.46) : 1;
+            this.noteEnergies[idx] = rawExcessSum / normDiv;
+            this.noteBgEnergies[idx] = rawBgSum / normDiv;
+            this.noteFundEnergies[idx] = fundExcess;
+            this.noteUpperEnergies[idx] = upperExcessSum / normDiv;
+          }
           continue;
         }
 
@@ -853,7 +926,11 @@ export class PolyphonicPitchEngine {
         this.notePeakFreq[idx] = estF;
         this.noteHarmSpread[idx] = spread;
         if (storeRawEnergy) {
-          this.noteEnergies[idx] = finalValid ? ampScore : 0;
+          const normDiv = Math.pow(weightNorm, 0.46);
+          this.noteEnergies[idx] = rawExcessSum / normDiv;
+          this.noteBgEnergies[idx] = rawBgSum / normDiv;
+          this.noteFundEnergies[idx] = fundExcess;
+          this.noteUpperEnergies[idx] = upperExcessSum / normDiv;
         }
         if (finalValid && rankScore > topRankScore) {
           topRankScore = rankScore;
@@ -872,11 +949,20 @@ export class PolyphonicPitchEngine {
       const fundPeak = sampleHarmonicPeak(residual, estF0).amp;
       const h2Peak = sampleHarmonicPeak(residual, estF0 * 2).amp;
       const h3Peak = sampleHarmonicPeak(residual, estF0 * 3).amp;
+      const h4Peak = sampleHarmonicPeak(residual, estF0 * 4).amp;
+      const h6Peak = sampleHarmonicPeak(residual, estF0 * 6).amp;
       // Odd-FM / dominant-3rd patch when fundamental AND 2nd harmonic are genuinely weak
       const isOddOrThirdDom = h3Peak > 0 && fundPeak < h3Peak * 0.28 && h2Peak < h3Peak * 0.45;
-      // Healthy-fundamental piano (normal acoustic/digital piano): use fundPeak alone as refAmp so
-      // a simultaneous octave partner (M+12) sitting on 2*f0 does NOT inflate refAmp and erase itself!
-      const hasHealthyFund = !isOddOrThirdDom && fundPeak >= h2Peak * 0.35;
+      // Healthy-fundamental piano (normal acoustic/digital piano): require fundPeak >= 0.50 * h2Peak,
+      // OR a genuine louder octave partner M+12 sitting on 2*f0 over decayed M (confirmed by
+      // fundPeak >= 1.15 * h3Peak AND strong M+12 second harmonic h4Peak >= 0.35 * h2Peak),
+      // while small-speaker/unison-trough single notes cleanly subtract h2!
+      const hasRealOctavePartner =
+        fundPeak >= h2Peak * 0.25 && fundPeak >= h3Peak * 1.15 && h4Peak >= h2Peak * 0.35;
+      const hasHealthyFund = !isOddOrThirdDom && (fundPeak >= h2Peak * 0.5 || hasRealOctavePartner);
+      // Dominant-3rd single note without independent 6th harmonic (real simultaneous M+19 has strong h6!)
+      const isSingleNoteStrongH3 =
+        !isOddOrThirdDom && h3Peak > fundPeak * 1.4 && h6Peak < h3Peak * 0.22;
       const refAmp = isOddOrThirdDom
         ? Math.max(fundPeak, h2Peak * 0.85, h3Peak * 0.82)
         : hasHealthyFund
@@ -895,9 +981,12 @@ export class PolyphonicPitchEngine {
           const keep = h === 1 ? 0.04 : 0.08;
           for (let b = lo; b <= hi; b++) residual[b] *= keep;
         } else {
-          const expectedOvertone = hasHealthyFund
+          let expectedOvertone = hasHealthyFund
             ? refAmp * (HEALTHY_FUND_SUB_WEIGHTS[h - 1] ?? 0.1)
             : refAmp * (HARMONIC_WEIGHTS[h - 1] ?? 0.14) * (h === 2 ? 1.2 : h >= 4 ? 0.9 : 1.05);
+          if (h === 3 && isSingleNoteStrongH3) {
+            expectedOvertone = Math.max(expectedOvertone, h3Peak * 0.88);
+          }
           for (let b = lo; b <= hi; b++) {
             residual[b] = Math.max(0, residual[b] - expectedOvertone);
           }
@@ -909,6 +998,24 @@ export class PolyphonicPitchEngine {
     const extracted: DetectedNote[] = [];
     const extractedSet = new Set<number>();
     let firstScore = 0;
+
+    if (belowMinRms) {
+      // Populate continuous noteEnergies & noteBgEnergies smoothly across the minRms floor
+      // without emitting any notes below minRms.
+      scoreCandidates(residual, true);
+      return {
+        notes: [],
+        primary: null,
+        rms,
+        rmsWin,
+        dominantPeakFreq: 0,
+        dominantPeakSnr: 0,
+        noteEnergies: this.noteEnergies,
+        noteBgEnergies: this.noteBgEnergies,
+        noteFundEnergies: this.noteFundEnergies,
+        noteUpperEnergies: this.noteUpperEnergies
+      };
+    }
 
     for (let p = 0; p < maxPolyphony; p++) {
       const { topScore, topIdx } = scoreCandidates(residual, p === 0);
@@ -933,8 +1040,11 @@ export class PolyphonicPitchEngine {
         const refScore = Math.max(firstScore, prev.score);
         // Real simultaneous octave (diff=12) or twelfth (diff=19) retains its own fundamental
         // (r1 >= 0.25) AND >=2 clean harmonics after subtracting `prev`, unlike missing-f0
-        // phantom octaves (e.g. A3 ghost between A2 and A4) or single-partial overtone ghosts!
+        // phantom octaves (e.g. A3 ghost between A2 and A4), single-partial weak-f0 +7 fifth
+        // ghosts, or missing-f0 -12 Tartini sub-octave ghosts under major triads!
         const hasIndependentHarmonics = candCleanH >= 2 && candFundRatio >= 0.25;
+        const isSinglePartialWeakFifth = diff === 7 && candCleanH <= 1 && candFundRatio < 0.12;
+        const isMissingFundSubOctave = diff === -12 && candFundRatio < 0.14;
         const ghostRatio =
           diff === 19
             ? hasIndependentHarmonics
@@ -944,11 +1054,15 @@ export class PolyphonicPitchEngine {
               ? hasIndependentHarmonics
                 ? 0.38
                 : 0.56
-              : diff === 24
-                ? 0.4
-                : diff === 28 || diff === 31
-                  ? 0.45
-                  : 0;
+              : isSinglePartialWeakFifth
+                ? 0.55
+                : isMissingFundSubOctave
+                  ? 0.85
+                  : diff === 24
+                    ? 0.4
+                    : diff === 28 || diff === 31
+                      ? 0.45
+                      : 0;
         if (ghostRatio > 0 && topScore < refScore * ghostRatio) {
           isLikelyOvertoneGhost = true;
           break;
@@ -994,38 +1108,85 @@ export class PolyphonicPitchEngine {
       rmsWin,
       dominantPeakFreq,
       dominantPeakSnr: topPeakSnr,
-      noteEnergies: this.noteEnergies
+      noteEnergies: this.noteEnergies,
+      noteBgEnergies: this.noteBgEnergies,
+      noteFundEnergies: this.noteFundEnergies,
+      noteUpperEnergies: this.noteUpperEnergies
     };
   }
 }
 
+const TRACKER_HIST_LEN = 16; // >= 133ms even at 120Hz ProMotion, >= 266ms at 60Hz
+
 /**
- * Low-Latency Polyphonic Piano Tracker with SNR-Aware Crystal Pitch-Lock Voice Rejection.
+ * Low-Latency Polyphonic Piano Tracker with SNR-Aware Crystal Pitch-Lock Voice Rejection
+ * and Time-Aware Rise-Sharpness Re-Attack Detection.
  *
- * Key acoustic discriminator between a real piano/electronic keyboard (Volume 1–6) and human speech:
- * - Real piano / keyboard keys sit at a FIXED frequency: at high SNR (<0.5–2.0c/frame), and at
- *   Volume 1 in room noise they show small ZERO-MEAN jitter around a constant anchor frequency
- *   (no systematic directional slope).
- * - Human speech (child OR adult, quiet OR loud) has CORRELATED pitch motion — systematic rising/
- *   falling contours or 4.5–6.5 Hz vocal vibrato sweeping 8–100+ cents over 50–100ms — caught by
- *   SNR-aware Crystal Pitch-Lock + coherent signed-drift detection + whitened tonal Vocal-Glide
- *   cooldown without ever self-poisoning on room noise!
+ * Key acoustic discriminators:
+ * 1. Piano vs human speech: real piano keys sit at a fixed frequency (Crystal Pitch-Lock +
+ *    zero-mean anchor lock), whereas human speech glides coherently across 8–100+ cents.
+ * 2. Held sustain vs genuine repeat strike: real piano/keyboard strikes produce a sharp
+ *    noise-floored energy jump within 50–67ms (and phase-complementary fundamental/upper-harmonic
+ *    surge on legato re-strikes), whereas unison/chorus beating, ROM sample loop bumps, room noise
+ *    wiggles, and noise-burst recoveries either rise slowly or merely return to the decayed
+ *    pre-dip sustain envelope.
+ * 3. All envelope decays, lookbacks, and release timers are time-aware (`dtMs`) so 60Hz and
+ *    120Hz iPad ProMotion behave identically.
  */
 export class PolyphonicPianoTracker {
   private prevEnergy = new Float32Array(NUM_NOTES);
+  private smoothE = new Float32Array(NUM_NOTES);
+  private smoothBgE = new Float32Array(NUM_NOTES);
+  private baselineBgE = new Float32Array(NUM_NOTES);
+  private smoothFundE = new Float32Array(NUM_NOTES);
+  private smoothUpperE = new Float32Array(NUM_NOTES);
+  private histTime = new Float64Array(TRACKER_HIST_LEN);
+  private histE = new Float32Array(NUM_NOTES * TRACKER_HIST_LEN);
+  private histFund = new Float32Array(NUM_NOTES * TRACKER_HIST_LEN);
+  private histUpper = new Float32Array(NUM_NOTES * TRACKER_HIST_LEN);
+  private histWriteIdx = 0;
+  private histCount = 0;
+  private lastUpdateMs = -10000;
+
+  // Scratch per-frame Pass-1 metrics (zero allocations)
+  private fastRiseE = new Float32Array(NUM_NOTES);
+  private fastRise35 = new Float32Array(NUM_NOTES);
+  private rise100E = new Float32Array(NUM_NOTES);
+  private fastRiseFund = new Float32Array(NUM_NOTES);
+  private fastRiseUpper = new Float32Array(NUM_NOTES);
+  private localMin55 = new Float32Array(NUM_NOTES);
+  private bgRefArr = new Float32Array(NUM_NOTES);
+  private prevRecentPeakArr = new Float32Array(NUM_NOTES);
+
   private peakSinceTrigger = new Float32Array(NUM_NOTES);
+  private peakFundSinceTrigger = new Float32Array(NUM_NOTES);
   private minAfterPeak = new Float32Array(NUM_NOTES);
   private hasDippedAfterPeak = new Uint8Array(NUM_NOTES);
+  private dipMs = new Float32Array(NUM_NOTES);
+  private reattackConfirmMs = new Float32Array(NUM_NOTES);
+  private peakFast35InSurge = new Float32Array(NUM_NOTES);
+  private preDipSustainE = new Float32Array(NUM_NOTES);
+  private preDipFundE = new Float32Array(NUM_NOTES);
+  private preDropoutE = new Float32Array(NUM_NOTES);
+  private bgSpikeMs = new Float32Array(NUM_NOTES);
+  private bgBurstUntil = new Float64Array(NUM_NOTES);
+
   private candidateFrames = new Uint8Array(NUM_NOTES);
-  private absentFrames = new Uint16Array(NUM_NOTES);
+  private absentMs = new Float32Array(NUM_NOTES);
   private isHeld = new Uint8Array(NUM_NOTES);
   private lastTriggerTime = new Float64Array(NUM_NOTES);
   private lastActiveTime = new Float64Array(NUM_NOTES);
   private pendingReattackUntil = new Float64Array(NUM_NOTES);
+  private pendingPeakE = new Float32Array(NUM_NOTES);
   private freshAttackUntil = new Float64Array(NUM_NOTES);
+  private overtoneShadowUntil = new Float64Array(NUM_NOTES);
+  private shadowPeakE = new Float32Array(NUM_NOTES);
   private recentPeakEnergy = new Float32Array(NUM_NOTES);
+  private lastReleaseTime = new Float64Array(NUM_NOTES);
   private lastReleasePeak = new Float32Array(NUM_NOTES);
-  private minSinceRelease = new Float32Array(NUM_NOTES);
+  private lastReleaseEnergy = new Float32Array(NUM_NOTES);
+  private lastReleaseWasBurst = new Uint8Array(NUM_NOTES);
+
   // Per-note continuous frequency history (last 7 previous + current = 8 frames / 117ms span)
   private prevFreq1 = new Float32Array(NUM_NOTES);
   private prevFreq2 = new Float32Array(NUM_NOTES);
@@ -1051,19 +1212,48 @@ export class PolyphonicPianoTracker {
 
   public reset() {
     this.prevEnergy.fill(0);
+    this.smoothE.fill(0);
+    this.smoothBgE.fill(0);
+    this.baselineBgE.fill(0);
+    this.smoothFundE.fill(0);
+    this.smoothUpperE.fill(0);
+    this.histTime.fill(-10000);
+    this.histE.fill(0);
+    this.histFund.fill(0);
+    this.histUpper.fill(0);
+    this.histWriteIdx = 0;
+    this.histCount = 0;
+    this.lastUpdateMs = -10000;
+
     this.peakSinceTrigger.fill(0);
+    this.peakFundSinceTrigger.fill(0);
     this.minAfterPeak.fill(0);
     this.hasDippedAfterPeak.fill(0);
+    this.dipMs.fill(0);
+    this.reattackConfirmMs.fill(0);
+    this.peakFast35InSurge.fill(0);
+    this.preDipSustainE.fill(0);
+    this.preDipFundE.fill(0);
+    this.preDropoutE.fill(0);
+    this.bgSpikeMs.fill(0);
+    this.bgBurstUntil.fill(-10000);
+
     this.candidateFrames.fill(0);
-    this.absentFrames.fill(99);
+    this.absentMs.fill(9999);
     this.isHeld.fill(0);
     this.lastTriggerTime.fill(-10000);
     this.lastActiveTime.fill(-10000);
-    this.pendingReattackUntil.fill(0);
+    this.pendingReattackUntil.fill(-10000);
+    this.pendingPeakE.fill(0);
     this.freshAttackUntil.fill(-10000);
+    this.overtoneShadowUntil.fill(-10000);
+    this.shadowPeakE.fill(0);
     this.recentPeakEnergy.fill(0);
+    this.lastReleaseTime.fill(-10000);
     this.lastReleasePeak.fill(0);
-    this.minSinceRelease.fill(0);
+    this.lastReleaseEnergy.fill(0);
+    this.lastReleaseWasBurst.fill(0);
+
     this.prevFreq1.fill(0);
     this.prevFreq2.fill(0);
     this.prevFreq3.fill(0);
@@ -1105,12 +1295,51 @@ export class PolyphonicPianoTracker {
     const transpose = options.transposeSemitones ?? 0;
     const rejectVoice = options.rejectVoice !== false;
 
+    const rawDt = this.lastUpdateMs > -5000 ? nowMs - this.lastUpdateMs : 16.67;
+    const dtMs = rawDt > 0 ? Math.max(4, Math.min(60, rawDt)) : 16.67;
+    this.lastUpdateMs = nowMs;
+
+    const detectedByMidi = new Map<number, DetectedNote>();
+    for (const n of frame.notes) {
+      detectedByMidi.set(n.midi, n);
+    }
+
+    let anyHeldPiano = false;
+    for (let i = 0; i < NUM_NOTES; i++) {
+      if (this.isHeld[i] === 1) {
+        anyHeldPiano = true;
+        break;
+      }
+    }
+
     // 1. Global monophonic vocal-glide detector (runs ONLY on genuinely tonal whitened peaks —
-    // requires coherent directional glide or large vocal sweep >= 7.5c so zero-mean noise jitter
-    // on a quiet Volume-1 piano peak NEVER arms speechCooldownUntil!)
+    // ignores phase-splice frequency wiggles sitting right on an already-held crystal-locked piano
+    // key so legato re-strikes NEVER self-poison speechCooldownUntil!)
     const isMonophonicOrOctave =
       frame.notes.length <= 1 ||
       (frame.notes.length === 2 && Math.abs(frame.notes[0].midi - frame.notes[1].midi) === 12);
+
+    let domNearHeldPiano = false;
+    const domStepCents =
+      this.prevDomFreq > 80 && frame.dominantPeakFreq > 80
+        ? Math.abs(1200 * Math.log2(frame.dominantPeakFreq / this.prevDomFreq))
+        : 0;
+    if (anyHeldPiano && frame.dominantPeakFreq > 80 && domStepCents < 16) {
+      const dfreq = frame.dominantPeakFreq;
+      for (let i = 0; i < NUM_NOTES; i++) {
+        if (this.isHeld[i] !== 1) continue;
+        const f0 = noteF0Table[i];
+        for (let h = 1; h <= 3; h++) {
+          const target = f0 * h;
+          const rel = Math.abs(dfreq - target) / target;
+          if (rel <= 0.03) {
+            domNearHeldPiano = true;
+            break;
+          }
+        }
+        if (domNearHeldPiano) break;
+      }
+    }
 
     const hasTonalDomPeak =
       frame.rms >= minRms &&
@@ -1118,7 +1347,10 @@ export class PolyphonicPianoTracker {
       (frame.dominantPeakSnr === undefined || frame.dominantPeakSnr >= 4.2);
 
     if (rejectVoice && hasTonalDomPeak) {
-      if (isMonophonicOrOctave && this.prevDomFreq > 80) {
+      if (domNearHeldPiano) {
+        this.domGlideCount = Math.max(0, this.domGlideCount - 1);
+        this.prevDomSigned = 0;
+      } else if (isMonophonicOrOctave && this.prevDomFreq > 80) {
         const domSigned = 1200 * Math.log2(frame.dominantPeakFreq / this.prevDomFreq);
         const domDrift = Math.abs(domSigned);
         const sameDomDir = this.prevDomSigned * domSigned > 0;
@@ -1147,87 +1379,293 @@ export class PolyphonicPianoTracker {
 
     const voiceActive = rejectVoice && nowMs <= this.speechCooldownUntil;
 
-    const detectedByMidi = new Map<number, DetectedNote>();
-    for (const n of frame.notes) {
-      detectedByMidi.set(n.midi, n);
-    }
+    // Pass 1: Update time-aware smoothed energy/bg/fundamental/upper envelopes & compute
+    // 55–65ms fast-rise ratios across all 61 notes before Pass 2 (eliminates loop-order asymmetry
+    // between lower bass parents and upper harmonic partners).
+    const alphaUp = 1 - Math.exp(-dtMs / 10);
+    const alphaDown = 1 - Math.exp(-dtMs / 16);
+    const alphaBg = 1 - Math.exp(-dtMs / 22);
+    const alphaBaseBgDown = 1 - Math.exp(-dtMs / 55);
+    const alphaBaseBgUp = 1 - Math.exp(-dtMs / 650);
+    const recentPeakDecay = Math.exp(-dtMs / 1080);
+    const preDipDecay = Math.exp(-dtMs / 1900);
+    const alphaPreDipUp = 1 - Math.exp(-dtMs / 45);
+    const bgArr = frame.noteBgEnergies;
+    const fundArr = frame.noteFundEnergies;
+    const upperArr = frame.noteUpperEnergies;
+    const fallbackBg = Math.max(1e-7, frame.rmsWin * 0.002);
+    const histLen = Math.min(this.histCount, TRACKER_HIST_LEN);
 
-    let anyHeldPiano = false;
-    for (let i = 0; i < NUM_NOTES; i++) {
-      if (this.isHeld[i] === 1) {
-        anyHeldPiano = true;
+    let bgElevatedCount = 0;
+    let hasNewForeignNote = false;
+    for (const n of frame.notes) {
+      const ni = n.midi - PIANO_MIN_MIDI;
+      if (ni >= 0 && ni < NUM_NOTES && this.isHeld[ni] === 0 && (n.peakSnr ?? 0) >= 6) {
+        hasNewForeignNote = true;
         break;
       }
     }
+
+    for (let idx = 0; idx < NUM_NOTES; idx++) {
+      const rawE = frame.noteEnergies[idx];
+      const rawBg = bgArr ? bgArr[idx] : fallbackBg;
+      const rawFund = fundArr ? fundArr[idx] : rawE;
+      const rawUpper = upperArr ? upperArr[idx] : rawE;
+
+      const prevSmE = this.smoothE[idx];
+      const smE = prevSmE + (rawE >= prevSmE ? alphaUp : alphaDown) * (rawE - prevSmE);
+      this.smoothE[idx] = smE;
+
+      const prevSmFund = this.smoothFundE[idx];
+      const smFund = prevSmFund + (rawFund >= prevSmFund ? alphaUp : alphaDown) * (rawFund - prevSmFund);
+      this.smoothFundE[idx] = smFund;
+
+      const prevSmUpper = this.smoothUpperE[idx];
+      const smUpper =
+        prevSmUpper + (rawUpper >= prevSmUpper ? alphaUp : alphaDown) * (rawUpper - prevSmUpper);
+      this.smoothUpperE[idx] = smUpper;
+
+      const prevSmBg = this.smoothBgE[idx];
+      const smBg = prevSmBg === 0 ? rawBg : prevSmBg + alphaBg * (rawBg - prevSmBg);
+      this.smoothBgE[idx] = smBg;
+
+      const prevBaseBg = this.baselineBgE[idx];
+      let baseBg: number;
+      if (prevBaseBg === 0) {
+        baseBg = rawBg;
+      } else if (smBg < prevBaseBg) {
+        baseBg = prevBaseBg + alphaBaseBgDown * (smBg - prevBaseBg);
+      } else {
+        baseBg = prevBaseBg + alphaBaseBgUp * (smBg - prevBaseBg);
+      }
+      this.baselineBgE[idx] = baseBg;
+
+      if (baseBg > 0 && smBg > Math.max(baseBg * 1.65, 1e-6)) {
+        bgElevatedCount++;
+      }
+
+      // Slowly decaying recent energy envelope (~0.75s half-life, time-aware)
+      this.recentPeakEnergy[idx] *= recentPeakDecay;
+      this.prevRecentPeakArr[idx] = this.recentPeakEnergy[idx];
+      if (smE > this.recentPeakEnergy[idx]) {
+        this.recentPeakEnergy[idx] = smE;
+      }
+
+      // Maintain pre-dip sustain trajectory while held (paused during room noise bursts)
+      if (this.isHeld[idx] === 1) {
+        this.preDipSustainE[idx] *= preDipDecay;
+        this.preDipFundE[idx] *= preDipDecay;
+        const notInBgSpike = baseBg <= 0 || smBg <= baseBg * 1.45;
+        if (notInBgSpike) {
+          if (smE > this.preDipSustainE[idx]) {
+            this.preDipSustainE[idx] += alphaPreDipUp * (smE - this.preDipSustainE[idx]);
+          }
+          if (smFund > this.preDipFundE[idx]) {
+            this.preDipFundE[idx] += alphaPreDipUp * (smFund - this.preDipFundE[idx]);
+          }
+        }
+      }
+
+      // Scan circular history buffer for 35ms, fast (14..68ms), and broader (14..115ms) pre-attack troughs
+      const baseOff = idx * TRACKER_HIST_LEN;
+      let min35 = prevSmE;
+      let has35 = false;
+      let min55 = prevSmE;
+      let has55 = false;
+      let min100 = prevSmE;
+      let has100 = false;
+      let minFund65 = prevSmFund;
+      let hasFund65 = false;
+      let minUpper65 = prevSmUpper;
+      let hasUpper65 = false;
+
+      for (let h = 0; h < histLen; h++) {
+        const age = nowMs - this.histTime[h];
+        if (age < 13 || age > 115) continue;
+        const he = this.histE[baseOff + h];
+        if (!has100 || he < min100) {
+          min100 = he;
+          has100 = true;
+        }
+        if (age <= 68) {
+          if (age <= 38 && (!has35 || he < min35)) {
+            min35 = he;
+            has35 = true;
+          }
+          if (!has55 || he < min55) {
+            min55 = he;
+            has55 = true;
+          }
+          const hf = this.histFund[baseOff + h];
+          if (!hasFund65 || hf < minFund65) {
+            minFund65 = hf;
+            hasFund65 = true;
+          }
+          const hu = this.histUpper[baseOff + h];
+          if (!hasUpper65 || hu < minUpper65) {
+            minUpper65 = hu;
+            hasUpper65 = true;
+          }
+        }
+      }
+
+      const bgRef = Math.max(1e-7, smBg * 0.65, baseBg * 0.65);
+      this.bgRefArr[idx] = bgRef;
+      this.localMin55[idx] = min55;
+      const fastR = (smE + bgRef) / (min55 + bgRef);
+      this.fastRiseE[idx] = fastR;
+      this.fastRise35[idx] = (smE + bgRef) / (min35 + bgRef);
+      this.rise100E[idx] = (smE + bgRef) / (min100 + bgRef);
+      this.fastRiseFund[idx] = (smFund + bgRef * 0.45) / (minFund65 + bgRef * 0.45);
+      this.fastRiseUpper[idx] = (smUpper + bgRef * 0.55) / (minUpper65 + bgRef * 0.55);
+    }
+
+    // Only arm noise-burst masking guard on genuinely BROADBAND noise bursts (>= 18 of 61 notes
+    // experiencing elevated bg with NO clean tonal piano key sounding) — NEVER when an adjacent
+    // piano key (e.g. D4 next to C4 in fast alternating melodies) lifts local sidelobes!
+    let hasStrongTonalNote = false;
+    for (const n of frame.notes) {
+      if ((n.peakSnr ?? 0) >= 12) {
+        hasStrongTonalNote = true;
+        break;
+      }
+    }
+    const isBroadbandBurst = bgElevatedCount >= 18 && !hasNewForeignNote && !hasStrongTonalNote;
+    for (let idx = 0; idx < NUM_NOTES; idx++) {
+      const baseBg = this.baselineBgE[idx];
+      const smBg = this.smoothBgE[idx];
+      const smE = this.smoothE[idx];
+      if (
+        isBroadbandBurst &&
+        this.isHeld[idx] === 1 &&
+        baseBg > 0 &&
+        smBg > Math.max(baseBg * 1.85, 1e-6) &&
+        this.fastRiseE[idx] < 1.15 &&
+        smE < smBg * 3.8 &&
+        smE < this.preDipSustainE[idx] * 0.72
+      ) {
+        this.bgSpikeMs[idx] += dtMs;
+        if (this.bgSpikeMs[idx] >= 42) {
+          this.bgBurstUntil[idx] = Math.max(this.bgBurstUntil[idx], nowMs + 420);
+        }
+      } else {
+        this.bgSpikeMs[idx] = 0;
+      }
+    }
+
+    // Commit current frame smoothed values into circular history buffer
+    const wSlot = this.histWriteIdx;
+    this.histTime[wSlot] = nowMs;
+    for (let idx = 0; idx < NUM_NOTES; idx++) {
+      const baseOff = idx * TRACKER_HIST_LEN;
+      this.histE[baseOff + wSlot] = this.smoothE[idx];
+      this.histFund[baseOff + wSlot] = this.smoothFundE[idx];
+      this.histUpper[baseOff + wSlot] = this.smoothUpperE[idx];
+    }
+    this.histWriteIdx = (wSlot + 1) % TRACKER_HIST_LEN;
+    if (this.histCount < TRACKER_HIST_LEN) this.histCount++;
 
     const activeMidis: number[] = [];
     const triggeredMidis: number[] = [];
     let anyOnset = false;
 
+    // Pass 2: Pitch-lock, overtone shadow guard, rise-sharpness re-attack, and time-aware release
     for (let idx = 0; idx < NUM_NOTES; idx++) {
       const midi = PIANO_MIN_MIDI + idx;
-      const energy = frame.noteEnergies[idx];
-      const prev = this.prevEnergy[idx];
+      const rawEnergy = frame.noteEnergies[idx];
+      const smE = this.smoothE[idx];
+      const bgRef = this.bgRefArr[idx];
+      const smBg = this.smoothBgE[idx];
+      const fastRise = this.fastRiseE[idx];
+      const rise100 = this.rise100E[idx];
+      const fastFund = this.fastRiseFund[idx];
+      const fastUpper = this.fastRiseUpper[idx];
+      const locMin55 = this.localMin55[idx];
+      const prevRecentPeak = this.prevRecentPeakArr[idx];
       const det = frame.rms >= minRms ? detectedByMidi.get(midi) : undefined;
       const isPresent = det !== undefined;
 
-      // Slowly decaying recent energy envelope (~0.75s half-life) so noisy fluctuations on a
-      // decaying overtone stay well below their own initial envelope and never latch freshAttack!
-      this.recentPeakEnergy[idx] *= 0.985;
-      const prevRecentPeak = this.recentPeakEnergy[idx];
-      if (energy > this.recentPeakEnergy[idx]) {
-        this.recentPeakEnergy[idx] = energy;
-      }
-
-      // Track lowest energy reached while released so a decaying sustain tail popping briefly
-      // back into frame.notes never falsely re-triggers as a second strike!
-      if (this.isHeld[idx] === 0 && this.lastReleasePeak[idx] > 0) {
-        if (energy < this.minSinceRelease[idx]) {
-          this.minSinceRelease[idx] = energy;
-        }
-      }
-
       const lowerOctIdx = idx - 12;
       const lowerFifthIdx = idx - 19;
+      const lowerTwoOctIdx = idx - 24;
+      const lowerP5Idx = idx - 7;
       const lowerOctDet = lowerOctIdx >= 0 ? detectedByMidi.get(midi - 12) : undefined;
       const lowerFifthDet = lowerFifthIdx >= 0 ? detectedByMidi.get(midi - 19) : undefined;
-      const lowerOctEnergyRising =
-        lowerOctIdx >= 0 &&
-        frame.noteEnergies[lowerOctIdx] > 0 &&
-        (this.prevEnergy[lowerOctIdx] === 0 ||
-          frame.noteEnergies[lowerOctIdx] > this.prevEnergy[lowerOctIdx] * 1.15);
-      const lowerFifthEnergyRising =
-        lowerFifthIdx >= 0 &&
-        frame.noteEnergies[lowerFifthIdx] > 0 &&
-        (this.prevEnergy[lowerFifthIdx] === 0 ||
-          frame.noteEnergies[lowerFifthIdx] > this.prevEnergy[lowerFifthIdx] * 1.15);
+
+      // Check whether an ACTUAL detected or held lower octave/twelfth parent is genuinely attacking
+      // on its own fundamental (prevents non-existent subharmonics & RH C4/G4 bleed from self-blocking!)
+      const isLowerParentFundRising = (pIdx: number): boolean => {
+        if (pIdx < 0) return false;
+        const pMidi = PIANO_MIN_MIDI + pIdx;
+        if (this.isHeld[pIdx] !== 1 && !detectedByMidi.has(pMidi)) return false;
+        const pBg = this.bgRefArr[pIdx];
+        const hasRealFund = this.smoothFundE[pIdx] > pBg * 0.25;
+        if (hasRealFund) {
+          return this.fastRiseFund[pIdx] >= 1.45 && this.smoothFundE[pIdx] > pBg * 0.6;
+        }
+        return this.fastRiseE[pIdx] >= 1.45 && this.smoothE[pIdx] > pBg * 0.6;
+      };
+
+      const lowerOctEnergyRising = isLowerParentFundRising(lowerOctIdx);
+      const lowerFifthEnergyRising = isLowerParentFundRising(lowerFifthIdx);
 
       // Genuine simultaneous octave (M+12) or twelfth (M+19) chord partner: BOTH notes must retain
-      // healthy fundamentals (fundRatio >= 0.25 / 0.30) AND upper note >= 2 clean harmonics AND
-      // arrive alongside a fresh lower note (blocks both A3 chord-decay ghosts AND dom-3rd M60->79)!
-      const detFundOk = (det?.fundRatio ?? 1) >= 0.25 && (det?.cleanHarmonics ?? 2) >= 2;
+      // healthy fundamentals AND upper note >= 2 clean harmonics AND arrive alongside a fresh lower note.
+      const detFundOk = (det?.fundRatio ?? 1) >= 0.28 && (det?.cleanHarmonics ?? 2) >= 2;
       const lowerOctFresh =
         lowerOctIdx >= 0 &&
-        (this.isHeld[lowerOctIdx] === 0 || nowMs - this.lastTriggerTime[lowerOctIdx] < 180);
+        (this.isHeld[lowerOctIdx] === 0 || nowMs - this.lastTriggerTime[lowerOctIdx] < 160);
       const lowerFifthFresh =
         lowerFifthIdx >= 0 &&
-        (this.isHeld[lowerFifthIdx] === 0 || nowMs - this.lastTriggerTime[lowerFifthIdx] < 180);
+        (this.isHeld[lowerFifthIdx] === 0 || nowMs - this.lastTriggerTime[lowerFifthIdx] < 160);
       const isSimultaneousStrongPartner =
         det !== undefined &&
         detFundOk &&
         ((lowerOctDet !== undefined &&
-          (lowerOctDet.fundRatio ?? 0) >= 0.3 &&
+          (lowerOctDet.fundRatio ?? 0) >= 0.42 &&
           lowerOctFresh &&
           det.score >= lowerOctDet.score * 0.38) ||
           (lowerFifthDet !== undefined &&
-            (lowerFifthDet.fundRatio ?? 0) >= 0.3 &&
+            (lowerFifthDet.fundRatio ?? 0) >= 0.42 &&
             lowerFifthFresh &&
             det.score >= lowerFifthDet.score * 0.38));
 
-      // Latch a genuine fresh onset energy surge on non-held notes (happens on Frames 1-2 BEFORE
-      // pitchLocked becomes true on Frame 3-4!) so sequential octave (C4->C5) and twelfth (C3->G4)
-      // jumps trigger cleanly while noisy bounces on a decaying 3rd harmonic do NOT latch!
-      if (this.isHeld[idx] === 0 && energy > 0) {
+      // Long-sustain overtone shadow: if a lower harmonic parent (M-12, M-19, M-24) is held or
+      // recently active while `idx` ALREADY carries continuous overtone energy, keep `idx` marked
+      // as an overtone shadow so parent decay/blink never falsely triggers `idx`!
+      const anyHarmonicParentHeldOrRecent =
+        (lowerOctIdx >= 0 &&
+          (this.isHeld[lowerOctIdx] === 1 ||
+            this.candidateFrames[lowerOctIdx] >= 2 ||
+            nowMs - this.lastActiveTime[lowerOctIdx] < 320)) ||
+        (lowerFifthIdx >= 0 &&
+          (this.isHeld[lowerFifthIdx] === 1 ||
+            this.candidateFrames[lowerFifthIdx] >= 2 ||
+            nowMs - this.lastActiveTime[lowerFifthIdx] < 320)) ||
+        (lowerTwoOctIdx >= 0 &&
+          (this.isHeld[lowerTwoOctIdx] === 1 || nowMs - this.lastActiveTime[lowerTwoOctIdx] < 320));
+
+      if (this.isHeld[idx] === 0) {
+        if (anyHarmonicParentHeldOrRecent && smE > smBg * 0.65) {
+          this.overtoneShadowUntil[idx] = Math.max(this.overtoneShadowUntil[idx], nowMs + 1650);
+          if (nowMs > this.freshAttackUntil[idx] && smE > this.shadowPeakE[idx]) {
+            this.shadowPeakE[idx] = smE;
+          }
+        } else if (smE <= smBg * 0.35 && this.overtoneShadowUntil[idx] > nowMs + 160) {
+          // Energy genuinely died out to silence -> clear shadow quickly for clean next note
+          this.overtoneShadowUntil[idx] = nowMs + 160;
+          this.shadowPeakE[idx] = 0;
+        } else if (nowMs > this.overtoneShadowUntil[idx]) {
+          this.shadowPeakE[idx] = 0;
+        }
+      }
+
+      // Latch a genuine sharp independent onset surge on non-held notes (using cliff-free smoothE!)
+      // ONLY when a lower harmonic parent already exists (or shadowed), so sequential octave (C4->C5),
+      // twelfth (C3->G4), and RH repeats over held LH bass (C3+C4x3) trigger cleanly while premature
+      // dominant-3rd attack frames (notes=[]) and unison-beating / loop-bumping overtones NEVER latch!
+      const shadowed = nowMs <= this.overtoneShadowUntil[idx];
+      if (this.isHeld[idx] === 0 && smE > 0 && (anyHarmonicParentHeldOrRecent || shadowed)) {
         const lowerParentAttacking =
           lowerOctEnergyRising ||
           lowerFifthEnergyRising ||
@@ -1236,48 +1674,183 @@ export class PolyphonicPianoTracker {
               (this.candidateFrames[lowerOctIdx] > 0 && this.candidateFrames[lowerOctIdx] <= 4))) ||
           (lowerFifthIdx >= 0 &&
             (nowMs - this.lastTriggerTime[lowerFifthIdx] < 110 ||
-              (this.candidateFrames[lowerFifthIdx] > 0 && this.candidateFrames[lowerFifthIdx] <= 4)));
-        const exceedsDecayEnvelope = prevRecentPeak <= 0 || energy >= prevRecentPeak * 0.92;
+              (this.candidateFrames[lowerFifthIdx] > 0 && this.candidateFrames[lowerFifthIdx] <= 8)));
+        const minIndepRise = shadowed ? 2.15 : 1.68;
+        const minEnvRatio = shadowed ? 0.86 : 0.65;
+        const envRef = shadowed
+          ? Math.max(prevRecentPeak, this.shadowPeakE[idx] * 0.9)
+          : prevRecentPeak;
+        const exceedsDecayEnvelope = envRef <= 0 || smE >= envRef * minEnvRatio;
         const surgedIndependently =
-          prev > 0 && energy > prev * 1.45 && exceedsDecayEnvelope && !lowerParentAttacking;
+          fastRise >= minIndepRise &&
+          smE - locMin55 >= bgRef * (shadowed ? 1.4 : 0.9) &&
+          exceedsDecayEnvelope &&
+          !lowerParentAttacking;
         if (surgedIndependently) {
           this.freshAttackUntil[idx] = Math.max(this.freshAttackUntil[idx], nowMs + 240);
         }
       }
 
+      const lowerFifthDominates =
+        lowerFifthIdx >= 0 &&
+        (smE < this.smoothE[lowerFifthIdx] * 0.72 ||
+          (lowerFifthDet !== undefined &&
+            det !== undefined &&
+            det.score < lowerFifthDet.score * 0.78) ||
+          (det !== undefined &&
+            (det.cleanHarmonics ?? 2) <= 1 &&
+            this.candidateFrames[lowerFifthIdx] > 0 &&
+            this.candidateFrames[lowerFifthIdx] <= 9));
       const lowerOctJustSurged =
         !isSimultaneousStrongPartner &&
         ((lowerOctIdx >= 0 &&
           (nowMs - this.lastTriggerTime[lowerOctIdx] < 140 ||
             (lowerOctDet !== undefined && lowerOctEnergyRising))) ||
-          (lowerFifthIdx >= 0 &&
-            energy < frame.noteEnergies[lowerFifthIdx] * 0.7 &&
+          (lowerFifthDominates &&
             (nowMs - this.lastTriggerTime[lowerFifthIdx] < 140 ||
               (lowerFifthDet !== undefined && lowerFifthEnergyRising))));
 
+      // Held-key re-attack detection (time-aware, noise-floored, rise-sharpness gated!)
       if (this.isHeld[idx] === 1) {
+        if (this.smoothFundE[idx] > this.peakFundSinceTrigger[idx]) {
+          this.peakFundSinceTrigger[idx] = this.smoothFundE[idx];
+        }
         if (this.hasDippedAfterPeak[idx] === 0) {
-          if (energy >= this.peakSinceTrigger[idx]) {
-            this.peakSinceTrigger[idx] = energy;
-          } else if (energy < this.peakSinceTrigger[idx] * 0.78) {
-            this.hasDippedAfterPeak[idx] = 1;
-            this.minAfterPeak[idx] = energy;
+          if (smE >= this.peakSinceTrigger[idx]) {
+            this.peakSinceTrigger[idx] = smE;
+            this.dipMs[idx] = 0;
+          } else if (smE < this.peakSinceTrigger[idx] * 0.78) {
+            this.dipMs[idx] += dtMs;
+            if (this.dipMs[idx] >= 28) {
+              this.hasDippedAfterPeak[idx] = 1;
+              this.minAfterPeak[idx] = smE;
+              this.reattackConfirmMs[idx] = 0;
+            }
+          } else {
+            this.dipMs[idx] = 0;
           }
         } else {
-          if (energy < this.minAfterPeak[idx] || this.minAfterPeak[idx] === 0) {
-            this.minAfterPeak[idx] = energy;
+          // NEVER overwrite minAfterPeak when it hits 0 (fixes detached-repeat swallowing!)
+          if (smE < this.minAfterPeak[idx]) {
+            this.minAfterPeak[idx] = smE;
           }
+
+          // Polyphonic upper-harmonic bleed guard: ONLY engage when an upper partner (M+7/12/19/24)
+          // is actually detected or just triggered — NEVER on a monophonic note's own overtones!
+          // (M+7's h2 = 3*f0(M) = M's h3, so RH G4 over held LH C4 surges C4's upper harmonics!)
+          let upperPartnerBleed = false;
+          for (const upOff of [7, 12, 19, 24]) {
+            const uIdx = idx + upOff;
+            if (uIdx >= NUM_NOTES) continue;
+            const uDetected = detectedByMidi.has(midi + upOff);
+            const uAttacking =
+              nowMs - this.lastTriggerTime[uIdx] < 110 ||
+              (uDetected && (this.isHeld[uIdx] === 0 || this.fastRiseE[uIdx] >= 1.55));
+            if (uAttacking) {
+              upperPartnerBleed = true;
+              break;
+            }
+          }
+          const fundSurgeOk =
+            !upperPartnerBleed ||
+            this.preDipFundE[idx] <= bgRef * 0.25 ||
+            fastFund >= 1.52;
+
+          // Decaying-fundamental guard: if the initial strike had a strong fundamental (h1) that
+          // has since decayed away (< 35% of peakFund) and h1 is NOT rising on this beat crest
+          // (fastFund < 1.18), an h2/h3-only unison+loop swell (e.g. C6 at 4.2 Hz beating) is
+          // NOT a fresh hammer strike! (For detached returns, only gate after >=650ms so noisy
+          // bass detached repeats at 180-250ms are never affected.)
+          const holdElapsed = nowMs - this.lastTriggerTime[idx];
+          const deadFundNow =
+            this.peakFundSinceTrigger[idx] > bgRef * 1.5 &&
+            this.smoothFundE[idx] < this.peakFundSinceTrigger[idx] * 0.65 &&
+            fastFund < 1.28;
+
+          // Noise-burst masking guard: if broadband bg spiked while note was masked and energy merely resumes decayed sustain
+          const inBgBurstRecovery =
+            nowMs <= this.bgBurstUntil[idx] && smE <= this.preDipSustainE[idx] * 1.18;
+
+          // Multi-harmonic upper-partial confirmation: rejects single-partial h1 beating (e.g. G2=98Hz
+          // beating against 100Hz AC mains hum where h2..h6 stay completely flat at ~1.0x!)
+          const hasAudibleUpper = this.smoothUpperE[idx] > bgRef * 0.45;
+          const upperMovesWithStrike = !hasAudibleUpper || fastUpper >= 1.26;
+
+          // Regime A: Detached / deep-trough return while still held (brief 40–140ms key lift)
+          const minA = this.minAfterPeak[idx];
           const detSnr = det?.peakSnr ?? 20;
-          const strictReattack = detSnr < 22 || voiceActive;
-          const minSurgeMult = strictReattack ? 2.4 : 1.58;
-          const prevSurgeMult = strictReattack ? 2.15 : 1.52;
-          const surgedAfterDip =
+          const deepTrough = minA < Math.max(this.peakSinceTrigger[idx] * 0.24, bgRef * 1.15);
+          const detachedRiseOk =
+            detSnr >= 10
+              ? (rise100 >= 2.05 || fastRise >= 1.85) && smE >= minA + bgRef * 1.15
+              : (rise100 >= 2.35 || fastRise >= 2.2) && smE >= minA + bgRef * 2.2;
+          const detachedReturn =
+            !(holdElapsed >= 650 && deadFundNow) &&
+            deepTrough &&
+            upperMovesWithStrike &&
+            detachedRiseOk &&
+            (smE + bgRef) / (minA + bgRef) >= (detSnr >= 10 ? 2.1 : 2.5);
+
+          // Regime B: Sharp legato / overlap re-strike (35–50% overlap & loud->soft legato)
+          // Strictly gated on 50–68ms fast rise + sustain floor so comb-notch chorus & unison
+          // valleys well below sustain never trip!
+          const noisyPenalty = detSnr < 9 ? 0.55 : detSnr < 14 ? 0.28 : 0;
+          const longHoldChorusFloor =
+            holdElapsed < 900 || smE >= this.peakSinceTrigger[idx] * 0.44 || detachedReturn;
+          const totalLegatoRise =
+            !deadFundNow &&
+            longHoldChorusFloor &&
+            upperMovesWithStrike &&
+            fastRise >= 1.52 + noisyPenalty &&
+            (smE + bgRef) / (minA + bgRef) >= 1.52 + noisyPenalty &&
+            smE - locMin55 >= bgRef * 1.2;
+          const phaseCompFloor = this.peakSinceTrigger[idx] * 0.44;
+          const phaseCompLegatoRise =
+            !deadFundNow &&
+            holdElapsed < 950 &&
+            detSnr >= 16 &&
+            smE >= phaseCompFloor &&
+            (fastUpper >= 1.75 || (fastFund >= 1.78 && upperMovesWithStrike)) &&
+            fastRise >= 1.38 &&
+            (smE + bgRef) / (minA + bgRef) >= 1.38 &&
+            smE - locMin55 >= bgRef * 1.05;
+
+          const surgeActive =
             !lowerOctJustSurged &&
-            energy > 0 &&
-            ((this.minAfterPeak[idx] > 0 && energy > this.minAfterPeak[idx] * minSurgeMult) ||
-              (prev > 0 && energy > prev * prevSurgeMult));
-          if (surgedAfterDip) {
-            this.pendingReattackUntil[idx] = Math.max(this.pendingReattackUntil[idx], nowMs + 160);
+            !inBgBurstRecovery &&
+            fundSurgeOk &&
+            smE > 0 &&
+            (detachedReturn || totalLegatoRise || phaseCompLegatoRise);
+
+          if (surgeActive) {
+            this.reattackConfirmMs[idx] += dtMs;
+            if (this.fastRise35[idx] > this.peakFast35InSurge[idx]) {
+              this.peakFast35InSurge[idx] = this.fastRise35[idx];
+            }
+            const sharp35Ok = detachedReturn || this.peakFast35InSurge[idx] >= 1.32;
+            if (this.reattackConfirmMs[idx] >= 24 && sharp35Ok) {
+              const latchMs = detachedReturn ? 155 : 130;
+              this.pendingReattackUntil[idx] = Math.max(
+                this.pendingReattackUntil[idx],
+                nowMs + latchMs
+              );
+              if (smE > this.pendingPeakE[idx]) {
+                this.pendingPeakE[idx] = smE;
+              }
+            }
+          } else {
+            this.reattackConfirmMs[idx] = 0;
+            this.peakFast35InSurge[idx] = 0;
+            // Invalidate stale pendingReattackUntil if a transient speech spike already collapsed
+            // back down below its latched peak or back into the held sustain tail!
+            if (
+              nowMs <= this.pendingReattackUntil[idx] &&
+              (smE < this.pendingPeakE[idx] * 0.78 ||
+                (fastRise < 1.15 && smE < this.preDipSustainE[idx] * 0.92))
+            ) {
+              this.pendingReattackUntil[idx] = -10000;
+              this.pendingPeakE[idx] = 0;
+            }
           }
         }
       }
@@ -1285,6 +1858,9 @@ export class PolyphonicPianoTracker {
       if (isPresent) {
         this.candidateFrames[idx] = Math.min(255, this.candidateFrames[idx] + 1);
         this.lastActiveTime[idx] = nowMs;
+        if (smE > 0) {
+          this.preDropoutE[idx] = smE;
+        }
 
         // 2. Dual-Lock Crystal Pitch-Lock Verification:
         // - Path A (Fast Strict Crystal Lock): tight 1.2c/1.55c bounds -> triggers clean/moderate
@@ -1346,8 +1922,11 @@ export class PolyphonicPianoTracker {
           } else {
             this.stablePitchFrames[idx] = 1;
             this.maxRunD1[idx] = 0;
+            // Only arm speechCooldown on NON-HELD notes so legato phase-splice re-strikes
+            // on already-held piano keys NEVER poison speech rejection!
             const isCleanGlide =
               rejectVoice &&
+              this.isHeld[idx] === 0 &&
               inSpeechBand &&
               isMonophonicOrOctave &&
               ((coherentTwoStepGlide && Math.abs(prevSD1 + signedD1) <= 85) ||
@@ -1379,7 +1958,7 @@ export class PolyphonicPianoTracker {
         let isTriggerReady = false;
 
         if (!rejectVoice) {
-          const isConfidentAttack = det.confidence >= 0.66 && energy > 0;
+          const isConfidentAttack = det.confidence >= 0.66 && rawEnergy > 0;
           isVisuallyReady =
             this.isHeld[idx] === 1 ||
             det.confidence >= 0.56 ||
@@ -1394,14 +1973,18 @@ export class PolyphonicPianoTracker {
             d1Now <= 1.4 &&
             det.harmonicSpreadCents <= 6.0 &&
             !isMonophonicOrOctave;
-          const highNoteNoiseGuard = !inSpeechBand && peakSnr < 8.5 ? 1 : 0;
+          const highNoteNoiseGuard =
+            !inSpeechBand ? (midi >= 80 && peakSnr < 7.5 ? 2 : peakSnr < 9.0 ? 1 : 0) : 0;
 
           let strictLocked = false;
           if (!inSpeechBand || fastChordPartner) {
             strictLocked =
               this.stablePitchFrames[idx] >= Math.max(2, requiredFrames) + highNoteNoiseGuard;
-          } else if (voiceActive || noteGlided) {
+          } else if ((voiceActive || noteGlided) && this.isHeld[idx] === 0) {
             strictLocked = this.stablePitchFrames[idx] >= 5;
+          } else if (this.isHeld[idx] === 1 && nowMs <= this.pendingReattackUntil[idx]) {
+            // Re-strike on an already crystal-locked held piano key: only needs 2 stable post-transient frames!
+            strictLocked = this.stablePitchFrames[idx] >= 2;
           } else {
             const razorFast3 =
               this.candidateFrames[idx] === 3 &&
@@ -1413,8 +1996,6 @@ export class PolyphonicPianoTracker {
 
           let zeroMeanLocked = false;
           if (!strictLocked && inSpeechBand && this.anchorFrames[idx] >= 6 && f5 > 0) {
-            // Fast inline median-of-3 helper (eliminates single noisy outlier frames while
-            // preserving ~95% of smooth vocal pitch glides & vibrato contours!)
             const med3 = (a: number, b: number, c: number) =>
               a > b ? (b > c ? b : a > c ? c : a) : a > c ? a : b > c ? c : b;
 
@@ -1441,7 +2022,6 @@ export class PolyphonicPianoTracker {
             );
 
             if (peakSnr >= 26) {
-              // High SNR (loud/normal voice): strict 5.5c zero-mean bound blocks slow-drift male C3!
               if (spanCents <= 5.5 && netDrift <= 1.8 && midArch <= 1.6) {
                 zeroMeanLocked = true;
               }
@@ -1480,9 +2060,6 @@ export class PolyphonicPianoTracker {
                 }
               }
 
-              // Outlier-immune 8-frame (117ms) median-of-3 + trimmed-span zero-mean check for
-              // low-SNR Volume-1 notes under post-filter pink room noise (e.g. C4/E4/G4 at
-              // snr=4..12x where 1-2 outlier frames inflate raw span while medians stay locked!)
               if (!zeroMeanLocked && isLowSnr && this.anchorFrames[idx] >= 8 && f7 > 0) {
                 let min1 = fNow;
                 let min2 = 1e9;
@@ -1535,33 +2112,92 @@ export class PolyphonicPianoTracker {
         }
 
         const lowerOvertoneParentRecent =
-          (lowerOctIdx >= 0 && nowMs - this.lastActiveTime[lowerOctIdx] < 280) ||
-          (lowerFifthIdx >= 0 && nowMs - this.lastActiveTime[lowerFifthIdx] < 280);
+          (lowerOctIdx >= 0 && nowMs - this.lastActiveTime[lowerOctIdx] < 320) ||
+          (lowerFifthIdx >= 0 && nowMs - this.lastActiveTime[lowerFifthIdx] < 320) ||
+          (lowerTwoOctIdx >= 0 && nowMs - this.lastActiveTime[lowerTwoOctIdx] < 320);
+        const inOvertoneShadow = nowMs <= this.overtoneShadowUntil[idx];
+        const isWeakFifthGhost =
+          lowerP5Idx >= 0 &&
+          ((this.isHeld[lowerP5Idx] === 1 && nowMs - this.lastTriggerTime[lowerP5Idx] >= 180) ||
+            (this.isHeld[lowerP5Idx] === 0 && nowMs - this.lastActiveTime[lowerP5Idx] < 1200)) &&
+          (det.fundRatio ?? 1) < 0.12 &&
+          (det.cleanHarmonics ?? 2) <= 2;
+        const upperOctIdx = idx + 12;
+        const upperFifthIdx = idx + 19;
+        const upperOctTriggered =
+          upperOctIdx < NUM_NOTES && this.lastTriggerTime[upperOctIdx] > -5000;
+        const upperOctHeld = upperOctTriggered && this.isHeld[upperOctIdx] === 1;
+        const upperOctRecent =
+          upperOctTriggered &&
+          (upperOctHeld || nowMs - this.lastActiveTime[upperOctIdx] < 2400);
+        const upperTriadHeld =
+          upperOctRecent &&
+          upperFifthIdx < NUM_NOTES &&
+          this.lastTriggerTime[upperFifthIdx] > -5000 &&
+          (this.isHeld[upperFifthIdx] === 1 || nowMs - this.lastActiveTime[upperFifthIdx] < 600);
+        const isSubOctaveGhost =
+          this.isHeld[idx] === 0 &&
+          upperOctRecent &&
+          (upperOctHeld || fastRise < 2.2) &&
+          (((upperTriadHeld || nowMs - this.lastTriggerTime[upperOctIdx] >= 60) &&
+            (det.fundRatio ?? 1) < 0.15) ||
+            (nowMs - this.lastTriggerTime[upperOctIdx] >= 150 &&
+              (det.peakSnr ?? 20) < 11 &&
+              fastRise < 1.85 &&
+              fastFund < 1.85));
         const hasLatchedFreshAttack = nowMs <= this.freshAttackUntil[idx];
         const isDyingOvertone =
-          lowerOvertoneParentRecent &&
-          this.isHeld[idx] === 0 &&
-          !hasLatchedFreshAttack &&
-          !isSimultaneousStrongPartner;
+          isSubOctaveGhost ||
+          (this.isHeld[idx] === 0 &&
+            !hasLatchedFreshAttack &&
+            !isSimultaneousStrongPartner &&
+            (lowerOvertoneParentRecent || inOvertoneShadow || isWeakFifthGhost));
 
         if (isVisuallyReady && !isDyingOvertone) {
           const outMidi = Math.max(21, Math.min(108, midi + transpose));
           activeMidis.push(outMidi);
+          this.absentMs[idx] = 0;
 
           if (isTriggerReady) {
             const elapsed = nowMs - this.lastTriggerTime[idx];
-            // Suppress dying-sustain-tail re-triggers: if a note dropped out briefly during decay
-            // and re-appears within 700ms at <48% of its previous peak without a real energy surge,
-            // resume hold silently instead of firing a duplicate strike!
-            const isDyingTailReturn =
+            const sinceRelease = nowMs - this.lastReleaseTime[idx];
+            const firstEver = this.lastTriggerTime[idx] < -5000;
+
+            // Suppress dying-sustain-tail, broadband noise-burst-dropout, and octave-masked flat
+            // returns across long holds! Uses time since DROPOUT and non-zero pre-dropout energy!
+            const isBurstReturn =
               this.isHeld[idx] === 0 &&
-              elapsed < 700 &&
+              sinceRelease < 1500 &&
+              this.lastReleaseWasBurst[idx] === 1 &&
+              nowMs <= this.bgBurstUntil[idx] + 350 &&
+              smE <= this.preDipSustainE[idx] * 1.05;
+            const isFlatMaskedReturn =
+              this.isHeld[idx] === 0 &&
+              sinceRelease < 1500 &&
+              this.lastReleaseEnergy[idx] > 0 &&
+              smE <= this.lastReleaseEnergy[idx] * 1.22 &&
+              fastRise < 1.32 &&
+              rise100 < 1.42;
+            const isDeepTail =
               this.lastReleasePeak[idx] > 0 &&
-              energy < this.lastReleasePeak[idx] * 0.48 &&
-              energy < Math.max(this.minSinceRelease[idx], 1e-9) * 1.55;
+              smE < this.lastReleasePeak[idx] * 0.35 &&
+              smE <= this.lastReleaseEnergy[idx] * 1.35;
+            const isTailSputter =
+              this.isHeld[idx] === 0 &&
+              sinceRelease < 1500 &&
+              this.lastReleasePeak[idx] > 0 &&
+              smE < this.lastReleasePeak[idx] * 0.45 &&
+              smE <= Math.max(this.lastReleaseEnergy[idx] * 1.35, smBg * 3.2) &&
+              fastRise < (isDeepTail ? 2.15 : 2.0) &&
+              rise100 < (isDeepTail ? 2.8 : 2.2);
+            const isDyingTailReturn = isBurstReturn || isFlatMaskedReturn || isTailSputter;
 
             const wasReleased =
-              this.isHeld[idx] === 0 && energy > 0 && !lowerOctJustSurged && !isDyingTailReturn;
+              this.isHeld[idx] === 0 &&
+              rawEnergy > 0 &&
+              (firstEver || elapsed >= refractoryMs) &&
+              !lowerOctJustSurged &&
+              !isDyingTailReturn;
             const hasReattack =
               this.isHeld[idx] === 1 &&
               this.hasDippedAfterPeak[idx] === 1 &&
@@ -1572,31 +2208,51 @@ export class PolyphonicPianoTracker {
 
             if (wasReleased || hasReattack) {
               this.isHeld[idx] = 1;
-              this.absentFrames[idx] = 0;
+              this.absentMs[idx] = 0;
               this.lastTriggerTime[idx] = nowMs;
-              this.peakSinceTrigger[idx] = energy;
-              this.minAfterPeak[idx] = 0;
+              this.peakSinceTrigger[idx] = smE;
+              this.peakFundSinceTrigger[idx] = this.smoothFundE[idx];
+              this.minAfterPeak[idx] = smE;
               this.hasDippedAfterPeak[idx] = 0;
-              this.pendingReattackUntil[idx] = 0;
+              this.dipMs[idx] = 0;
+              this.reattackConfirmMs[idx] = 0;
+              this.peakFast35InSurge[idx] = 0;
+              this.preDipSustainE[idx] = smE;
+              this.preDipFundE[idx] = this.smoothFundE[idx];
+              this.pendingReattackUntil[idx] = -10000;
+              this.pendingPeakE[idx] = 0;
               this.freshAttackUntil[idx] = -10000;
+              this.overtoneShadowUntil[idx] = -10000;
+              this.shadowPeakE[idx] = 0;
               this.lastReleasePeak[idx] = 0;
-              this.minSinceRelease[idx] = 0;
+              this.lastReleaseEnergy[idx] = 0;
+              this.lastReleaseWasBurst[idx] = 0;
+              // Clear any premature freshAttack latched on upper overtones during this note's own attack
+              for (const upOff of [12, 19, 24]) {
+                const uIdx = idx + upOff;
+                if (uIdx < NUM_NOTES && this.isHeld[uIdx] === 0) {
+                  this.freshAttackUntil[uIdx] = -10000;
+                }
+              }
               triggeredMidis.push(outMidi);
               anyOnset = true;
             } else if (isDyingTailReturn) {
               this.isHeld[idx] = 1;
-              this.absentFrames[idx] = 0;
+              this.absentMs[idx] = 0;
               this.hasDippedAfterPeak[idx] = 1;
-              this.minAfterPeak[idx] = Math.min(energy, this.minSinceRelease[idx] || energy);
-            } else {
-              this.absentFrames[idx] = 0;
+              this.peakSinceTrigger[idx] = this.lastReleasePeak[idx] || smE;
+              this.minAfterPeak[idx] = smE;
+              this.reattackConfirmMs[idx] = 0;
+              this.peakFast35InSurge[idx] = 0;
+              this.pendingReattackUntil[idx] = -10000;
+              this.pendingPeakE[idx] = 0;
             }
           }
         }
       } else {
         this.candidateFrames[idx] = Math.max(0, this.candidateFrames[idx] - 1);
-        this.absentFrames[idx] = Math.min(999, this.absentFrames[idx] + 1);
-        if (this.absentFrames[idx] >= 3) {
+        this.absentMs[idx] = Math.min(9999, this.absentMs[idx] + dtMs);
+        if (this.absentMs[idx] >= 45) {
           this.stablePitchFrames[idx] = 0;
           this.anchorFrames[idx] = 0;
           this.maxRunD1[idx] = 0;
@@ -1609,20 +2265,30 @@ export class PolyphonicPianoTracker {
           this.prevFreq7[idx] = 0;
           this.prevSignedD1[idx] = 0;
         }
-        if (this.absentFrames[idx] >= 6) {
+        const cleanKeyUp =
+          this.absentMs[idx] >= 75 &&
+          smE < Math.max(this.peakSinceTrigger[idx] * 0.14, smBg * 1.2);
+        if (this.absentMs[idx] >= 150 || cleanKeyUp) {
           if (this.isHeld[idx] === 1) {
+            this.lastReleaseTime[idx] = nowMs;
             this.lastReleasePeak[idx] = this.peakSinceTrigger[idx];
-            this.minSinceRelease[idx] = energy;
+            this.lastReleaseEnergy[idx] = Math.max(this.preDropoutE[idx], smE);
+            this.lastReleaseWasBurst[idx] = nowMs <= this.bgBurstUntil[idx] ? 1 : 0;
           }
           this.isHeld[idx] = 0;
           this.peakSinceTrigger[idx] = 0;
+          this.peakFundSinceTrigger[idx] = 0;
           this.minAfterPeak[idx] = 0;
           this.hasDippedAfterPeak[idx] = 0;
-          this.pendingReattackUntil[idx] = 0;
+          this.dipMs[idx] = 0;
+          this.reattackConfirmMs[idx] = 0;
+          this.peakFast35InSurge[idx] = 0;
+          this.pendingReattackUntil[idx] = -10000;
+          this.pendingPeakE[idx] = 0;
         }
       }
 
-      this.prevEnergy[idx] = energy;
+      this.prevEnergy[idx] = rawEnergy;
     }
 
     let primary: DetectedNote | null = null;

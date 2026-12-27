@@ -18,6 +18,19 @@ import { CatMascot } from './CatMascot';
 import { CelebrationOverlay } from './CelebrationOverlay';
 import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
+import {
+  SustainedHitEntry,
+  TriggeredNotePacket,
+  extractUnprocessedTriggers,
+  filterOctaveLenientHarmonicGhosts,
+  getNextSustainedExpiryDelayMs,
+  getVisibleSustainedMidis,
+  groupTriggerEvents,
+  matchesExpectedMidi,
+  recordSustainedHits,
+  reconcileSustainedHits,
+  shouldSuppressWrongMicTrigger
+} from './lessonNoteLogic';
 
 export interface NoteGameResult {
   score: number;
@@ -31,7 +44,7 @@ export interface NoteGameProps {
   settings: UserSettings;
   micStatus: MicStatus;
   livePitch: PitchDetection | null;
-  lastTriggeredNote: { midi: number; seq: number } | null;
+  lastTriggeredNote: TriggeredNotePacket | null;
   bestScore: number;
   catId?: CatId;
   accessories?: AccessoryId[];
@@ -75,8 +88,10 @@ export const NoteGame: React.FC<NoteGameProps> = ({
   const [totalRounds] = useState(12);
   const [feedback, setFeedback] = useState<{ text: string; type: 'ok' | 'hint' } | null>(null);
   const [hitFlash, setHitFlash] = useState<number[]>([]);
+  const [sustainedHitMidis, setSustainedHitMidis] = useState<number[]>([]);
   const [wrongFlash, setWrongFlash] = useState<number[]>([]);
   const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
+  const [triggerDrainTick, setTriggerDrainTick] = useState(0);
   const [completionState, setCompletionState] = useState<{
     score: number;
     stars: 1 | 2 | 3;
@@ -88,12 +103,47 @@ export const NoteGame: React.FC<NoteGameProps> = ({
   const lastSeqRef = useRef<number>(lastTriggeredNote?.seq ?? -1);
   const startTimeRef = useRef<number>(Date.now());
   const isAdvancingRef = useRef<boolean>(false);
+  const lastRoundAdvanceRef = useRef<number>(0);
   const wrongFlashTimerRef = useRef<number | null>(null);
+  const sustainedCleanupTimerRef = useRef<number | null>(null);
+  const sustainedEntriesRef = useRef<SustainedHitEntry[]>([]);
+  const liveActiveMidisRef = useRef<number[]>(livePitch?.activeMidis ?? []);
+
+  liveActiveMidisRef.current = livePitch?.activeMidis ?? [];
+
+  const syncSustainedState = useCallback(
+    (nextEntries: SustainedHitEntry[], activeMidis: number[], nowMs: number) => {
+      sustainedEntriesRef.current = nextEntries;
+      const visible = getVisibleSustainedMidis(nextEntries, nowMs);
+      setSustainedHitMidis((prev) =>
+        prev.length === visible.length && prev.every((m, idx) => m === visible[idx]) ? prev : visible
+      );
+
+      if (sustainedCleanupTimerRef.current !== null) {
+        window.clearTimeout(sustainedCleanupTimerRef.current);
+        sustainedCleanupTimerRef.current = null;
+      }
+      const nextDelay = getNextSustainedExpiryDelayMs(nextEntries, activeMidis, nowMs);
+      if (nextDelay !== null) {
+        sustainedCleanupTimerRef.current = window.setTimeout(() => {
+          sustainedCleanupTimerRef.current = null;
+          const tickNow = performance.now();
+          const activeNow = liveActiveMidisRef.current;
+          const pruned = reconcileSustainedHits(sustainedEntriesRef.current, activeNow, tickNow);
+          syncSustainedState(pruned, activeNow, tickNow);
+        }, nextDelay);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     return () => {
       if (wrongFlashTimerRef.current !== null) {
         window.clearTimeout(wrongFlashTimerRef.current);
+      }
+      if (sustainedCleanupTimerRef.current !== null) {
+        window.clearTimeout(sustainedCleanupTimerRef.current);
       }
     };
   }, []);
@@ -117,13 +167,20 @@ export const NoteGame: React.FC<NoteGameProps> = ({
       setCompletionState(null);
       setFeedback(null);
       setHitFlash([]);
+      sustainedEntriesRef.current = [];
+      setSustainedHitMidis([]);
       setWrongFlash([]);
       if (wrongFlashTimerRef.current !== null) {
         window.clearTimeout(wrongFlashTimerRef.current);
         wrongFlashTimerRef.current = null;
       }
+      if (sustainedCleanupTimerRef.current !== null) {
+        window.clearTimeout(sustainedCleanupTimerRef.current);
+        sustainedCleanupTimerRef.current = null;
+      }
       setSparkleNotes({});
       isAdvancingRef.current = false;
+      lastRoundAdvanceRef.current = 0;
       startTimeRef.current = Date.now();
       setTargetMidi(pickNextNote(lvl));
       micListener.setPaused(false);
@@ -139,20 +196,45 @@ export const NoteGame: React.FC<NoteGameProps> = ({
     };
   }, [completionState]);
 
-  const handleInputMidi = useCallback(
-    (midi: number) => {
-      if (completionState || isAdvancingRef.current) return;
-      const matches = settings.octaveLenient
-        ? midi % 12 === targetMidi % 12
-        : midi === targetMidi;
+  const handleInputMidis = useCallback(
+    (playedMidis: number[], source: 'mic' | 'midi' | 'touch' | 'keyboard' = 'touch') => {
+      if (playedMidis.length === 0 || completionState || isAdvancingRef.current) return;
 
-      if (matches) {
+      const nowMs = performance.now();
+      const activeNow = liveActiveMidisRef.current;
+      const effectivePlayedMidis = filterOctaveLenientHarmonicGhosts({
+        playedMidis,
+        targetMidis: [targetMidi],
+        sustainedEntries: sustainedEntriesRef.current,
+        activeMidis: activeNow,
+        octaveLenient: settings.octaveLenient,
+        source,
+        nowMs
+      });
+      if (effectivePlayedMidis.length === 0) return;
+
+      const matchedMidi =
+        effectivePlayedMidis.find((m) => m === targetMidi) ??
+        effectivePlayedMidis.find((m) =>
+          matchesExpectedMidi(m, targetMidi, settings.octaveLenient)
+        );
+
+      if (matchedMidi !== undefined) {
         isAdvancingRef.current = true;
+        lastRoundAdvanceRef.current = nowMs;
         setWrongFlash([]);
         if (wrongFlashTimerRef.current !== null) {
           window.clearTimeout(wrongFlashTimerRef.current);
           wrongFlashTimerRef.current = null;
         }
+        const nextSustained = recordSustainedHits(
+          sustainedEntriesRef.current,
+          [{ playedMidi: matchedMidi, targetMidi }],
+          activeNow,
+          nowMs
+        );
+        syncSustainedState(nextSustained, activeNow, nowMs);
+
         const nextStreak = streak + 1;
         const nextMaxStreak = Math.max(maxStreak, nextStreak);
         const points = 10 + Math.min(15, nextStreak * 2);
@@ -162,7 +244,7 @@ export const NoteGame: React.FC<NoteGameProps> = ({
         setStreak(nextStreak);
         setMaxStreak(nextMaxStreak);
         setRoundMissCount(0);
-        setHitFlash([targetMidi]);
+        setHitFlash(Array.from(new Set([targetMidi, matchedMidi])));
         setSparkleNotes((prev) => ({ ...prev, [targetMidi]: (prev[targetMidi] ?? 0) + 1 }));
         setFeedback({
           text:
@@ -202,11 +284,25 @@ export const NoteGame: React.FC<NoteGameProps> = ({
           } else {
             setRound((r) => r + 1);
             setTargetMidi((prev) => pickNextNote(level, prev));
+            lastRoundAdvanceRef.current = performance.now();
             isAdvancingRef.current = false;
           }
         }, 420);
       } else {
-        setWrongFlash([midi]);
+        if (
+          shouldSuppressWrongMicTrigger({
+            playedMidis: effectivePlayedMidis,
+            sustainedEntries: sustainedEntriesRef.current,
+            activeMidis: activeNow,
+            lastStepAdvanceMs: lastRoundAdvanceRef.current,
+            nowMs,
+            source
+          })
+        ) {
+          return;
+        }
+        const midi = effectivePlayedMidis[0];
+        setWrongFlash(effectivePlayedMidis);
         if (wrongFlashTimerRef.current !== null) {
           window.clearTimeout(wrongFlashTimerRef.current);
         }
@@ -244,18 +340,40 @@ export const NoteGame: React.FC<NoteGameProps> = ({
       settings.octaveLenient,
       settings.studentName,
       streak,
+      syncSustainedState,
       targetMidi,
       totalRounds,
       wrongAttempts
     ]
   );
 
-  // React to live microphone / MIDI triggered notes
+  const handleInputMidi = useCallback(
+    (midi: number, source: 'touch' | 'keyboard' = 'touch') => handleInputMidis([midi], source),
+    [handleInputMidis]
+  );
+
+  // React to live microphone / MIDI triggered notes (consumes full midis[] batches without dropping rapid triggers)
   useEffect(() => {
-    if (!lastTriggeredNote || lastTriggeredNote.seq === lastSeqRef.current) return;
-    lastSeqRef.current = lastTriggeredNote.seq;
-    handleInputMidi(lastTriggeredNote.midi);
-  }, [lastTriggeredNote, handleInputMidi]);
+    const unseen = extractUnprocessedTriggers(lastTriggeredNote, lastSeqRef.current);
+    if (unseen.length === 0) return;
+    const groups = groupTriggerEvents(unseen);
+    const first = groups[0];
+    lastSeqRef.current = first.maxSeq;
+    handleInputMidis(first.midis, first.source ?? 'mic');
+    if (groups.length > 1) {
+      setTriggerDrainTick((t) => t + 1);
+    }
+  }, [lastTriggeredNote, handleInputMidis, triggerDrainTick]);
+
+  // Reconcile sustained hit protection with release hysteresis
+  useEffect(() => {
+    const active = livePitch?.activeMidis ?? [];
+    liveActiveMidisRef.current = active;
+    if (sustainedEntriesRef.current.length === 0) return;
+    const nowMs = performance.now();
+    const nextEntries = reconcileSustainedHits(sustainedEntriesRef.current, active, nowMs);
+    syncSustainedState(nextEntries, active, nowMs);
+  }, [livePitch, syncSustainedState]);
 
   const singleStep: SongStep[] = useMemo(
     () => [
@@ -505,7 +623,9 @@ export const NoteGame: React.FC<NoteGameProps> = ({
           heardMidi={livePitch?.midi ?? null}
           heardMidis={livePitch?.activeMidis ?? []}
           hitMidis={hitFlash}
+          sustainedHitMidis={sustainedHitMidis}
           wrongMidis={wrongFlash}
+          octaveLenient={settings.octaveLenient}
           keyEffectId={keyEffectId}
           sparkleNotes={sparkleNotes}
           showNoteNames={level === 'basico'}
@@ -516,7 +636,7 @@ export const NoteGame: React.FC<NoteGameProps> = ({
             if (settings.enableGuidePianoOnTouch) {
               pianoSynth.playNote(midi, 0.65, 0.6, true);
             }
-            handleInputMidi(midi);
+            handleInputMidi(midi, 'touch');
           }}
         />
       </main>
