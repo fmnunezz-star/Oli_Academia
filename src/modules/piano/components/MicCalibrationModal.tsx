@@ -177,7 +177,7 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                     ? diag && diag.sampleRate > 0
                       ? `Audio local en el iPad · ${(diag.sampleRate / 1000).toFixed(1)} kHz${
                           diag.baseLatencyMs !== null ? ` · ${diag.baseLatencyMs}ms` : ''
-                        }${diag.echoCancellation === true ? ' · ⚠️ Filtro de voz activo' : ' · Sin filtro de voz'}`
+                        }${diag.echoCancellation === true ? ' · ⚠️ Eco/DSP del iPad activo' : ' · Audio limpio del iPad'}`
                       : 'Tocá cualquier tecla en el piano para probar.'
                     : 'Tocá el botón para darle permiso al navegador del iPad.'}
                 </div>
@@ -408,6 +408,46 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 );
               })}
             </div>
+
+            {/* Voice filter toggle (ignores Oli / parent talking near the iPad) */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.micVoiceFilter !== false}
+              onClick={() =>
+                onUpdateSettings({
+                  micVoiceFilter: settings.micVoiceFilter === false
+                })
+              }
+              className={`w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border-2 text-left transition-all ${
+                settings.micVoiceFilter !== false
+                  ? 'bg-[var(--accent-primary-soft)]/55 border-[var(--accent-primary)]/45'
+                  : 'bg-[var(--surface-muted)] border-[var(--surface-border)] hover:border-[var(--accent-primary)]/35'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="font-extrabold text-sm text-[var(--text-primary)] leading-snug">
+                  🗣️ Ignorar voces al hablar
+                </div>
+                <div className="text-xs font-medium text-[var(--text-secondary)] mt-0.5">
+                  Filtra cuando Oli o alguien habla cerca para que solo reconozca las teclas del piano.
+                </div>
+              </div>
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border-2 p-0.5 transition-colors duration-200 ${
+                  settings.micVoiceFilter !== false
+                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)]'
+                    : 'bg-[var(--surface)] border-[var(--surface-border)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
+                    settings.micVoiceFilter !== false ? 'translate-x-6' : 'translate-x-0'
+                  }`}
+                />
+              </span>
+            </button>
 
             {/* Piano de Oli 49-key layout toggle */}
             <button

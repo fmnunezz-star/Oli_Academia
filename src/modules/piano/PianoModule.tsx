@@ -246,14 +246,16 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
     };
   }, []);
 
-  // Sync sensitivity, noise floor, and keyboard transpose alignment with micListener
+  // Sync sensitivity, noise floor, voice filter, and keyboard transpose alignment with micListener
   useEffect(() => {
     micListener.setSensitivity(profile.settings.sensitivity, profile.settings.noiseFloor);
     micListener.setTransposeSemitones(profile.settings.micTransposeSemitones ?? 0);
+    micListener.setVoiceFilter(profile.settings.micVoiceFilter !== false);
   }, [
     profile.settings.sensitivity,
     profile.settings.noiseFloor,
-    profile.settings.micTransposeSemitones
+    profile.settings.micTransposeSemitones,
+    profile.settings.micVoiceFilter
   ]);
 
   const commitProfile = useCallback((next: UserProfile) => {

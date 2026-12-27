@@ -42,6 +42,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   sensitivity: 'normal',
   noiseFloor: 0.0012,
   micTransposeSemitones: 0,
+  micVoiceFilter: true,
   octaveLenient: false,
   enableFeedbackSounds: true,
   enableGuidePianoOnTouch: true,

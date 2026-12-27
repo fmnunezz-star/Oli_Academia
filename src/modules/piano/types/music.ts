@@ -79,6 +79,7 @@ export interface UserSettings {
   sensitivity: SensitivityPreset;
   noiseFloor: number; // calibrated RMS noise floor
   micTransposeSemitones: number; // optional semitone alignment if physical keyboard is shifted/transposed
+  micVoiceFilter?: boolean; // ignore human speaking voices while keeping real piano keys responsive (default: true)
   octaveLenient: boolean; // helpful for small keyboards or beginners
   enableFeedbackSounds: boolean;
   enableGuidePianoOnTouch: boolean;
