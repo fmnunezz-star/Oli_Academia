@@ -9,7 +9,9 @@ interface PianoKeyboardProps {
   maxMidi: number;
   targetNotes?: SongNote[];
   heardMidi?: number | null;
+  heardMidis?: number[];
   hitMidis?: number[];
+  sustainedHitMidis?: number[];
   demoMidis?: number[];
   spotlightMidis?: number[];
   wrongMidi?: number | null;
@@ -39,7 +41,9 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
   maxMidi,
   targetNotes = [],
   heardMidi = null,
+  heardMidis = [],
   hitMidis = [],
+  sustainedHitMidis = [],
   demoMidis = [],
   spotlightMidis = [],
   wrongMidi = null,
@@ -58,6 +62,7 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
   const layout = useMemo(() => buildKeyboardLayout(minMidi, maxMidi), [minMidi, maxMidi]);
   const whiteKeys = useMemo(() => layout.filter((k) => !k.isBlack), [layout]);
   const blackKeys = useMemo(() => layout.filter((k) => k.isBlack), [layout]);
+  const isDense49 = whiteKeys.length >= 24;
 
   const targetMap = useMemo(() => {
     const map = new Map<number, SongNote>();
@@ -68,24 +73,41 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
   }, [targetNotes]);
 
   const hitSet = useMemo(() => new Set(hitMidis), [hitMidis]);
+  const sustainedHitSet = useMemo(() => new Set(sustainedHitMidis), [sustainedHitMidis]);
   const demoSet = useMemo(() => new Set(demoMidis), [demoMidis]);
   const spotlightSet = useMemo(() => new Set(spotlightMidis), [spotlightMidis]);
+  const heardSet = useMemo(() => {
+    const set = new Set<number>(heardMidis);
+    if (heardMidi !== null) set.add(heardMidi);
+    return set;
+  }, [heardMidi, heardMidis]);
+
   const wrongSet = useMemo(() => {
     const set = new Set<number>(wrongMidis);
     if (wrongMidi !== null) set.add(wrongMidi);
+    // Simply Piano style: if a target note is expected and Oli is currently holding a DIFFERENT
+    // key on her real piano (and it's not just the finger lingering from the step she just nailed),
+    // immediately show that held key in coral so she can walk her finger!
+    if (targetNotes.length > 0) {
+      for (const m of heardSet) {
+        if (!targetMap.has(m) && !hitSet.has(m) && !sustainedHitSet.has(m)) {
+          set.add(m);
+        }
+      }
+    }
     return set;
-  }, [wrongMidi, wrongMidis]);
+  }, [wrongMidi, wrongMidis, targetNotes.length, heardSet, targetMap, hitSet, sustainedHitSet]);
 
   // Show edge hint if Oli plays a key on her real piano outside the visible keyboard range
-  const activeExternalMidi = wrongMidis[0] ?? wrongMidi ?? heardMidi;
-  const outOfRangeLow =
-    activeExternalMidi !== null && activeExternalMidi !== undefined && activeExternalMidi < minMidi
-      ? activeExternalMidi
-      : null;
-  const outOfRangeHigh =
-    activeExternalMidi !== null && activeExternalMidi !== undefined && activeExternalMidi > maxMidi
-      ? activeExternalMidi
-      : null;
+  const allExternalMidis = useMemo(() => {
+    const list: number[] = [];
+    for (const m of wrongSet) list.push(m);
+    for (const m of heardSet) list.push(m);
+    return list;
+  }, [wrongSet, heardSet]);
+
+  const outOfRangeLow = allExternalMidis.find((m) => m < minMidi) ?? null;
+  const outOfRangeHigh = allExternalMidis.find((m) => m > maxMidi) ?? null;
 
   const handleDown = (midi: number, e: React.PointerEvent) => {
     e.preventDefault();
@@ -120,7 +142,7 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
         <MiniPawIcon className="w-2.5 h-2.5" />
       </div>
 
-      {/* Out-of-range real piano indicators (when Oli plays an octave too low or too high) */}
+      {/* Out-of-range real piano indicators (when Oli plays an octave outside visible range) */}
       {outOfRangeLow !== null && (
         <div
           className="pointer-events-none absolute -top-4 left-3 z-30 px-3 py-1 rounded-full bg-rose-500 text-white font-display font-bold text-xs shadow-lg border-2 border-white flex items-center gap-1 animate-pop-bounce"
@@ -151,15 +173,16 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
         className={`relative w-full ${heightClass} rounded-b-2xl bg-[#f5effc] overflow-visible`}
       >
         {/* White keys */}
-        {whiteKeys.map((k) => {
+        {whiteKeys.map((k, idx) => {
           const target = targetMap.get(k.midi);
-          const isHeard = heardMidi === k.midi;
+          const isHeard = heardSet.has(k.midi);
           const isHit = hitSet.has(k.midi);
           const isDemo = demoSet.has(k.midi);
           const isSpotlight = spotlightSet.has(k.midi);
           const isWrong = wrongSet.has(k.midi);
           const isPressed = pressedMidis.has(k.midi);
           const isKeyDown = isPressed || isDemo || isHit || isWrong || isHeard;
+          const isC = k.midi % 12 === 0;
           const isMiddleC = k.midi === 60;
           const noteColor = getNoteColor(k.midi);
           const sparkleTrigger = sparkleNotes?.[k.midi] ?? 0;
@@ -221,7 +244,9 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
               onPointerLeave={() => handleUp(k.midi)}
               onPointerCancel={() => handleUp(k.midi)}
               style={bgStyle}
-              className={`absolute top-0 bottom-0 border-r border-purple-200/90 rounded-b-2xl flex flex-col items-center justify-end pb-2 transition-transform duration-75 overflow-visible ${extraKeyClass} ${
+              className={`absolute top-0 bottom-0 border-r border-purple-200/90 ${
+                isC && idx > 0 ? 'border-l border-l-purple-400/55' : ''
+              } rounded-b-xl sm:rounded-b-2xl flex flex-col items-center justify-end pb-1.5 sm:pb-2 transition-transform duration-75 overflow-visible ${extraKeyClass} ${
                 isKeyDown
                   ? 'translate-y-[3px] shadow-inner'
                   : 'shadow-[inset_0_-5px_0_rgba(147,51,234,0.12)]'
@@ -235,10 +260,12 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
               {/* Wrong note clear indicator badge (Simply Piano style) */}
               {isWrong && !isHit && (
                 <span
-                  className="mb-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] sm:text-xs font-display font-bold shadow-md border-2 border-white leading-none"
+                  className={`mb-1 rounded-full bg-rose-600 text-white font-display font-bold shadow-md border border-white leading-none ${
+                    isDense49 ? 'px-1 py-0.5 text-[9px] sm:text-[10px]' : 'px-1.5 py-0.5 text-[10px] sm:text-xs'
+                  }`}
                   title={`Tocaste ${midiToSolfege(k.midi, true)}`}
                 >
-                  ♪ {midiToSolfege(k.midi)}
+                  {isDense49 ? '♪' : `♪ ${midiToSolfege(k.midi)}`}
                 </span>
               )}
 
@@ -247,7 +274,11 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
                 <div className="mb-1 flex flex-col items-center animate-pulse-soft">
                   {showFingerNumbers && target.finger && (
                     <span
-                      className="w-7 h-7 sm:w-9 sm:h-9 rounded-full text-white font-display font-bold text-sm sm:text-lg flex items-center justify-center shadow-md border-2 border-white"
+                      className={`rounded-full text-white font-display font-bold flex items-center justify-center shadow-md border-2 border-white ${
+                        isDense49
+                          ? 'w-5 h-5 sm:w-7 sm:h-7 text-[11px] sm:text-sm'
+                          : 'w-7 h-7 sm:w-9 sm:h-9 text-sm sm:text-lg'
+                      }`}
                       style={{ backgroundColor: colorizeNotes ? noteColor.hex : '#9333ea' }}
                     >
                       {target.finger}
@@ -258,13 +289,15 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
 
               {/* Spotlight anchor dot */}
               {isSpotlight && !target && !isDemo && (
-                <span className="mb-1 w-3 h-3 rounded-full bg-amber-400 ring-4 ring-amber-300/40 animate-pulse" />
+                <span className="mb-1 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-amber-400 ring-4 ring-amber-300/40 animate-pulse" />
               )}
 
-              {/* Live microphone detected indicator */}
+              {/* Live microphone detected indicator (free play / non-targetless mode) */}
               {isHeard && !target && !isWrong && !isHit && (
                 <span
-                  className="mb-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] sm:text-xs font-display font-bold shadow-md border-2 border-white leading-none"
+                  className={`mb-1 rounded-full bg-amber-500 text-white font-display font-bold shadow-md border border-white leading-none ${
+                    isDense49 ? 'px-1 py-0.5 text-[9px]' : 'px-1.5 py-0.5 text-[10px] sm:text-xs'
+                  }`}
                   title={`Nota escuchada: ${midiToSolfege(k.midi, true)}`}
                 >
                   ♪
@@ -274,18 +307,22 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
               {/* Middle C paw marker */}
               {isMiddleC && showNoteNames && (
                 <span
-                  className="mb-0.5 px-1.5 py-0.5 rounded-full bg-pink-100 text-pink-700 text-[9px] sm:text-[10px] font-display font-bold tracking-tight border border-pink-300 flex items-center gap-0.5 shadow-sm"
+                  className={`mb-0.5 rounded-full bg-pink-100 text-pink-700 font-display font-bold tracking-tight border border-pink-300 flex items-center gap-0.5 shadow-sm ${
+                    isDense49 ? 'px-1 py-0.5 text-[8px] sm:text-[9px]' : 'px-1.5 py-0.5 text-[9px] sm:text-[10px]'
+                  }`}
                   title="Do Central (Do4)"
                 >
-                  <MiniPawIcon className="w-2.5 h-2.5 text-pink-500 shrink-0" />
-                  <span>Do4</span>
+                  <MiniPawIcon className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-pink-500 shrink-0" />
+                  <span>{isDense49 ? '4' : 'Do4'}</span>
                 </span>
               )}
 
               {/* Note label */}
               {showNoteNames && (
                 <span
-                  className={`font-display text-xs sm:text-sm font-bold leading-none ${
+                  className={`font-display font-bold leading-none ${
+                    isDense49 ? 'text-[9px] sm:text-[11px]' : 'text-xs sm:text-sm'
+                  } ${
                     isWrong || isHit
                       ? 'text-white drop-shadow-sm'
                       : target
@@ -298,8 +335,8 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
                   }`}
                 >
                   {midiToSolfege(k.midi)}
-                  {k.midi % 12 === 0 && !isMiddleC && (
-                    <span className="text-[10px] opacity-75">{midiToOctave(k.midi)}</span>
+                  {isC && !isMiddleC && (
+                    <span className="text-[8px] sm:text-[9px] opacity-80">{midiToOctave(k.midi)}</span>
                   )}
                 </span>
               )}
@@ -310,7 +347,7 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
         {/* Black keys (rich dark plum for sweet high contrast) */}
         {blackKeys.map((k) => {
           const target = targetMap.get(k.midi);
-          const isHeard = heardMidi === k.midi;
+          const isHeard = heardSet.has(k.midi);
           const isHit = hitSet.has(k.midi);
           const isDemo = demoSet.has(k.midi);
           const isSpotlight = spotlightSet.has(k.midi);
@@ -384,7 +421,7 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
               onPointerLeave={() => handleUp(k.midi)}
               onPointerCancel={() => handleUp(k.midi)}
               style={bgStyle}
-              className={`absolute top-0 z-20 rounded-b-xl border-x border-b border-[#24103d] shadow-lg flex flex-col items-center justify-end pb-1.5 transition-transform duration-75 overflow-visible ${keyClass} ${
+              className={`absolute top-0 z-20 rounded-b-lg sm:rounded-b-xl border-x border-b border-[#24103d] shadow-lg flex flex-col items-center justify-end pb-1 sm:pb-1.5 transition-transform duration-75 overflow-visible ${keyClass} ${
                 isKeyDown ? 'translate-y-[2px]' : 'shadow-[inset_0_-3px_0_rgba(255,255,255,0.14)]'
               }`}
             >
@@ -392,21 +429,25 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
                 <KeySparkles effectId={keyEffectId} triggerKey={sparkleTrigger} />
               )}
               {isWrong && !isHit && (
-                <span className="mb-1 px-1 py-0.5 rounded-full bg-white text-rose-600 font-display font-bold text-[9px] leading-none shadow">
+                <span className="mb-0.5 px-1 py-0.5 rounded-full bg-white text-rose-600 font-display font-bold text-[8px] leading-none shadow">
                   ♪
                 </span>
               )}
               {!isWrong && isHeard && !target && !isHit && (
-                <span className="mb-1 px-1 py-0.5 rounded-full bg-white/90 text-amber-900 font-display font-bold text-[9px] leading-none shadow">
+                <span className="mb-0.5 px-1 py-0.5 rounded-full bg-white/90 text-amber-900 font-display font-bold text-[8px] leading-none shadow">
                   ♪
                 </span>
               )}
               {target && !isWrong && showFingerNumbers && target.finger && (
-                <span className="mb-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white text-[#3b1d5e] font-display font-bold text-xs sm:text-sm flex items-center justify-center shadow">
+                <span
+                  className={`mb-0.5 rounded-full bg-white text-[#3b1d5e] font-display font-bold flex items-center justify-center shadow ${
+                    isDense49 ? 'w-4 h-4 sm:w-6 sm:h-6 text-[10px] sm:text-xs' : 'w-6 h-6 sm:w-7 sm:h-7 text-xs sm:text-sm'
+                  }`}
+                >
                   {target.finger}
                 </span>
               )}
-              {showNoteNames && !hideBlackKeyNames && (
+              {showNoteNames && !hideBlackKeyNames && !isDense49 && (
                 <span className="font-display text-[10px] font-bold leading-none opacity-95">
                   {midiToSolfege(k.midi)}
                 </span>

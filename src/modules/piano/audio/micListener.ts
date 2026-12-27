@@ -1,11 +1,6 @@
 import { PitchDetection, SensitivityPreset } from '../types/music';
-import {
-  computeAttackRatio,
-  computeRms,
-  detectChordPresent,
-  detectPitchYin,
-  PianoNoteTracker
-} from './yinPitch';
+import { computeRms } from './yinPitch';
+import { PolyphonicPianoTracker, PolyphonicPitchEngine } from './pianoPitchEngine';
 import { pianoSynth } from './pianoSynth';
 
 export type MicStatus = 'idle' | 'starting' | 'listening' | 'denied' | 'unsupported' | 'error';
@@ -18,26 +13,28 @@ export interface MicListenerCallbacks {
   onChordCheck?: (matched: boolean, matchedNotes: number[]) => void;
 }
 
-// Tuned for raw un-boosted tablet/iPad microphones listening to acoustic & digital pianos
+// Tuned for raw un-boosted tablet/iPad microphones listening to acoustic & electronic keyboards
 const SENSITIVITY_RMS: Record<SensitivityPreset, number> = {
-  suave: 0.0035,
-  normal: 0.0075,
-  ruidoso: 0.018
+  suave: 0.0025,
+  normal: 0.0055,
+  ruidoso: 0.015
 };
 
 /**
- * Real-time Microphone + Web MIDI Listener optimized for iPad Safari & Android tablets.
- * - Creates & resumes AudioContext synchronously inside the user tap gesture before getUserMedia.
- * - Requests raw un-processed audio (echoCancellation/noiseSuppression/autoGainControl = false)
- *   with automatic fallback to `{ audio: true }` on stricter devices.
- * - Routes mic -> 55Hz high-pass rumble filter -> 4096-sample AnalyserNode -> zero-gain sink
+ * Real-time Polyphonic Microphone + Web MIDI Listener optimized for iPad Safari & Android tablets.
+ * - Uses PolyphonicPitchEngine (zero-padded 8192-pt Radix-2 FFT + local spectral whitening +
+ *   harmonic-comb scoring + iterative harmonic cancellation) and PolyphonicPianoTracker so
+ *   single notes, repeated notes, legato overlaps, two-hand playing, and chords on 49/61-key
+ *   electronic keyboards work reliably at <1.5ms/frame.
+ * - Supports `primeFromGesture()` so tapping "Oli Piano" in the Hub synchronously creates & unlocks
+ *   the AudioContext inside the touch gesture before lazy modules mount.
+ * - Routes mic -> 50Hz high-pass rumble filter -> 4096-sample AnalyserNode -> zero-gain sink
  *   so WebKit/Chromium always keeps pulling live audio frames.
- * - Supports monophonic YIN pitch + short-window onset tracking for repeated notes
- *   AND polyphonic chord verification via Goertzel narrow-band probes.
  * - Also listens to Web MIDI (USB/Bluetooth keyboards) automatically if supported!
  */
 export class PianoMicListener {
   private ctx: AudioContext | null = null;
+  private primedCtx: AudioContext | null = null;
   private stream: MediaStream | null = null;
   private analyser: AnalyserNode | null = null;
   private buffer: Float32Array<ArrayBuffer> | null = null;
@@ -45,19 +42,18 @@ export class PianoMicListener {
   private rafId: number | null = null;
   private status: MicStatus = 'idle';
   private callbacks: MicListenerCallbacks = {};
-  private tracker = new PianoNoteTracker();
+  private engine = new PolyphonicPitchEngine();
+  private tracker = new PolyphonicPianoTracker();
   private sensitivity: SensitivityPreset = 'normal';
-  private noiseFloor = 0.003;
+  private noiseFloor = 0.0025;
+  private transposeSemitones = 0;
   private expectedNotes: number[] | null = null;
-  private expectedChord: number[] | null = null;
-  private lastChordTriggerTime = 0;
-  private expectedAssistFrames = 0;
-  private lastExpectedAssistTime = 0;
   private midiAccess: MIDIAccess | null = null;
   private isPaused = false;
-  private lastEmittedMidi: number | null = null;
+  private lastEmittedKey = '';
   private lastFrameEmitTime = 0;
   private gestureResumeHandler: (() => void) | null = null;
+  private visibilityHandler: (() => void) | null = null;
 
   public setCallbacks(callbacks: MicListenerCallbacks) {
     this.callbacks = callbacks;
@@ -70,10 +66,14 @@ export class PianoMicListener {
     }
   }
 
+  public setTransposeSemitones(semitones: number) {
+    if (Number.isFinite(semitones)) {
+      this.transposeSemitones = Math.max(-24, Math.min(24, Math.round(semitones)));
+    }
+  }
+
   public setExpectedNotes(midis: number[] | null) {
     this.expectedNotes = midis && midis.length > 0 ? midis : null;
-    this.expectedChord = midis && midis.length > 1 ? midis : null;
-    this.expectedAssistFrames = 0;
   }
 
   public setExpectedChord(midis: number[] | null) {
@@ -84,17 +84,47 @@ export class PianoMicListener {
     this.isPaused = paused;
     if (paused) {
       this.tracker.reset();
-      this.expectedAssistFrames = 0;
     }
   }
 
   public resetTracker() {
     this.tracker.reset();
-    this.expectedAssistFrames = 0;
   }
 
   public getStatus(): MicStatus {
     return this.status;
+  }
+
+  public isAudioContextSuspended(): boolean {
+    return this.ctx !== null && this.ctx.state === 'suspended';
+  }
+
+  /**
+   * Call synchronously inside any top-level user click/tap (such as tapping "Oli Piano"
+   * in the Academy Hub) so iPadOS Safari unlocks the AudioContext before lazy chunks mount.
+   */
+  public primeFromGesture() {
+    if (typeof window === 'undefined') return;
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return;
+    }
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!this.primedCtx || this.primedCtx.state === 'closed') {
+        this.primedCtx = new AudioCtx();
+      }
+      if (this.primedCtx.state === 'suspended') {
+        this.primedCtx.resume().catch(() => {});
+      }
+    } catch {
+      // ignore
+    }
   }
 
   private setStatus(status: MicStatus, errorMessage?: string) {
@@ -105,7 +135,7 @@ export class PianoMicListener {
   private getEffectiveMinRms(): number {
     const presetBase = SENSITIVITY_RMS[this.sensitivity];
     const floorFactor =
-      this.sensitivity === 'suave' ? 1.35 : this.sensitivity === 'normal' ? 1.75 : 2.2;
+      this.sensitivity === 'suave' ? 1.25 : this.sensitivity === 'normal' ? 1.55 : 2.1;
     return Math.max(presetBase, this.noiseFloor * floorFactor);
   }
 
@@ -132,22 +162,42 @@ export class PianoMicListener {
     }
   }
 
-  private attachGestureResume() {
-    if (typeof window === 'undefined' || this.gestureResumeHandler) return;
-    this.gestureResumeHandler = () => {
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
-      }
-    };
-    window.addEventListener('pointerdown', this.gestureResumeHandler, { passive: true });
-    window.addEventListener('touchstart', this.gestureResumeHandler, { passive: true });
+  private attachLifecycleResume() {
+    if (typeof window === 'undefined') return;
+    if (!this.gestureResumeHandler) {
+      this.gestureResumeHandler = () => {
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        if (this.primedCtx && this.primedCtx.state === 'suspended') {
+          this.primedCtx.resume().catch(() => {});
+        }
+      };
+      window.addEventListener('pointerdown', this.gestureResumeHandler, { passive: true });
+      window.addEventListener('touchstart', this.gestureResumeHandler, { passive: true });
+      window.addEventListener('click', this.gestureResumeHandler, { passive: true });
+    }
+    if (!this.visibilityHandler && typeof document !== 'undefined') {
+      this.visibilityHandler = () => {
+        if (document.visibilityState === 'visible' && this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      };
+      document.addEventListener('visibilitychange', this.visibilityHandler);
+    }
   }
 
-  private detachGestureResume() {
-    if (typeof window === 'undefined' || !this.gestureResumeHandler) return;
-    window.removeEventListener('pointerdown', this.gestureResumeHandler);
-    window.removeEventListener('touchstart', this.gestureResumeHandler);
-    this.gestureResumeHandler = null;
+  private detachLifecycleResume() {
+    if (typeof window !== 'undefined' && this.gestureResumeHandler) {
+      window.removeEventListener('pointerdown', this.gestureResumeHandler);
+      window.removeEventListener('touchstart', this.gestureResumeHandler);
+      window.removeEventListener('click', this.gestureResumeHandler);
+      this.gestureResumeHandler = null;
+    }
+    if (typeof document !== 'undefined' && this.visibilityHandler) {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+      this.visibilityHandler = null;
+    }
   }
 
   public async start(): Promise<boolean> {
@@ -156,6 +206,10 @@ export class PianoMicListener {
         this.ctx.resume().catch(() => {});
       }
       return true;
+    }
+    if (this.status === 'starting') {
+      this.primeFromGesture();
+      return false;
     }
     this.setStatus('starting');
 
@@ -168,13 +222,19 @@ export class PianoMicListener {
       return false;
     }
 
-    // Create & unlock AudioContext SYNCHRONOUSLY inside the user tap gesture (critical on iPad Safari!)
+    // Reuse primed AudioContext or create/unlock SYNCHRONOUSLY inside the tap gesture
+    this.attachLifecycleResume();
     let ctx: AudioContext | null = null;
     try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      ctx = new AudioCtx();
+      if (this.primedCtx && this.primedCtx.state !== 'closed') {
+        ctx = this.primedCtx;
+        this.primedCtx = null;
+      } else {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        ctx = new AudioCtx();
+      }
       if (ctx.state === 'suspended') {
         ctx.resume().catch(() => {});
       }
@@ -204,7 +264,7 @@ export class PianoMicListener {
         this.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
       }
 
-      if (!ctx) {
+      if (!ctx || ctx.state === 'closed') {
         const AudioCtx =
           window.AudioContext ||
           (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -213,15 +273,17 @@ export class PianoMicListener {
       this.ctx = ctx;
 
       if (this.ctx.state === 'suspended') {
-        await this.ctx.resume().catch(() => {});
+        // Non-blocking: on iPad Safari, awaiting resume() without a gesture can hang forever;
+        // attachLifecycleResume + primeFromGesture + startLoop will unlock it cleanly on tap.
+        void this.ctx.resume().catch(() => {});
       }
 
       const source = this.ctx.createMediaStreamSource(this.stream);
 
-      // Gentle 55 Hz high-pass filter removes table rumble/AC hum while preserving piano bass (A1=55Hz+)
+      // Gentle 50 Hz high-pass filter removes table rumble/AC hum while preserving piano bass (C2=65Hz+)
       const highPass = this.ctx.createBiquadFilter();
       highPass.type = 'highpass';
-      highPass.frequency.value = 55;
+      highPass.frequency.value = 50;
       highPass.Q.value = 0.707;
 
       this.analyser = this.ctx.createAnalyser();
@@ -237,12 +299,21 @@ export class PianoMicListener {
       this.analyser.connect(silentSink);
       silentSink.connect(this.ctx.destination);
 
+      // Recover cleanly if iOS interrupts or ends the mic track (e.g. phone call / background)
+      const audioTrack = this.stream.getAudioTracks()[0];
+      if (audioTrack) {
+        audioTrack.onended = () => {
+          if (this.status === 'listening') {
+            this.stop();
+          }
+        };
+      }
+
       this.buffer = new Float32Array(this.analyser.fftSize);
       this.byteBuffer = null;
       this.tracker.reset();
-      this.lastEmittedMidi = null;
+      this.lastEmittedKey = '';
       this.lastFrameEmitTime = 0;
-      this.attachGestureResume();
       this.setStatus('listening');
       this.startLoop();
       this.tryAttachWebMidi();
@@ -256,11 +327,12 @@ export class PianoMicListener {
         this.stream.getTracks().forEach((t) => t.stop());
         this.stream = null;
       }
+      this.detachLifecycleResume();
       const name = err instanceof Error ? err.name : '';
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         this.setStatus(
           'denied',
-          'Permiso de micrófono denegado. En la tablet, tocá el ícono de configuración en la barra del navegador → Micrófono → Permitir.'
+          'Permiso de micrófono denegado. En el iPad, tocá "aA" o el ícono de configuración en la barra de Safari → Micrófono → Permitir.'
         );
       } else {
         this.setStatus(
@@ -273,7 +345,7 @@ export class PianoMicListener {
   }
 
   public stop() {
-    this.detachGestureResume();
+    this.detachLifecycleResume();
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -289,14 +361,14 @@ export class PianoMicListener {
     this.analyser = null;
     this.buffer = null;
     this.byteBuffer = null;
-    this.lastEmittedMidi = null;
+    this.lastEmittedKey = '';
     this.tracker.reset();
     this.setStatus('idle');
     this.callbacks.onPitchFrame?.(null, 0);
   }
 
   /**
-   * Measure ambient room noise over ~1.5 seconds to auto-calibrate the RMS gate.
+   * Measure ambient room noise over ~1.4 seconds to auto-calibrate the RMS gate.
    */
   public async calibrateNoiseFloor(durationMs = 1400): Promise<number> {
     if (!this.analyser || !this.buffer) {
@@ -323,7 +395,6 @@ export class PianoMicListener {
 
     if (samples.length > 0) {
       samples.sort((a, b) => a - b);
-      // 80th percentile ignores a single accidental click while capturing steady room noise
       const p80 = samples[Math.floor(samples.length * 0.8)];
       this.noiseFloor = Math.max(0.0015, Math.min(0.025, p80));
     }
@@ -331,10 +402,12 @@ export class PianoMicListener {
   }
 
   private emitPitchFrame(detection: PitchDetection | null, rms: number, now: number) {
-    const nextMidi = detection?.midi ?? null;
-    const midiChanged = nextMidi !== this.lastEmittedMidi;
-    if (midiChanged || now - this.lastFrameEmitTime >= 65) {
-      this.lastEmittedMidi = nextMidi;
+    const key = detection
+      ? `${detection.midi}:${(detection.activeMidis ?? []).join(',')}`
+      : 'none';
+    const changed = key !== this.lastEmittedKey;
+    if (changed || now - this.lastFrameEmitTime >= 60) {
+      this.lastEmittedKey = key;
       this.lastFrameEmitTime = now;
       this.callbacks.onPitchFrame?.(detection, rms);
     }
@@ -351,10 +424,10 @@ export class PianoMicListener {
       }
 
       this.readTimeDomainData();
-      const rms = computeRms(this.buffer);
       const now = performance.now();
 
       if (this.isPaused || pianoSynth.isRecentlyPlayingSound()) {
+        const rms = computeRms(this.buffer);
         this.emitPitchFrame(null, rms, now);
         this.rafId = requestAnimationFrame(tick);
         return;
@@ -362,86 +435,47 @@ export class PianoMicListener {
 
       const minRms = this.getEffectiveMinRms();
 
-      // 1. If expecting a multi-note chord, run narrow-band Goertzel polyphonic probe
-      if (this.expectedChord && this.expectedChord.length > 1 && rms >= minRms) {
-        const chordResult = detectChordPresent(
-          this.buffer,
-          this.ctx.sampleRate,
-          this.expectedChord,
-          minRms
-        );
-        this.callbacks.onChordCheck?.(chordResult.matched, chordResult.matchedNotes);
-        if (chordResult.matched && now - this.lastChordTriggerTime > 420) {
-          this.lastChordTriggerTime = now;
-          this.emitTriggeredNotes([...this.expectedChord], 'mic', chordResult.score);
-        }
-      }
-
-      // 2. YIN monophonic pitch detection + short-window onset tracking for melodies & live mirror
-      const yin = detectPitchYin(this.buffer, this.ctx.sampleRate, {
+      // Run fast zero-padded 8192-pt polyphonic spectral analysis (<1.5ms/frame)
+      const frame = this.engine.analyzeFrame(this.buffer, this.ctx.sampleRate, {
         minRms,
-        threshold: 0.2
+        maxPolyphony: 4
       });
 
-      const attackRatio = computeAttackRatio(this.buffer);
-      const tracked = this.tracker.update(yin, rms, now, {
+      const tracked = this.tracker.update(frame, now, {
         minRms,
         requiredStableFrames: 2,
-        repeatRefractoryMs: 160,
-        minConfidence: 0.62,
-        attackRatio
+        repeatRefractoryMs: 175,
+        transposeSemitones: this.transposeSemitones
       });
 
-      if (yin && tracked.activeMidi !== null) {
-        this.expectedAssistFrames = 0;
+      // Notify optional chord watcher if expecting multi-note chord
+      if (this.expectedNotes && this.expectedNotes.length > 1 && tracked.activeMidis.length > 0) {
+        const matched = this.expectedNotes.filter((m) => tracked.activeMidis.includes(m));
+        this.callbacks.onChordCheck?.(matched.length === this.expectedNotes.length, matched);
+      }
+
+      if (tracked.primary && tracked.activeMidis.length > 0) {
         this.emitPitchFrame(
           {
-            midi: yin.midi,
-            frequency: yin.frequency,
-            cents: yin.cents,
-            confidence: yin.confidence,
-            rms,
+            midi: tracked.primary.midi,
+            activeMidis: tracked.activeMidis,
+            frequency: tracked.primary.frequency,
+            cents: tracked.primary.cents,
+            confidence: tracked.primary.confidence,
+            rms: frame.rms,
             isOnset: tracked.isOnset,
             timestamp: now
           },
-          rms,
+          frame.rms,
           now
         );
       } else {
-        this.emitPitchFrame(null, rms, now);
+        this.emitPitchFrame(null, frame.rms, now);
       }
 
-      if (tracked.triggeredMidi !== null && yin) {
-        this.expectedAssistFrames = 0;
-        this.emitTriggeredNotes([tracked.triggeredMidi], 'mic', yin.confidence);
-      } else if (
-        !yin &&
-        this.expectedNotes &&
-        this.expectedNotes.length === 1 &&
-        rms >= minRms * 1.35 &&
-        now - this.lastExpectedAssistTime > 260
-      ) {
-        // Overlap assist: when a previous piano note is still sustaining while the child strikes
-        // the next key (e.g. Mi5 -> Re#5 in Para Elisa), YIN can briefly return null; verify the
-        // expected note's narrow-band harmonics over 2 consecutive frames so legato never stalls.
-        const probe = detectChordPresent(
-          this.buffer,
-          this.ctx.sampleRate,
-          this.expectedNotes,
-          minRms
-        );
-        if (probe.matched && probe.score >= 0.58) {
-          this.expectedAssistFrames += 1;
-          if (this.expectedAssistFrames >= 2) {
-            this.expectedAssistFrames = 0;
-            this.lastExpectedAssistTime = now;
-            this.emitTriggeredNotes([...this.expectedNotes], 'mic', probe.score);
-          }
-        } else {
-          this.expectedAssistFrames = 0;
-        }
-      } else {
-        this.expectedAssistFrames = 0;
+      if (tracked.triggeredMidis.length > 0) {
+        const conf = tracked.primary?.confidence ?? 0.85;
+        this.emitTriggeredNotes(tracked.triggeredMidis, 'mic', conf);
       }
 
       this.rafId = requestAnimationFrame(tick);

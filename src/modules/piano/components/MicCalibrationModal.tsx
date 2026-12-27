@@ -224,14 +224,16 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
               {livePitch ? (
                 <div className="text-center animate-pop">
                   <div
-                    className="font-display text-4xl font-bold drop-shadow-sm"
+                    className="font-display text-3xl sm:text-4xl font-bold drop-shadow-sm"
                     style={{ color: heardColor?.hex ?? 'var(--accent-primary)' }}
                   >
-                    {midiToSolfege(livePitch.midi, true)}
+                    {livePitch.activeMidis && livePitch.activeMidis.length > 1
+                      ? livePitch.activeMidis.map((m) => midiToSolfege(m, true)).join(' + ')
+                      : midiToSolfege(livePitch.midi, true)}
                   </div>
                   <div className="text-xs text-[var(--text-secondary)] mt-1.5 font-bold">
                     {midiToAmerican(livePitch.midi)} · {livePitch.frequency.toFixed(1)} Hz ·{' '}
-                    {Math.abs(livePitch.cents) <= 15
+                    {Math.abs(livePitch.cents) <= 18
                       ? '✅ Perfecta'
                       : livePitch.cents > 0
                         ? `+${livePitch.cents}c`
@@ -284,7 +286,7 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
             </div>
           </div>
 
-          {/* Quick Interactive Middle C Test accompanied by CatMascot */}
+          {/* Quick Interactive Middle C Test + 1-Tap Keyboard Alignment */}
           <div
             className={`p-4 sm:p-5 rounded-3xl border-2 flex flex-col sm:flex-row items-center justify-between gap-4 transition-all ${
               testedMiddleC
@@ -324,26 +326,57 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 <div className="font-display font-bold text-[var(--text-primary)] text-base sm:text-lg leading-snug">
                   {testedMiddleC
                     ? `¡Miau-ravilloso, ${studentLabel}! ${catName} escuchó tu Do Central (Do4) perfecto 💜`
-                    : `Prueba rápida: tocá el Do Central (Do4) en tu piano`}
+                    : `Tocá el 3° Do desde la izquierda (Do4, justo al medio)`}
                 </div>
                 <div className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] mt-0.5">
                   {testedMiddleC
                     ? '¡Qué lindo suena tu piano! Ya estás lista para empezar tus lecciones.'
-                    : `${catName} tiene las orejitas atentas. Si querés oír cómo suena, tocá "Escuchar Do4".`}
+                    : livePitch && livePitch.midi !== 60
+                      ? `Escuché ${midiToSolfege(livePitch.midi, true)}. Si tocaste tu Do del medio y marcó otra nota, tocá "Alinear con mi Do4".`
+                      : `${catName} tiene las orejitas atentas. Si querés oír cómo suena, tocá "Escuchar Do4".`}
                 </div>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                pianoSynth.unlock();
-                pianoSynth.playNote(60, 0.9, 0.65, true);
-              }}
-              className="btn-tactile w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--pill-bg)] border border-[var(--pill-border)] text-xs sm:text-sm font-extrabold text-[var(--text-primary)] shrink-0 flex items-center justify-center gap-1.5"
-            >
-              🔊 Escuchar Do4
-            </button>
+            <div className="flex flex-col gap-2 w-full sm:w-auto shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  pianoSynth.unlock();
+                  pianoSynth.playNote(60, 0.9, 0.65, true);
+                }}
+                className="btn-tactile w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--pill-bg)] border border-[var(--pill-border)] text-xs sm:text-sm font-extrabold text-[var(--text-primary)] flex items-center justify-center gap-1.5"
+              >
+                🔊 Escuchar Do4
+              </button>
+
+              {livePitch && livePitch.midi !== 60 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const currentShift = settings.micTransposeSemitones ?? 0;
+                    const rawMidi = livePitch.midi - currentShift;
+                    const nextShift = Math.max(-24, Math.min(24, 60 - rawMidi));
+                    onUpdateSettings({ micTransposeSemitones: nextShift });
+                    setTestedMiddleC(true);
+                  }}
+                  className="btn-tactile w-full sm:w-auto px-4 py-2 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white border border-purple-800 text-xs font-extrabold flex items-center justify-center gap-1"
+                >
+                  🎯 Alinear con mi Do4
+                </button>
+              )}
+
+              {(settings.micTransposeSemitones ?? 0) !== 0 && (
+                <button
+                  type="button"
+                  onClick={() => onUpdateSettings({ micTransposeSemitones: 0 })}
+                  className="text-[11px] font-bold text-[var(--text-secondary)] underline hover:opacity-80 text-center"
+                >
+                  Restablecer afinación ({(settings.micTransposeSemitones ?? 0) > 0 ? '+' : ''}
+                  {settings.micTransposeSemitones} st)
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Sensitivity & Kid Options */}
@@ -378,6 +411,46 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
               })}
             </div>
 
+            {/* Piano de Oli 49-key layout toggle */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.keyboardLayoutMode !== 'auto'}
+              onClick={() =>
+                onUpdateSettings({
+                  keyboardLayoutMode: settings.keyboardLayoutMode === 'auto' ? 'oli-49' : 'auto'
+                })
+              }
+              className={`w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border-2 text-left transition-all ${
+                settings.keyboardLayoutMode !== 'auto'
+                  ? 'bg-[var(--accent-primary-soft)]/55 border-[var(--accent-primary)]/45'
+                  : 'bg-[var(--surface-muted)] border-[var(--surface-border)] hover:border-[var(--accent-primary)]/35'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="font-extrabold text-sm text-[var(--text-primary)] leading-snug">
+                  🎹 Teclado de Oli (49 teclas · Do2 a Do6)
+                </div>
+                <div className="text-xs font-medium text-[var(--text-secondary)] mt-0.5">
+                  Muestra exactamente las 4 octavas de tu piano real para que cada tecla coincida 1 a 1.
+                </div>
+              </div>
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border-2 p-0.5 transition-colors duration-200 ${
+                  settings.keyboardLayoutMode !== 'auto'
+                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)]'
+                    : 'bg-[var(--surface)] border-[var(--surface-border)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
+                    settings.keyboardLayoutMode !== 'auto' ? 'translate-x-6' : 'translate-x-0'
+                  }`}
+                />
+              </span>
+            </button>
+
             {/* Accessible Pill Switch for octaveLenient */}
             <button
               type="button"
@@ -392,7 +465,7 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
             >
               <div className="min-w-0">
                 <div className="font-extrabold text-sm text-[var(--text-primary)] leading-snug">
-                  🎹 Modo flexible de octava (para teclados chiquitos)
+                  ✨ Modo flexible de octava
                 </div>
                 <div className="text-xs font-medium text-[var(--text-secondary)] mt-0.5">
                   Acepta la nota correcta aunque se toque una octava más arriba o abajo.

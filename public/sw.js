@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oli-academia-v10';
+const CACHE_NAME = 'oli-academia-v11';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

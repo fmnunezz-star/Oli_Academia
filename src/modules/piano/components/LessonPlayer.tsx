@@ -29,6 +29,7 @@ import {
   UserSettings,
   ViewMode
 } from '../types/music';
+import { resolveKeyboardRange } from '../music/keyboardLayout';
 import { midiToSolfege } from '../music/noteUtils';
 import { CatMascot } from './CatMascot';
 import { CelebrationOverlay } from './CelebrationOverlay';
@@ -166,6 +167,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const [stepStatuses, setStepStatuses] = useState<Record<string, 'pending' | 'hit' | 'missed'>>({});
   const [matchedChordNotes, setMatchedChordNotes] = useState<number[]>([]);
   const [hitFlashMidis, setHitFlashMidis] = useState<number[]>([]);
+  const [sustainedHitMidis, setSustainedHitMidis] = useState<number[]>([]);
   const [wrongFlashMidis, setWrongFlashMidis] = useState<number[]>([]);
   const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
   const [streak, setStreak] = useState(0);
@@ -195,6 +197,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const hasCompletedRef = useRef<boolean>(false);
   const wrongFlashTimerRef = useRef<number | null>(null);
   const hitFlashTimerRef = useRef<number | null>(null);
+  const lastStepAdvanceRef = useRef<number>(0);
 
   useEffect(() => {
     return () => {
@@ -227,6 +230,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const speedEmoji = speed <= 0.55 ? '🐢' : speed < 0.95 ? '🐣' : speed > 1.05 ? '🚀' : '🎵';
 
   const activeStep = lesson.steps[activeStepIndex];
+  const [kbMinMidi, kbMaxMidi] = resolveKeyboardRange(lesson.keyRange, settings.keyboardLayoutMode);
 
   // Reset when lesson changes
   const resetLesson = useCallback(
@@ -240,6 +244,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       setStepStatuses({});
       setMatchedChordNotes([]);
       setHitFlashMidis([]);
+      setSustainedHitMidis([]);
       setWrongFlashMidis([]);
       if (wrongFlashTimerRef.current !== null) {
         window.clearTimeout(wrongFlashTimerRef.current);
@@ -529,6 +534,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           wrongFlashTimerRef.current = null;
         }
 
+        const matchedPlayedMidis = playedMidis.filter((m) =>
+          step.notes.some((t) => matchesNote(m, t.midi))
+        );
+        const sustainedNow = Array.from(
+          new Set([...matchedPlayedMidis, ...matchingTargets.map((n) => n.midi)])
+        );
+
         const nextMatched = Array.from(
           new Set([...matchedChordNotes, ...matchingTargets.map((n) => n.midi)])
         );
@@ -538,6 +550,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           // Partial chord hit: keep lit and wait for the remaining chord key(s)
           setMatchedChordNotes(nextMatched);
           setHitFlashMidis(nextMatched);
+          setSustainedHitMidis((prev) => Array.from(new Set([...prev, ...sustainedNow])));
           triggerKeySparkles(matchingTargets.map((n) => n.midi));
           setFeedback({
             text: `¡Bien ${matchingTargets.map((n) => midiToSolfege(n.midi)).join(' + ')}! Falta ${step.notes
@@ -559,6 +572,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         setStepStatuses((prev) => ({ ...prev, [step.id]: 'hit' }));
         setMatchedChordNotes([]);
         setHitFlashMidis(hitMidisList);
+        setSustainedHitMidis(Array.from(new Set([...hitMidisList, ...matchedPlayedMidis])));
         triggerKeySparkles(hitMidisList);
         if (hitFlashTimerRef.current !== null) {
           window.clearTimeout(hitFlashTimerRef.current);
@@ -590,6 +604,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         }
 
         const nextIndex = activeStepIndex + 1;
+        lastStepAdvanceRef.current = performance.now();
         if (nextIndex >= lesson.steps.length) {
           setActiveStepIndex(nextIndex);
           if (playMode === 'wait') {
@@ -602,6 +617,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           setActiveStepIndex(nextIndex);
         }
       } else {
+        // Brief grace window right after advancing so release tail of the previous key never flashes red
+        if (performance.now() - lastStepAdvanceRef.current < 120) {
+          return;
+        }
         // Simply Piano style: highlight the exact key she actually played (even when wrong!)
         const midi = playedMidis[0];
         setWrongFlashMidis([midi]);
@@ -683,6 +702,18 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         : [lastTriggeredNote.midi];
     evaluatePlayedMidis(batch);
   }, [lastTriggeredNote, evaluatePlayedMidis]);
+
+  // Release sustained hit protection as soon as Oli lifts her finger off the real key
+  useEffect(() => {
+    const active = livePitch?.activeMidis ?? [];
+    setSustainedHitMidis((prev) => {
+      if (prev.length === 0) return prev;
+      if (active.length === 0) return [];
+      const activeSet = new Set(active);
+      const remaining = prev.filter((m) => activeSet.has(m));
+      return remaining.length === prev.length ? prev : remaining;
+    });
+  }, [livePitch]);
 
   // PC Keyboard support for quick testing on desktop
   useEffect(() => {
@@ -1117,7 +1148,16 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             <Mic className="w-3.5 h-3.5" />
             {micStatus === 'listening' ? (
               <span className="flex items-center gap-1.5">
-                <span>{livePitch ? midiToSolfege(livePitch.midi, true) : 'Mic ON'}</span>
+                <span>
+                  {livePitch
+                    ? livePitch.activeMidis && livePitch.activeMidis.length > 1
+                      ? livePitch.activeMidis
+                          .slice(0, 3)
+                          .map((m) => midiToSolfege(m, true))
+                          .join('+')
+                      : midiToSolfege(livePitch.midi, true)
+                    : 'Mic ON'}
+                </span>
                 <span className="w-8 h-2 bg-emerald-500/20 rounded-full overflow-hidden hidden sm:inline-block">
                   <span
                     className="block h-full bg-emerald-500"
@@ -1348,30 +1388,41 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         )}
 
         {/* Interactive Sheet Music */}
-        {(settings.viewMode === 'sheet' || settings.viewMode === 'both') && (
-          <SheetMusicView
-            steps={lesson.steps}
-            clef={lesson.clef}
-            timeSignature={lesson.timeSignature}
-            currentBeat={currentBeat}
-            activeStepIndex={activeStepIndex}
-            stepStatuses={stepStatuses}
-            showNoteNames={settings.showNoteNames}
-            showFingerNumbers={settings.showFingerNumbers}
-            colorizeNotes={settings.colorizeNotes}
-            heardMidi={livePitch?.midi ?? null}
-            wrongMidi={wrongFlashMidis[0] ?? null}
-            compact={settings.viewMode === 'both'}
-          />
-        )}
+        {(settings.viewMode === 'sheet' || settings.viewMode === 'both') && (() => {
+          const activeTargetMidis = new Set((activeStep?.notes ?? []).map((n) => n.midi));
+          const sustainedSet = new Set(sustainedHitMidis);
+          const heldWrongMidi =
+            (livePitch?.activeMidis ?? []).find(
+              (m) =>
+                !activeTargetMidis.has(m) &&
+                !sustainedSet.has(m) &&
+                !(settings.octaveLenient && Array.from(activeTargetMidis).some((t) => t % 12 === m % 12))
+            ) ?? null;
+          return (
+            <SheetMusicView
+              steps={lesson.steps}
+              clef={lesson.clef}
+              timeSignature={lesson.timeSignature}
+              currentBeat={currentBeat}
+              activeStepIndex={activeStepIndex}
+              stepStatuses={stepStatuses}
+              showNoteNames={settings.showNoteNames}
+              showFingerNumbers={settings.showFingerNumbers}
+              colorizeNotes={settings.colorizeNotes}
+              heardMidi={livePitch?.midi ?? null}
+              wrongMidi={wrongFlashMidis[0] ?? heldWrongMidi}
+              compact={settings.viewMode === 'both'}
+            />
+          );
+        })()}
 
-        {/* Falling Notes + Touch Piano Container */}
+        {/* Falling Notes + Touch Piano Container (aligned 1:1 with Oli's 49-key piano!) */}
         <div className="mt-auto">
           {(settings.viewMode === 'falling' || settings.viewMode === 'both') && (
             <FallingNotesView
               steps={lesson.steps}
-              minMidi={lesson.keyRange[0]}
-              maxMidi={lesson.keyRange[1]}
+              minMidi={kbMinMidi}
+              maxMidi={kbMaxMidi}
               currentBeat={currentBeat}
               activeStepIndex={activeStepIndex}
               stepStatuses={stepStatuses}
@@ -1383,11 +1434,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           )}
 
           <PianoKeyboard
-            minMidi={lesson.keyRange[0]}
-            maxMidi={lesson.keyRange[1]}
+            minMidi={kbMinMidi}
+            maxMidi={kbMaxMidi}
             targetNotes={activeStep?.notes ?? []}
             heardMidi={livePitch?.midi ?? null}
+            heardMidis={livePitch?.activeMidis ?? []}
             hitMidis={hitFlashMidis}
+            sustainedHitMidis={sustainedHitMidis}
             wrongMidis={wrongFlashMidis}
             keyEffectId={keyEffectId}
             sparkleNotes={sparkleNotes}

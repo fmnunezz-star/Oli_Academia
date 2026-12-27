@@ -3,6 +3,7 @@ export type ClefType = 'treble' | 'bass' | 'grand';
 export type PlayMode = 'wait' | 'rhythm' | 'demo';
 export type ViewMode = 'both' | 'sheet' | 'falling';
 export type SensitivityPreset = 'suave' | 'normal' | 'ruidoso';
+export type KeyboardLayoutMode = 'oli-49' | 'auto';
 
 export interface SongNote {
   midi: number;
@@ -74,8 +75,10 @@ export interface UserSettings {
   showFingerNumbers: boolean;
   colorizeNotes: boolean;
   viewMode: ViewMode;
+  keyboardLayoutMode: KeyboardLayoutMode; // 'oli-49' = exact 49 keys Do2..Do6, 'auto' = per-song zoom
   sensitivity: SensitivityPreset;
   noiseFloor: number; // calibrated RMS noise floor
+  micTransposeSemitones: number; // optional semitone alignment if physical keyboard is shifted/transposed
   octaveLenient: boolean; // helpful for small keyboards or beginners
   enableFeedbackSounds: boolean;
   enableGuidePianoOnTouch: boolean;
@@ -199,6 +202,7 @@ export interface UserProfile {
 
 export interface PitchDetection {
   midi: number;
+  activeMidis?: number[];
   frequency: number;
   cents: number;
   confidence: number; // 0..1

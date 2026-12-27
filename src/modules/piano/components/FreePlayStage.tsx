@@ -241,12 +241,13 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
           heardMidi={livePitch?.midi ?? null}
         />
 
-        {/* Full 2.5 Octave Piano with Sparkles */}
+        {/* Full Piano adapted to Oli's 49 keys (Do2..Do6) */}
         <PianoKeyboard
-          minMidi={48}
-          maxMidi={79}
+          minMidi={settings.keyboardLayoutMode === 'auto' ? 48 : 36}
+          maxMidi={settings.keyboardLayoutMode === 'auto' ? 79 : 84}
           targetNotes={[]}
           heardMidi={livePitch?.midi ?? null}
+          heardMidis={livePitch?.activeMidis ?? []}
           hitMidis={activeMidi !== null ? [activeMidi] : []}
           showNoteNames={true}
           showFingerNumbers={false}
