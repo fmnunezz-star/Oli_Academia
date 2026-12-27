@@ -894,12 +894,49 @@ export const COURSES: Course[] = [
   {
     id: 'nivel-6',
     order: 6,
-    title: 'Nivel 6 · Clásicos de Concierto',
-    subtitle: 'Beethoven, Brahms, Bach, Saint-Saëns y Yiruma',
+    title: 'Nivel 6 · Teclas Negras y Clásicos de Concierto',
+    subtitle: 'Sostenidos, bemoles, Beethoven, Brahms, Bach, Saint-Saëns y Yiruma',
     badgeEmoji: '👑',
     gradient: 'from-cyan-500 to-blue-700',
-    description: 'Obras hermosas e inolvidables con teclas negras y mucha musicalidad.',
+    description: 'Dominá las teclas negras (# y b) y tocá obras inolvidables con mucha musicalidad.',
     lessons: [
+      makeLesson({
+        id: 'n6-teclas-negras',
+        courseId: 'nivel-6',
+        order: 0,
+        title: 'Teclas Negras: Sostenidos y Bemoles',
+        subtitle: 'Tu primer entrenamiento con Fa#, Sol#, Sib y Do#',
+        description:
+          'Antes de tocar obras de concierto, entrená tus dedos para subir suavemente a las teclas negras y volver a las blancas.',
+        tip: 'Recordá: # (sostenido) es la tecla negra de la DERECHA; b (bemol) es la tecla negra de la IZQUIERDA.',
+        bpm: 78,
+        timeSignature: [4, 4],
+        clef: 'treble',
+        difficulty: 'medio',
+        handFocus: 'right',
+        category: 'curso',
+        emoji: '🖤',
+        overrideRange: [60, 76],
+        items: [
+          ['F4', 1, 2, 'Fa'],
+          ['F#4', 1, 3, 'Fa#'],
+          ['G4', 2, 4, 'Sol'],
+          ['G4', 1, 3, 'Sol'],
+          ['G#4', 1, 4, 'Sol#'],
+          ['A4', 2, 5, 'La'],
+          ['B4', 1, 5, 'Si'],
+          ['Bb4', 1, 4, 'Sib'],
+          ['A4', 1, 3, 'La'],
+          ['G4', 1, 2, 'Sol'],
+          ['C5', 1, 3, 'Do'],
+          ['C#5', 1, 4, 'Do#'],
+          ['D5', 2, 5, 'Re'],
+          ['A4', 1, 2],
+          ['Bb4', 1, 3],
+          ['A4', 1, 2],
+          ['G4', 2, 1]
+        ]
+      }),
       makeLesson({
         id: 'n6-para-elisa',
         courseId: 'nivel-6',
@@ -914,6 +951,7 @@ export const COURSES: Course[] = [
         difficulty: 'desafio',
         handFocus: 'right',
         category: 'cancion',
+        isFeatured: true,
         emoji: '🎼',
         overrideRange: [60, 84],
         items: [
@@ -1108,6 +1146,7 @@ export const COURSES: Course[] = [
         difficulty: 'medio',
         handFocus: 'right',
         category: 'cancion',
+        isFeatured: true,
         emoji: '🎻',
         overrideRange: [60, 84],
         items: [
@@ -1216,6 +1255,7 @@ export const COURSES: Course[] = [
         difficulty: 'desafio',
         handFocus: 'both',
         category: 'cancion',
+        isFeatured: true,
         emoji: '💀',
         overrideRange: [43, 74],
         items: [
@@ -1276,6 +1316,7 @@ export const COURSES: Course[] = [
         difficulty: 'medio',
         handFocus: 'right',
         category: 'cancion',
+        isFeatured: true,
         emoji: '🌊',
         overrideRange: [60, 84],
         items: [

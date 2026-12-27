@@ -1,21 +1,30 @@
-const CACHE_NAME = 'simply-olivia-v1';
+const CACHE_NAME = 'simply-olivia-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(['./', './index.html', './manifest.json', './apple-touch-icon.png', './icon-192.png', './icon-512.png'])
+      cache.addAll([
+        './',
+        './index.html',
+        './manifest.json',
+        './apple-touch-icon.png',
+        './icon-192.png',
+        './icon-512.png'
+      ])
     )
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -23,9 +32,20 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first with automatic offline cache fallback so updates arrive seamlessly AND it works 100% offline!
+  const isDocument =
+    event.request.mode === 'navigate' ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('manifest.json');
+
+  // Always bypass stale HTTP cache on HTML/navigation so new GitHub Pages deploys arrive immediately on iPad,
+  // while still falling back to offline cache when Wi-Fi is off.
+  const networkFetch = isDocument
+    ? fetch(event.request, { cache: 'no-cache' })
+    : fetch(event.request);
+
   event.respondWith(
-    fetch(event.request)
+    networkFetch
       .then((response) => {
         if (response && response.status === 200) {
           const clone = response.clone();
@@ -33,6 +53,8 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+      .catch(() =>
+        caches.match(event.request).then((cached) => cached || caches.match('./index.html'))
+      )
   );
 });
