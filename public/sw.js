@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oli-academia-v12';
+const CACHE_NAME = 'oli-academia-v13';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -20,6 +20,24 @@ self.addEventListener('install', (event) => {
         './images/piano/libre.webp',
         './images/piano/juego.webp',
         './images/dibujo/galeria.webp',
+        './images/dibujo/anime/rostro-frontal-paso-4.webp',
+        './images/dibujo/anime/ojos-brillantes-paso-4.webp',
+        './images/dibujo/anime/rostro-tres-cuartos-paso-4.webp',
+        './images/dibujo/anime/sonrisa-picara-paso-4.webp',
+        './images/dibujo/anime/mirada-estrellitas-paso-4.webp',
+        './images/dibujo/anime/cara-sorpresa-paso-4.webp',
+        './images/dibujo/anime/bob-viento-paso-4.webp',
+        './images/dibujo/anime/coletas-gemelas-paso-4.webp',
+        './images/dibujo/anime/pelo-largo-trenza-paso-4.webp',
+        './images/dibujo/anime/rodetes-dobles-paso-4.webp',
+        './images/dibujo/anime/uniforme-paz-paso-4.webp',
+        './images/dibujo/anime/pose-salto-paso-4.webp',
+        './images/dibujo/anime/pose-sentada-paso-4.webp',
+        './images/dibujo/anime/pose-vestido-paso-4.webp',
+        './images/dibujo/anime/gatito-anime-paso-4.webp',
+        './images/dibujo/anime/perrito-esponjoso-paso-4.webp',
+        './images/dibujo/anime/conejito-flores-paso-4.webp',
+        './images/dibujo/anime/chica-con-perrito-paso-4.webp',
         './images/dibujo/cuentos/princesa-estrellas-paso-4.webp',
         './images/dibujo/cuentos/gatito-corona-paso-4.webp',
         './images/dibujo/cuentos/castillo-nubes-paso-4.webp',
