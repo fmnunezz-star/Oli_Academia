@@ -51,7 +51,8 @@ import type {
   DrawingCategory,
   DrawingLesson,
   DrawingProfile,
-  DrawingStyleLineId
+  DrawingStyleLineId,
+  UpcomingDrawingVariant
 } from './types';
 
 type SectionFilter = 'todas' | DrawingCategory;
@@ -83,6 +84,11 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
   const [badgesOpen, setBadgesOpen] = useState(false);
   const [rewardsOpen, setRewardsOpen] = useState(false);
   const [rewardsTab, setRewardsTab] = useState<'cats' | 'wardrobe' | 'magic' | 'badges'>('cats');
+  const [selectedVariant, setSelectedVariant] = useState<{
+    variant: UpcomingDrawingVariant;
+    sectionCode: string;
+    sectionTitle: string;
+  } | null>(null);
   const [pettedRecently, setPettedRecently] = useState(false);
   const [petCount, setPetCount] = useState(0);
   const [uploadBusy, setUploadBusy] = useState(false);
@@ -96,6 +102,17 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!selectedVariant) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSelectedVariant(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedVariant]);
 
   const stats = useMemo(() => getDrawingStats(profile), [profile]);
   const activeStyleLine = useMemo(
@@ -877,6 +894,82 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                         );
                       })}
                     </div>
+
+                    {level.upcomingVariants && level.upcomingVariants.length > 0 && (
+                      <div className="pt-2 space-y-3">
+                        <div className="flex items-center gap-3 px-1">
+                          <div
+                            aria-hidden="true"
+                            className="h-px flex-1 border-t border-dashed"
+                            style={{ borderColor: 'var(--surface-border)' }}
+                          />
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-display font-bold shrink-0">
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>
+                              Próximamente · {level.upcomingVariants.length} ideas para elegir
+                            </span>
+                          </span>
+                          <div
+                            aria-hidden="true"
+                            className="h-px flex-1 border-t border-dashed"
+                            style={{ borderColor: 'var(--surface-border)' }}
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-4">
+                          {level.upcomingVariants.map((variant) => (
+                            <button
+                              key={variant.code}
+                              type="button"
+                              onClick={() =>
+                                setSelectedVariant({
+                                  variant,
+                                  sectionCode: level.code,
+                                  sectionTitle: level.title
+                                })
+                              }
+                              className="group relative overflow-hidden text-left storybook-card rounded-[1.5rem] border-2 border-dashed border-sky-400/35 hover:border-sky-300/80 transition-all duration-300 hover:-translate-y-1 active:scale-[0.99] flex flex-col"
+                              aria-label={`Ver vista previa de ${variant.code}: ${variant.title} (Próximamente)`}
+                            >
+                              <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#fffdf8]">
+                                <img
+                                  src={variant.coverImage}
+                                  alt={variant.title}
+                                  loading="lazy"
+                                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                                />
+
+                                <div
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#21123a]/20 to-transparent"
+                                />
+
+                                <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full storybook-glass border text-white text-[11px] sm:text-xs font-display font-bold tracking-wide shadow">
+                                  {variant.code}
+                                </span>
+
+                                <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-950/75 backdrop-blur-md border border-sky-300/40 text-sky-100 text-[10px] sm:text-[11px] font-display font-bold shadow">
+                                  <Clock className="w-3 h-3 shrink-0" />
+                                  <span className="hidden sm:inline">Próximamente</span>
+                                </span>
+                              </div>
+
+                              <div className="px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2">
+                                <span
+                                  className="text-lg sm:text-xl leading-none shrink-0"
+                                  aria-hidden="true"
+                                >
+                                  {variant.emoji}
+                                </span>
+                                <h3 className="font-display font-bold text-xs sm:text-[15px] tracking-tight leading-snug line-clamp-2">
+                                  {variant.title}
+                                </h3>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </section>
                 );
               })}
@@ -1185,6 +1278,71 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                 <Gift className="w-4 h-4" />
                 Ir al Refugio
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Upcoming Variant Full-Size Preview Modal */}
+      {selectedVariant && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0d061c]/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setSelectedVariant(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Vista previa de ${selectedVariant.variant.code}: ${selectedVariant.variant.title}`}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="storybook-card w-full max-w-2xl max-h-[92vh] flex flex-col rounded-[2rem] border-2 border-dashed border-sky-400/50 shadow-2xl overflow-hidden animate-pop-bounce"
+            style={{
+              backgroundColor: 'var(--surface)',
+              color: 'var(--text-primary)'
+            }}
+          >
+            <div className="relative aspect-[4/3] max-h-[70vh] w-full bg-[#fffdf8] overflow-hidden shrink-0 flex items-center justify-center">
+              <img
+                src={selectedVariant.variant.coverImage}
+                alt={selectedVariant.variant.title}
+                className="w-full h-full object-contain"
+              />
+
+              <span className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full storybook-glass border text-white text-xs sm:text-sm font-display font-bold tracking-wide shadow-lg">
+                {selectedVariant.variant.code}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setSelectedVariant(null)}
+                className="btn-tactile absolute top-3.5 right-3.5 p-2 rounded-2xl storybook-glass border text-white shadow-lg"
+                aria-label="Cerrar vista previa"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="text-3xl leading-none shrink-0" aria-hidden="true">
+                  {selectedVariant.variant.emoji}
+                </span>
+                <div className="min-w-0">
+                  <h2 className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-tight">
+                    {selectedVariant.variant.title}
+                  </h2>
+                  <p
+                    className="text-xs sm:text-sm font-semibold mt-0.5 truncate"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    {selectedVariant.sectionCode} · {selectedVariant.sectionTitle}
+                  </p>
+                </div>
+              </div>
+
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-xs font-display font-bold shrink-0">
+                <Clock className="w-3.5 h-3.5" />
+                <span>Próximamente</span>
+              </span>
             </div>
           </div>
         </div>

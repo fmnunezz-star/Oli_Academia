@@ -163,6 +163,45 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 cl
     expect(getFollowingLesson('anime-chica-con-perrito')).toBeNull();
     expect(getDrawingLessonById('anime-coletas-gemelas')?.title).toBeTruthy();
   });
+
+  it('defines 10 valid Próximamente preview variants per anime section (A1..A5) and none on P1 without polluting lessons', () => {
+    const publicDir = path.resolve(process.cwd(), 'public');
+    const animeLevels = getLevelsForStyleLine('anime');
+    expect(animeLevels.map((l) => l.code)).toEqual(['A1', 'A2', 'A3', 'A4', 'A5']);
+
+    const seenCodes = new Set<string>();
+    let totalVariants = 0;
+
+    for (const level of animeLevels) {
+      expect(level.upcomingVariants, `Missing upcomingVariants on ${level.code}`).toBeDefined();
+      expect(level.upcomingVariants).toHaveLength(10);
+
+      level.upcomingVariants!.forEach((variant, idx) => {
+        const expectedCode = `${level.code}-${idx + 1}`;
+        expect(variant.code).toBe(expectedCode);
+        expect(seenCodes.has(variant.code), `Duplicate variant code: ${variant.code}`).toBe(false);
+        seenCodes.add(variant.code);
+
+        expect(variant.title.trim().length, `Empty title for ${variant.code}`).toBeGreaterThan(0);
+        expect(variant.emoji.trim().length, `Empty emoji for ${variant.code}`).toBeGreaterThan(0);
+        expect(variant.coverImage).toMatch(
+          /^\.\/images\/dibujo\/anime\/variants\/a[1-5]-([1-9]|10)\.webp$/
+        );
+
+        const absFile = path.join(publicDir, variant.coverImage.replace(/^\.\//, ''));
+        expect(fs.existsSync(absFile), `Missing variant image: ${absFile}`).toBe(true);
+        expect(fs.statSync(absFile).size, `Empty variant image: ${absFile}`).toBeGreaterThan(0);
+        totalVariants++;
+      });
+    }
+
+    expect(totalVariants).toBe(50);
+    expect(seenCodes.size).toBe(50);
+
+    const princessLevel = DRAWING_LEVELS.find((l) => l.id === 'nivel-cuentos');
+    expect(princessLevel).toBeDefined();
+    expect(princessLevel?.upcomingVariants).toBeUndefined();
+  });
 });
 
 describe('Oli Dibuja 30-step UI helpers (buildStepPhases & computeStepDiffPixels)', () => {

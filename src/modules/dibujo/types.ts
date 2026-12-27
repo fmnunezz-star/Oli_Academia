@@ -100,6 +100,14 @@ export interface DrawingLesson {
   annotations?: DrawingAnnotation[];
 }
 
+export interface UpcomingDrawingVariant {
+  /** Short unique code shown on the card pill (e.g. "A1-1", "A2-10") */
+  code: string;
+  title: string;
+  emoji: string;
+  coverImage: string;
+}
+
 export interface DrawingLevel {
   id: string;
   /** Short section code combining style line prefix and section number (e.g. "A1", "A2", "P1") */
@@ -117,6 +125,7 @@ export interface DrawingLevel {
   coverImage?: string;
   featured?: boolean;
   lessons: DrawingLesson[];
+  upcomingVariants?: UpcomingDrawingVariant[];
 }
 
 export interface DrawingLessonProgress {
