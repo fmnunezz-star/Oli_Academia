@@ -1,11 +1,11 @@
 {
-  "name": "Simply Olivia",
-  "short_name": "Simply Olivia",
-  "description": "Aprende piano con Lulú escuchando en tiempo real con micrófono en tu iPad",
+  "name": "Oli Academia",
+  "short_name": "Oli Academia",
+  "description": "Academia interactiva para Olivia en iPad: Piano mágico con Lulú, Dibujo realista en papel y nuevas materias",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#faf5ff",
   "theme_color": "#a855f7",
   "icons": [

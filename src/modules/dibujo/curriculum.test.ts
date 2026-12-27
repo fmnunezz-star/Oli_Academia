@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ALL_DRAWING_LESSONS,
+  DRAWING_LEVELS,
+  getDrawingLessonById,
+  getFollowingLesson,
+  getNextDrawingLesson
+} from './curriculum';
+import { DEFAULT_DRAWING_PROFILE } from './storage';
+
+describe('Oli Dibuja realistic paper-drawing curriculum', () => {
+  it('defines 5 progressive realism levels with 20 lessons total', () => {
+    expect(DRAWING_LEVELS).toHaveLength(5);
+    expect(ALL_DRAWING_LESSONS).toHaveLength(20);
+    const categories = DRAWING_LEVELS.map((l) => l.category);
+    expect(categories).toEqual(['fundamentos', 'rasgos', 'angulos', 'pelos', 'manos']);
+  });
+
+  it('has unique lesson IDs, valid step indices, and no inverted single-arc circle bugs', () => {
+    const ids = ALL_DRAWING_LESSONS.map((l) => l.id);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    for (const lesson of ALL_DRAWING_LESSONS) {
+      expect(lesson.steps.length).toBeGreaterThanOrEqual(4);
+      expect(lesson.strokes.length).toBeGreaterThanOrEqual(lesson.steps.length);
+      for (const stroke of lesson.strokes) {
+        expect(stroke.step).toBeGreaterThanOrEqual(0);
+        expect(stroke.step).toBeLessThan(lesson.steps.length);
+        expect(stroke.d.trim().length).toBeGreaterThan(0);
+        // Guard against the single-arc ".9" inverted circle bug
+        expect(stroke.d).not.toMatch(/0 1 0 [0-9]+\.9/);
+      }
+    }
+  });
+
+  it('resolves next and following lessons correctly as progress advances', () => {
+    const first = getNextDrawingLesson(DEFAULT_DRAWING_PROFILE);
+    expect(first.id).toBe('n1-escala-tonal-esfera');
+
+    const second = getFollowingLesson(first.id);
+    expect(second?.id).toBe('n1-loomis-frontal');
+
+    const afterFirstDone = getNextDrawingLesson({
+      ...DEFAULT_DRAWING_PROFILE,
+      progress: {
+        [first.id]: {
+          lessonId: first.id,
+          stars: 3,
+          completions: 1,
+          lastPracticedAt: new Date().toISOString()
+        }
+      }
+    });
+    expect(afterFirstDone.id).toBe('n1-loomis-frontal');
+    expect(getDrawingLessonById('n5-mano-escorzo')?.difficulty).toBe('Maestría');
+  });
+});

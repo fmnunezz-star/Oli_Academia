@@ -501,8 +501,38 @@
   .confetti-piece,
   .animate-pulse-soft,
   .animate-float,
-  .animate-pop {
+  .animate-pop,
+  .animate-stroke-draw,
+  .animate-fade-soft {
     animation: none !important;
     transition: none !important;
   }
+}
+
+@keyframes strokeDraw {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-stroke-draw {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: strokeDraw 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fadeInSoft {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.animate-fade-soft {
+  animation: fadeInSoft 0.55s ease-out forwards;
 }

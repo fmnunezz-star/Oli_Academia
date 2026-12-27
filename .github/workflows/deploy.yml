@@ -1,4 +1,4 @@
-name: Deploy Simply Olivia to GitHub Pages
+name: Deploy Oli Academia to GitHub Pages
 
 on:
   push:
