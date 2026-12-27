@@ -69,7 +69,12 @@ const ANIME_SECTION_FILTERS: Array<{
   { id: 'anime-expresiones', label: 'Expresiones', emoji: '🤩', code: 'A2' },
   { id: 'anime-pelos', label: 'Pelos', emoji: '💇‍♀️', code: 'A3' },
   { id: 'anime-cuerpo', label: 'Cuerpo Entero', emoji: '💃', code: 'A4' },
-  { id: 'anime-animales', label: 'Animales', emoji: '🐾', code: 'A5' }
+  { id: 'anime-animales', label: 'Animales', emoji: '🐾', code: 'A5' },
+  { id: 'anime-ropa', label: 'Ropa', emoji: '👗', code: 'A6' },
+  { id: 'anime-chibi', label: 'Chibis', emoji: '🧸', code: 'A7' },
+  { id: 'anime-fantasia', label: 'Fantasía', emoji: '🧚', code: 'A8' },
+  { id: 'anime-objetos', label: 'Objetos', emoji: '🧁', code: 'A9' },
+  { id: 'anime-escenas', label: 'Escenas', emoji: '🌸', code: 'A10' }
 ];
 
 export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partial<ModuleProps> = {}) {
@@ -182,7 +187,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
   }, []);
 
   const levelBadges = useMemo(() => {
-    return DRAWING_LEVELS.map((level) => {
+    return DRAWING_LEVELS.filter((level) => level.lessons.length > 0).map((level) => {
       const done = level.lessons.filter((l) => Boolean(profile.progress[l.id])).length;
       const total = level.lessons.length;
       const lineMeta = getStyleLineById(level.styleLine);
@@ -195,7 +200,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
         emoji: level.badgeEmoji,
         done,
         total,
-        unlocked: done >= total
+        unlocked: total > 0 && done >= total
       };
     });
   }, [profile.progress]);
@@ -837,12 +842,14 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
               </div>
 
               {visibleLevels.map((level) => {
+                const hasLessons = level.lessons.length > 0;
+                const upcomingCount = level.upcomingVariants?.length ?? 0;
                 const completedInLevel = level.lessons.filter((l) =>
                   Boolean(profile.progress[l.id])
                 ).length;
-                const progressPct = Math.round(
-                  (completedInLevel / Math.max(1, level.lessons.length)) * 100
-                );
+                const progressPct = hasLessons
+                  ? Math.round((completedInLevel / level.lessons.length) * 100)
+                  : 0;
                 const isExpanded = Boolean(expandedLevelIds[level.id]);
 
                 return (
@@ -886,40 +893,66 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                               {level.title}
                             </h3>
                           </div>
-                          <div className="mt-1 flex items-center gap-2">
-                            <div className="w-24 sm:w-32 h-2 rounded-full bg-black/20 overflow-hidden shrink-0">
-                              <div
-                                className="h-full rounded-full bg-gradient-to-r from-pink-400 to-amber-300 transition-all duration-500"
-                                style={{ width: `${progressPct}%` }}
-                              />
+                          {hasLessons ? (
+                            <div className="mt-1 flex items-center gap-2">
+                              <div className="w-24 sm:w-32 h-2 rounded-full bg-black/20 overflow-hidden shrink-0">
+                                <div
+                                  className="h-full rounded-full bg-gradient-to-r from-pink-400 to-amber-300 transition-all duration-500"
+                                  style={{ width: `${progressPct}%` }}
+                                />
+                              </div>
+                              <span
+                                className="font-display font-bold text-[11px] shrink-0"
+                                style={{ color: 'var(--text-secondary)' }}
+                              >
+                                {progressPct}%
+                              </span>
+                              <span
+                                className="hidden sm:inline text-xs font-semibold truncate"
+                                style={{ color: 'var(--text-secondary)' }}
+                              >
+                                · {level.subtitle}
+                              </span>
                             </div>
-                            <span
-                              className="font-display font-bold text-[11px] shrink-0"
-                              style={{ color: 'var(--text-secondary)' }}
-                            >
-                              {progressPct}%
-                            </span>
-                            <span
-                              className="hidden sm:inline text-xs font-semibold truncate"
-                              style={{ color: 'var(--text-secondary)' }}
-                            >
-                              · {level.subtitle}
-                            </span>
-                          </div>
+                          ) : (
+                            <div className="mt-1 flex items-center gap-2 min-w-0">
+                              <span className="inline-flex items-center gap-1 font-display font-bold text-[11px] text-sky-300 shrink-0">
+                                <Clock className="w-3 h-3 shrink-0" />
+                                <span>Próximamente</span>
+                              </span>
+                              <span
+                                className="hidden sm:inline text-xs font-semibold truncate"
+                                style={{ color: 'var(--text-secondary)' }}
+                              >
+                                · {level.subtitle}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <span
-                          className="px-3 py-1 rounded-full border font-display font-bold text-xs shrink-0"
-                          style={{
-                            backgroundColor: 'var(--pill-bg)',
-                            borderColor: 'var(--pill-border)',
-                            color: 'var(--pill-text)'
-                          }}
-                        >
-                          {completedInLevel}/{level.lessons.length} ⭐
-                        </span>
+                        {hasLessons ? (
+                          <span
+                            className="px-3 py-1 rounded-full border font-display font-bold text-xs shrink-0"
+                            style={{
+                              backgroundColor: 'var(--pill-bg)',
+                              borderColor: 'var(--pill-border)',
+                              color: 'var(--pill-text)'
+                            }}
+                          >
+                            {completedInLevel}/{level.lessons.length} ⭐
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 font-display font-bold text-xs shrink-0">
+                            <Clock className="w-3 h-3 shrink-0" />
+                            <span>
+                              {upcomingCount > 0
+                                ? `${upcomingCount} ${upcomingCount === 1 ? 'idea' : 'ideas'}`
+                                : 'Próximamente'}
+                            </span>
+                          </span>
+                        )}
                         <span
                           className="w-9 h-9 rounded-full border flex items-center justify-center shrink-0"
                           style={{
@@ -938,7 +971,8 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
 
                     {isExpanded && (
                       <div className="p-4 sm:p-5 space-y-5 animate-fade-soft">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                        {hasLessons && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                           {level.lessons.map((lesson) => {
                             const prog = profile.progress[lesson.id];
                             const isCompleted = Boolean(prog);
@@ -1006,10 +1040,11 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                               </button>
                             );
                           })}
-                        </div>
+                          </div>
+                        )}
 
                         {level.upcomingVariants && level.upcomingVariants.length > 0 && (
-                          <div className="pt-2 space-y-3">
+                          <div className={hasLessons ? 'pt-2 space-y-3' : 'space-y-3'}>
                             <div className="flex items-center gap-3 px-1">
                               <div
                                 aria-hidden="true"
@@ -1019,7 +1054,9 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-display font-bold shrink-0">
                                 <Clock className="w-3.5 h-3.5" />
                                 <span>
-                                  Próximamente · {level.upcomingVariants.length} ideas para elegir
+                                  Próximamente · {level.upcomingVariants.length}{' '}
+                                  {level.upcomingVariants.length === 1 ? 'idea' : 'ideas'} para
+                                  elegir
                                 </span>
                               </span>
                               <div

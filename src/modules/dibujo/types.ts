@@ -10,6 +10,11 @@ export type DrawingCategory =
   | 'anime-pelos'
   | 'anime-cuerpo'
   | 'anime-animales'
+  | 'anime-ropa'
+  | 'anime-chibi'
+  | 'anime-fantasia'
+  | 'anime-objetos'
+  | 'anime-escenas'
   | 'princesas';
 
 export interface DrawingStyleLine {

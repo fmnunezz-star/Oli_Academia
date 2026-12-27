@@ -18,6 +18,11 @@ import { A2_UPCOMING_VARIANTS } from './variants/a2Variants';
 import { A3_UPCOMING_VARIANTS } from './variants/a3Variants';
 import { A4_UPCOMING_VARIANTS } from './variants/a4Variants';
 import { A5_UPCOMING_VARIANTS } from './variants/a5Variants';
+import { A6_UPCOMING_VARIANTS } from './variants/a6Variants';
+import { A7_UPCOMING_VARIANTS } from './variants/a7Variants';
+import { A8_UPCOMING_VARIANTS } from './variants/a8Variants';
+import { A9_UPCOMING_VARIANTS } from './variants/a9Variants';
+import { A10_UPCOMING_VARIANTS } from './variants/a10Variants';
 
 /**
  * Líneas de estilo de Oli Dibuja.
@@ -30,7 +35,7 @@ export const DRAWING_STYLE_LINES: DrawingStyleLine[] = [
     codePrefix: 'A',
     title: 'Línea Anime',
     shortTitle: 'Anime',
-    subtitle: 'Caras, expresiones, pelos, posturas de cuerpo entero y animales en estilo anime moderno',
+    subtitle: 'Caras, expresiones, pelos, poses, animales, ropa, chibis, fantasía, objetos y escenas anime',
     emoji: '🌸',
     status: 'active',
     gradient: 'from-pink-500/20 via-fuchsia-500/15 to-amber-300/20',
@@ -151,10 +156,90 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     upcomingVariants: A5_UPCOMING_VARIANTS
   },
   {
+    id: 'nivel-anime-ropa',
+    code: 'A6',
+    styleLine: 'anime',
+    number: 6,
+    title: 'Ropa y Outfits Anime',
+    subtitle: 'Vestidos de princesa, uniformes, kimonos, buzos y trajes mágicos para vestir tus personajes',
+    emoji: '👗',
+    category: 'anime-ropa',
+    gradient: 'from-rose-400/20 via-pink-400/15 to-amber-300/15',
+    accentBorder: 'border-rose-400/45',
+    badgeTitle: 'Diseñadora Anime',
+    badgeEmoji: '👗',
+    lessons: [],
+    upcomingVariants: A6_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-anime-chibi',
+    code: 'A7',
+    styleLine: 'anime',
+    number: 7,
+    title: 'Chibis Adorables',
+    subtitle: 'Personajitos mini de cabeza grande en poses tiernas con nubes, cupcakes y ositos',
+    emoji: '🧸',
+    category: 'anime-chibi',
+    gradient: 'from-orange-400/20 via-amber-300/15 to-pink-400/15',
+    accentBorder: 'border-orange-400/45',
+    badgeTitle: 'Maestra Chibi',
+    badgeEmoji: '🧸',
+    lessons: [],
+    upcomingVariants: A7_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-anime-fantasia',
+    code: 'A8',
+    styleLine: 'anime',
+    number: 8,
+    title: 'Fantasía y Magia',
+    subtitle: 'Hadas, brujitas dulces, sirenas, unicornios, dragones bebé y guardianas de la luna',
+    emoji: '🧚',
+    category: 'anime-fantasia',
+    gradient: 'from-indigo-500/20 via-purple-400/15 to-fuchsia-400/15',
+    accentBorder: 'border-indigo-400/45',
+    badgeTitle: 'Guardiana Mágica',
+    badgeEmoji: '🧚',
+    lessons: [],
+    upcomingVariants: A8_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-anime-objetos',
+    code: 'A9',
+    styleLine: 'anime',
+    number: 9,
+    title: 'Accesorios y Objetos Cute',
+    subtitle: 'Mochilas, varitas, cupcakes, diarios, pociones y detalles mágicos para completar tus láminas',
+    emoji: '🧁',
+    category: 'anime-objetos',
+    gradient: 'from-cyan-400/20 via-sky-400/15 to-pink-300/15',
+    accentBorder: 'border-cyan-400/45',
+    badgeTitle: 'Creadora de Detalles',
+    badgeEmoji: '🧁',
+    lessons: [],
+    upcomingVariants: A9_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-anime-escenas',
+    code: 'A10',
+    styleLine: 'anime',
+    number: 10,
+    title: 'Escenas y Fondos Anime',
+    subtitle: 'Picnics bajo cerezos, ventanas al atardecer, casitas del árbol y paisajes de ensueño',
+    emoji: '🌸',
+    category: 'anime-escenas',
+    gradient: 'from-teal-400/20 via-emerald-300/15 to-sky-400/15',
+    accentBorder: 'border-teal-400/45',
+    badgeTitle: 'Ilustradora de Mundos',
+    badgeEmoji: '🌸',
+    lessons: [],
+    upcomingVariants: A10_UPCOMING_VARIANTS
+  },
+  {
     id: 'nivel-cuentos',
     code: 'P1',
     styleLine: 'princesas',
-    number: 6,
+    number: 11,
     title: 'Cuento de Princesas',
     subtitle: 'Dibujos de cuento en acuarela pastel paso a paso: princesas, gatitos reales, castillo, hada y unicornio',
     emoji: '👑',
