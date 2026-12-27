@@ -27,10 +27,10 @@ const PIXELS_PER_BEAT = 104;
 const PLAYHEAD_X = 164;
 
 /**
- * Interactive Scrolling Musical Staff modeled directly after Simply Piano:
- * - Clean bright sheet-music card with glowing blue playhead
+ * Interactive Scrolling Musical Staff:
+ * - Always keeps a crystal-clean warm white paper (#FFFDFB) for effortless sight-reading
+ * - Lilac/pink feline touches live strictly on the frame, playhead, and callout pill
  * - Supports Treble (Clave de Sol), Bass (Clave de Fa), and Grand Staff (Two Hands!)
- * - Accurate noteheads (whole/half/quarter/eighth), stems, ledger lines, sharps, solfège & finger badges
  */
 export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
   steps,
@@ -88,7 +88,7 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
           y1={y}
           x2={viewWidth - 16}
           y2={y}
-          stroke="#cbd5e1"
+          stroke="#cfc4dc"
           strokeWidth={1.6}
         />
       );
@@ -115,7 +115,7 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
         y1={ly}
         x2={x + 16}
         y2={ly}
-        stroke="#64748b"
+        stroke="#6d4c8c"
         strokeWidth={1.8}
       />
     ));
@@ -125,16 +125,29 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
   const activeStep = steps[activeStepIndex];
 
   return (
-    <div className="relative w-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden no-select">
-      {/* Subtle floating target callout pill in top-right */}
+    <div
+      className="relative w-full rounded-3xl shadow-tactile-card border-2 overflow-hidden no-select"
+      style={{
+        backgroundColor: 'var(--sheet-bg, #fffdfb)',
+        borderColor: 'var(--sheet-border, #e9d5ff)'
+      }}
+    >
+      {/* Cute theme-aware target callout pill in top-right */}
       {activeStep && (
-        <div className="absolute top-2 right-3 z-20 flex items-center gap-2 bg-slate-900/90 text-white px-3 py-1 rounded-full text-xs sm:text-sm font-bold shadow-md backdrop-blur">
-          <span className="text-sky-300">Tocá:</span>
-          <span>
+        <div
+          className="absolute top-2 right-3 z-20 flex items-center gap-2 px-3 py-1 rounded-full text-xs sm:text-sm font-display font-bold shadow-sm border backdrop-blur-sm"
+          style={{
+            backgroundColor: 'var(--pill-bg, #f3e8ff)',
+            borderColor: 'var(--pill-border, #d8b4fe)',
+            color: 'var(--pill-text, #6b21a8)'
+          }}
+        >
+          <span className="opacity-80">Tocá:</span>
+          <span className="text-sm sm:text-base">
             {activeStep.notes.map((n) => midiToSolfege(n.midi)).join(' + ')}
           </span>
           {showFingerNumbers && activeStep.notes[0]?.finger && (
-            <span className="px-1.5 py-0.5 rounded-full bg-sky-500 text-white text-[11px]">
+            <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white text-[11px] font-display shadow-sm">
               Dedo {activeStep.notes.map((n) => n.finger ?? '?').join('+')}
             </span>
           )}
@@ -148,18 +161,22 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
       >
         <defs>
           <linearGradient id="playheadGlow" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0" />
-            <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+            <stop offset="0%" stopColor="#d946ef" stopOpacity="0" />
+            <stop offset="50%" stopColor="#d946ef" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#d946ef" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="playheadLine" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#ec4899" />
+            <stop offset="100%" stopColor="#a855f7" />
           </linearGradient>
           <clipPath id="notesClip">
             <rect x={112} y={0} width={viewWidth - 122} height={viewHeight} />
           </clipPath>
         </defs>
 
-        {/* Left clef backdrop */}
-        <rect x={0} y={0} width={116} height={viewHeight} fill="#f8fafc" />
-        <line x1={116} y1={10} x2={116} y2={viewHeight - 10} stroke="#e2e8f0" strokeWidth={1.5} />
+        {/* Left clef soft warm lilac backdrop */}
+        <rect x={0} y={0} width={116} height={viewHeight} fill="#faf5ff" />
+        <line x1={116} y1={10} x2={116} y2={viewHeight - 10} stroke="#e9d5ff" strokeWidth={1.6} />
 
         {/* Staff lines */}
         {(clef === 'treble' || isGrand) && renderStaffLines(trebleBottomY)}
@@ -172,7 +189,7 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
             y1={trebleBottomY - 4 * LINE_GAP}
             x2={26}
             y2={bassBottomY}
-            stroke="#334155"
+            stroke="#4c1d73"
             strokeWidth={4}
             strokeLinecap="round"
           />
@@ -184,7 +201,7 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
             x={34}
             y={trebleBottomY - 4}
             fontSize="68"
-            fill="#1e293b"
+            fill="#3b1d5e"
             fontFamily="Georgia, 'Times New Roman', serif"
           >
             𝄞
@@ -195,7 +212,7 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
             x={36}
             y={bassBottomY - 12}
             fontSize="52"
-            fill="#1e293b"
+            fill="#3b1d5e"
             fontFamily="Georgia, 'Times New Roman', serif"
           >
             𝄢
@@ -204,37 +221,45 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
 
         {/* Time Signature */}
         {(clef === 'treble' || isGrand) && (
-          <g fill="#334155" fontWeight="800" fontSize="22" textAnchor="middle">
+          <g fill="#4c1d73" fontWeight="800" fontSize="22" textAnchor="middle">
             <text x={92} y={trebleBottomY - 34}>{timeSignature[0]}</text>
             <text x={92} y={trebleBottomY - 10}>{timeSignature[1]}</text>
           </g>
         )}
         {(clef === 'bass' || isGrand) && (
-          <g fill="#334155" fontWeight="800" fontSize="22" textAnchor="middle">
+          <g fill="#4c1d73" fontWeight="800" fontSize="22" textAnchor="middle">
             <text x={92} y={bassBottomY - 34}>{timeSignature[0]}</text>
             <text x={92} y={bassBottomY - 10}>{timeSignature[1]}</text>
           </g>
         )}
 
-        {/* Glowing Playhead Zone (Simply Piano style) */}
+        {/* Glowing Playhead Zone (Fuchsia-Lilac with tiny paw cap) */}
         <rect x={PLAYHEAD_X - 24} y={6} width={48} height={viewHeight - 12} fill="url(#playheadGlow)" />
         <line
           x1={PLAYHEAD_X}
-          y1={8}
+          y1={16}
           x2={PLAYHEAD_X}
           y2={viewHeight - 8}
-          stroke="#0ea5e9"
+          stroke="url(#playheadLine)"
           strokeWidth={3.5}
           strokeLinecap="round"
         />
-        <circle cx={PLAYHEAD_X} cy={12} r={5} fill="#0ea5e9" />
+        {/* Tiny cute paw cap at top of playhead */}
+        <g transform={`translate(${PLAYHEAD_X}, 11)`} fill="#ec4899">
+          <ellipse cx={0} cy={2} rx={4.2} ry={3.2} />
+          <circle cx={-4.2} cy={-2} r={1.7} />
+          <circle cx={-1.4} cy={-3.6} r={1.7} />
+          <circle cx={1.4} cy={-3.6} r={1.7} />
+          <circle cx={4.2} cy={-2} r={1.7} />
+        </g>
 
         {/* Live Microphone Ghost Note on the playhead so Olivia sees what she just played */}
         {heardMidi !== null && heardMidi >= 36 && heardMidi <= 96 && (() => {
           const { y } = getNoteY(heardMidi);
           if (y < 8 || y > viewHeight - 8) return null;
           return (
-            <g opacity={0.85}>
+            <g opacity={0.88}>
+              <circle cx={PLAYHEAD_X} cy={y} r={15} fill="#fbbf24" opacity={0.28} />
               <ellipse
                 cx={PLAYHEAD_X}
                 cy={y}
@@ -265,7 +290,7 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
                 }
                 x2={x}
                 y2={clef === 'treble' ? trebleBottomY : bassBottomY}
-                stroke="#94a3b8"
+                stroke="#b7a4cf"
                 strokeWidth={1.6}
               />
             );
@@ -303,9 +328,9 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
                           ? '#10b981'
                           : colorizeNotes
                             ? noteCol
-                            : '#38bdf8'
+                            : '#a855f7'
                       }
-                      opacity={status === 'hit' ? 0.35 : 0.18}
+                      opacity={status === 'hit' ? 0.35 : 0.2}
                     />
                   );
                 })}
@@ -315,7 +340,7 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
                   const stepPos = getStaffStep(n.midi, staff);
                   const stemUp = stepPos < 4;
                   const sharp = isBlackKey(n.midi);
-                  const baseColor = colorizeNotes ? getNoteColor(n.midi).hex : '#1e293b';
+                  const baseColor = colorizeNotes ? getNoteColor(n.midi).hex : '#3b1d5e';
                   const fillColor =
                     status === 'hit'
                       ? '#10b981'
@@ -324,7 +349,7 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
                         : isActive
                           ? colorizeNotes
                             ? baseColor
-                            : '#0284c7'
+                            : '#9333ea'
                           : baseColor;
 
                   return (
@@ -428,8 +453,8 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
                               cx={x}
                               cy={fingerY}
                               r={8.5}
-                              fill={status === 'hit' ? '#10b981' : '#0f172a'}
-                              opacity={0.92}
+                              fill={status === 'hit' ? '#10b981' : '#4c1d73'}
+                              opacity={0.94}
                             />
                             <text
                               x={x}
@@ -456,7 +481,7 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
                     fontSize="13"
                     fontWeight="800"
                     textAnchor="middle"
-                    fill={status === 'hit' ? '#059669' : isActive ? '#0284c7' : '#475569'}
+                    fill={status === 'hit' ? '#059669' : isActive ? '#9333ea' : '#6d4c8c'}
                   >
                     {step.lyric}
                   </text>

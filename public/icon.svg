@@ -1,26 +1,134 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38bdf8" />
-      <stop offset="50%" stop-color="#6366f1" />
-      <stop offset="100%" stop-color="#a855f7" />
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c084fc" />
+      <stop offset="52%" stop-color="#a855f7" />
+      <stop offset="100%" stop-color="#ec4899" />
     </linearGradient>
-    <linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%">
+    <radialGradient id="haloGrad" cx="50%" cy="44%" r="46%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="furGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fffdff" />
+      <stop offset="100%" stop-color="#f3e8ff" />
+    </linearGradient>
+    <linearGradient id="earTip" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#a855f7" />
+      <stop offset="100%" stop-color="#d8b4fe" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#fef08a" />
       <stop offset="100%" stop-color="#f59e0b" />
     </linearGradient>
+    <linearGradient id="pianoBase" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f5effc" />
+    </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)" />
-  <rect x="76" y="210" width="360" height="220" rx="28" fill="#ffffff" />
-  <line x1="148" y1="210" x2="148" y2="430" stroke="#cbd5e1" stroke-width="4" />
-  <line x1="220" y1="210" x2="220" y2="430" stroke="#cbd5e1" stroke-width="4" />
-  <line x1="292" y1="210" x2="292" y2="430" stroke="#cbd5e1" stroke-width="4" />
-  <line x1="364" y1="210" x2="364" y2="430" stroke="#cbd5e1" stroke-width="4" />
-  <rect x="124" y="210" width="46" height="132" rx="10" fill="#1e293b" />
-  <rect x="196" y="210" width="46" height="132" rx="10" fill="#1e293b" />
-  <rect x="340" y="210" width="46" height="132" rx="10" fill="#1e293b" />
-  <circle cx="256" cy="126" r="56" fill="url(#gold)" />
-  <path d="M242 152V98l40-10v44" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="232" cy="152" r="13" fill="#ffffff" />
-  <circle cx="272" cy="140" r="13" fill="#ffffff" />
+
+  <!-- Rounded violet-pink backdrop -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <circle cx="256" cy="224" r="210" fill="url(#haloGrad)" />
+
+  <!-- Decorative sparkles -->
+  <path d="M98 112l7 16 16 7-16 7-7 16-7-16-16-7 16-7z" fill="#fef08a" opacity="0.95" />
+  <path d="M424 148l5 12 12 5-12 5-5 12-5-12-12-5 12-5z" fill="#fbcfe8" opacity="0.9" />
+  <circle cx="116" cy="186" r="6" fill="#ffffff" opacity="0.55" />
+  <circle cx="404" cy="216" r="5" fill="#fef08a" opacity="0.7" />
+
+  <!-- Golden musical note floating top-right -->
+  <g transform="translate(382, 42) rotate(10) scale(0.92)">
+    <circle cx="34" cy="40" r="34" fill="url(#goldGrad)" opacity="0.28" />
+    <path d="M24 58V14l36-9v38" fill="none" stroke="#fef08a" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+    <ellipse cx="14" cy="58" rx="13" ry="10" transform="rotate(-16 14 58)" fill="#fef08a" />
+    <ellipse cx="50" cy="46" rx="13" ry="10" transform="rotate(-16 50 46)" fill="#fef08a" />
+  </g>
+
+  <!-- Lulú the lilac-cream kitten peeking behind the piano -->
+  <g>
+    <!-- Left ear -->
+    <path d="M148 192 L134 98 C132 82 149 74 162 84 L222 132 Z" fill="url(#earTip)" stroke="#581c87" stroke-width="8" stroke-linejoin="round" />
+    <path d="M158 176 L151 114 L198 144 Z" fill="#fbcfe8" />
+
+    <!-- Right ear -->
+    <path d="M364 192 L378 98 C380 82 363 74 350 84 L290 132 Z" fill="url(#earTip)" stroke="#581c87" stroke-width="8" stroke-linejoin="round" />
+    <path d="M354 176 L361 114 L314 144 Z" fill="#fbcfe8" />
+
+    <!-- Cute pink ribbon bow on left ear -->
+    <g transform="translate(178, 120) rotate(-18)">
+      <path d="M0 0 C-18 -14 -28 -2 -18 10 C-10 18 -2 8 0 0 Z" fill="#f472b6" stroke="#581c87" stroke-width="5" stroke-linejoin="round" />
+      <path d="M0 0 C18 -14 28 -2 18 10 C10 18 2 8 0 0 Z" fill="#f472b6" stroke="#581c87" stroke-width="5" stroke-linejoin="round" />
+      <circle cx="0" cy="1" r="7" fill="#fef08a" stroke="#581c87" stroke-width="4" />
+    </g>
+
+    <!-- Plump kawaii head -->
+    <ellipse cx="256" cy="222" rx="122" ry="98" fill="url(#furGrad)" stroke="#581c87" stroke-width="8" />
+
+    <!-- Forehead soft lavender tuft marks -->
+    <path d="M236 132 Q242 152 246 130 Q256 158 266 130 Q270 152 276 132" fill="none" stroke="#c084fc" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Rosy cheeks -->
+    <ellipse cx="182" cy="240" rx="22" ry="13" fill="#f9a8d4" opacity="0.72" />
+    <ellipse cx="330" cy="240" rx="22" ry="13" fill="#f9a8d4" opacity="0.72" />
+
+    <!-- Expressive eyes with twin sparkles -->
+    <circle cx="206" cy="212" r="20" fill="#3b1d5e" />
+    <circle cx="199" cy="204" r="7" fill="#ffffff" />
+    <circle cx="213" cy="219" r="3.5" fill="#ffffff" />
+
+    <circle cx="306" cy="212" r="20" fill="#3b1d5e" />
+    <circle cx="299" cy="204" r="7" fill="#ffffff" />
+    <circle cx="313" cy="219" r="3.5" fill="#ffffff" />
+
+    <!-- Tiny pink nose & :3 smile -->
+    <polygon points="247,232 265,232 256,242" fill="#f472b6" />
+    <path d="M236 248 Q246 260 256 246 Q266 260 276 248" fill="none" stroke="#3b1d5e" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Whiskers -->
+    <g stroke="#7e22ce" stroke-width="5" stroke-linecap="round" opacity="0.75">
+      <line x1="126" y1="224" x2="158" y2="229" />
+      <line x1="124" y1="244" x2="156" y2="243" />
+      <line x1="386" y1="224" x2="354" y2="229" />
+      <line x1="388" y1="244" x2="356" y2="243" />
+    </g>
+  </g>
+
+  <!-- Cute Piano Keyboard -->
+  <g>
+    <!-- Soft violet piano bezel -->
+    <rect x="64" y="294" width="384" height="162" rx="32" fill="#6b21a8" />
+    <!-- Pink piano felt strip -->
+    <rect x="78" y="302" width="356" height="14" rx="7" fill="#f472b6" />
+    <!-- White keys -->
+    <rect x="78" y="312" width="356" height="130" rx="22" fill="url(#pianoBase)" />
+    <line x1="149" y1="312" x2="149" y2="442" stroke="#d8b4fe" stroke-width="4" />
+    <line x1="220" y1="312" x2="220" y2="442" stroke="#d8b4fe" stroke-width="4" />
+    <line x1="292" y1="312" x2="292" y2="442" stroke="#d8b4fe" stroke-width="4" />
+    <line x1="363" y1="312" x2="363" y2="442" stroke="#d8b4fe" stroke-width="4" />
+
+    <!-- Black keys (plum-dark) -->
+    <rect x="128" y="312" width="42" height="80" rx="10" fill="#3b1d5e" />
+    <rect x="199" y="312" width="42" height="80" rx="10" fill="#3b1d5e" />
+    <rect x="342" y="312" width="42" height="80" rx="10" fill="#3b1d5e" />
+
+    <!-- Tiny pink paw mark on middle key -->
+    <g fill="#f472b6" opacity="0.85">
+      <ellipse cx="256" cy="414" rx="9" ry="7" />
+      <circle cx="246" cy="403" r="3.5" />
+      <circle cx="256" cy="400" r="3.5" />
+      <circle cx="266" cy="403" r="3.5" />
+    </g>
+
+    <!-- Lulú's little paws resting on the piano edge -->
+    <g>
+      <ellipse cx="164" cy="304" rx="26" ry="18" fill="#fffdff" stroke="#581c87" stroke-width="6.5" />
+      <line x1="156" y1="306" x2="156" y2="318" stroke="#c084fc" stroke-width="4" stroke-linecap="round" />
+      <line x1="172" y1="306" x2="172" y2="318" stroke="#c084fc" stroke-width="4" stroke-linecap="round" />
+
+      <ellipse cx="348" cy="304" rx="26" ry="18" fill="#fffdff" stroke="#581c87" stroke-width="6.5" />
+      <line x1="340" y1="306" x2="340" y2="318" stroke="#c084fc" stroke-width="4" stroke-linecap="round" />
+      <line x1="356" y1="306" x2="356" y2="318" stroke="#c084fc" stroke-width="4" stroke-linecap="round" />
+    </g>
+  </g>
 </svg>

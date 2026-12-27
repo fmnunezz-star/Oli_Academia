@@ -2,8 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Mic, Sparkles, Trash2 } from 'lucide-react';
 import { MicStatus } from '../audio/micListener';
 import { pianoSynth } from '../audio/pianoSynth';
-import { PitchDetection, SongStep, UserSettings } from '../types/music';
+import {
+  AccessoryId,
+  CatId,
+  CatMood,
+  KeyEffectId,
+  PitchDetection,
+  SongStep,
+  UserSettings
+} from '../types/music';
 import { getNoteColor, midiToAmerican, midiToSolfege } from '../music/noteUtils';
+import { CatMascot } from './CatMascot';
 import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
 
@@ -14,6 +23,10 @@ interface FreePlayStageProps {
   lastTriggeredNote: { midi: number; seq: number } | null;
   onOpenMicModal: () => void;
   onBack: () => void;
+  catId?: CatId;
+  accessories?: AccessoryId[];
+  keyEffectId?: KeyEffectId;
+  onPetCat?: () => void;
 }
 
 export const FreePlayStage: React.FC<FreePlayStageProps> = ({
@@ -22,14 +35,35 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
   livePitch,
   lastTriggeredNote,
   onOpenMicModal,
-  onBack
+  onBack,
+  catId = 'lulu',
+  accessories = [],
+  keyEffectId = 'sparkles',
+  onPetCat
 }) => {
   const [playedSteps, setPlayedSteps] = useState<SongStep[]>([]);
   const [recentMidi, setRecentMidi] = useState<number | null>(null);
+  const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
+  const [justPlayed, setJustPlayed] = useState(false);
   const lastSeqRef = useRef(-1);
+  const happyTimerRef = useRef<number | null>(null);
 
   const pushNote = (midi: number) => {
     setRecentMidi(midi);
+    setJustPlayed(true);
+    if (happyTimerRef.current !== null) {
+      window.clearTimeout(happyTimerRef.current);
+    }
+    happyTimerRef.current = window.setTimeout(() => {
+      setJustPlayed(false);
+      happyTimerRef.current = null;
+    }, 900);
+
+    setSparkleNotes((prev) => ({
+      ...prev,
+      [midi]: (prev[midi] ?? 0) + 1
+    }));
+
     setPlayedSteps((prev) => {
       const trimmed = prev.slice(-14);
       const nextBeat = trimmed.length > 0 ? trimmed[trimmed.length - 1].beat + 1 : 0;
@@ -47,6 +81,14 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
   };
 
   useEffect(() => {
+    return () => {
+      if (happyTimerRef.current !== null) {
+        window.clearTimeout(happyTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (!lastTriggeredNote || lastTriggeredNote.seq === lastSeqRef.current) return;
     lastSeqRef.current = lastTriggeredNote.seq;
     pushNote(lastTriggeredNote.midi);
@@ -58,24 +100,44 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
   const activeMidi = livePitch?.midi ?? recentMidi;
   const activeColor = activeMidi !== null ? getNoteColor(activeMidi) : null;
 
+  const catMood: CatMood = justPlayed
+    ? 'happy'
+    : micStatus === 'listening'
+      ? 'listening'
+      : 'idle';
+
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-white">
-      <header className="px-4 sm:px-6 py-3 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+    <div
+      className="min-h-screen flex flex-col bg-michi-pattern"
+      style={{ color: 'var(--text-primary)' }}
+    >
+      <header
+        className="px-4 sm:px-6 py-3 backdrop-blur-xl border-b flex flex-wrap items-center justify-between gap-3 shadow-sm"
+        style={{
+          backgroundColor: 'var(--surface-translucent)',
+          borderColor: 'var(--surface-border)'
+        }}
+      >
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-sm flex items-center gap-1.5"
+            className="btn-tactile px-3.5 py-2 rounded-2xl font-display font-bold text-sm flex items-center gap-1.5 border"
+            style={{
+              backgroundColor: 'var(--surface-muted)',
+              borderColor: 'var(--surface-border)',
+              color: 'var(--text-primary)'
+            }}
           >
             <ArrowLeft className="w-4 h-4" />
             Inicio
           </button>
           <div>
-            <h1 className="font-black text-base sm:text-lg leading-tight">
+            <h1 className="font-display font-bold text-lg sm:text-xl leading-tight">
               🎹 Piano Libre · Partitura en Vivo
             </h1>
-            <p className="text-xs text-slate-400">
-              Tocá cualquier tecla en el piano y mirá cómo se escribe sola en el pentagrama
+            <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+              Tocá cualquier tecla y mirá cómo se dibuja tu música en el pentagrama
             </p>
           </div>
         </div>
@@ -83,8 +145,16 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setPlayedSteps([])}
-            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold flex items-center gap-1.5"
+            onClick={() => {
+              setPlayedSteps([]);
+              setRecentMidi(null);
+            }}
+            className="btn-tactile px-3.5 py-2 rounded-2xl text-xs font-display font-bold flex items-center gap-1.5 border"
+            style={{
+              backgroundColor: 'var(--surface-muted)',
+              borderColor: 'var(--surface-border)',
+              color: 'var(--text-secondary)'
+            }}
           >
             <Trash2 className="w-4 h-4" />
             Limpiar
@@ -92,10 +162,10 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
           <button
             type="button"
             onClick={onOpenMicModal}
-            className={`px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 border ${
+            className={`btn-tactile px-4 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 border ${
               micStatus === 'listening'
-                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
-                : 'bg-sky-500/20 border-sky-400/50 text-sky-200 animate-pulse-soft'
+                ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                : 'bg-gradient-to-r from-purple-500 to-pink-500 text-white border-purple-700 animate-pulse-soft shadow-tactile-lila'
             }`}
           >
             <Mic className="w-4 h-4" />
@@ -105,20 +175,38 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-4 flex flex-col justify-between gap-4">
-        {/* Live Big Note Bubble */}
-        <div className="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-2xl px-5 py-3">
-          <div className="flex items-center gap-4">
+        {/* Live Big Note Bubble + Reactive Cat Companion */}
+        <div
+          className="surface-card flex flex-wrap items-center justify-between gap-3 border-2 rounded-3xl px-4 sm:px-5 py-3"
+          style={{
+            backgroundColor: 'var(--surface)',
+            borderColor: 'var(--surface-border)'
+          }}
+        >
+          <div className="flex items-center gap-3.5">
+            <CatMascot
+              catId={catId}
+              accessories={accessories}
+              mood={catMood}
+              size="sm"
+              interactive
+              onPet={onPetCat}
+              label="Tu gatita escuchando tu piano libre"
+            />
             <div
-              className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-black text-2xl shadow-lg transition-colors"
-              style={{ backgroundColor: activeColor?.hex ?? '#334155' }}
+              className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-display font-bold text-2xl shadow-md transition-colors border-2 border-white/70"
+              style={{ backgroundColor: activeColor?.hex ?? 'var(--accent-primary)' }}
             >
               {activeMidi !== null ? midiToSolfege(activeMidi) : '🎵'}
             </div>
             <div>
-              <div className="text-xs uppercase font-extrabold text-slate-400">
-                Última nota escuchada
+              <div
+                className="text-xs font-extrabold tracking-wide"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {justPlayed ? '¡Qué lindo suena! ✨' : 'Última nota escuchada'}
               </div>
-              <div className="text-xl font-black text-white">
+              <div className="text-xl sm:text-2xl font-display font-bold">
                 {activeMidi !== null
                   ? `${midiToSolfege(activeMidi, true)} (${midiToAmerican(activeMidi)})`
                   : `¡Tocá una tecla, ${settings.studentName}!`}
@@ -126,9 +214,16 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
             </div>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400 font-semibold">
-            <Sparkles className="w-4 h-4 text-sky-400" />
-            Podés usar tu piano real con el micrófono o tocar las teclas del iPad
+          <div
+            className="hidden md:flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold border"
+            style={{
+              backgroundColor: 'var(--pill-bg)',
+              borderColor: 'var(--pill-border)',
+              color: 'var(--pill-text)'
+            }}
+          >
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>Podés usar tu piano real con micrófono o tocar las teclas del iPad</span>
           </div>
         </div>
 
@@ -146,7 +241,7 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
           heardMidi={livePitch?.midi ?? null}
         />
 
-        {/* Full 2.5 Octave Piano */}
+        {/* Full 2.5 Octave Piano with Sparkles */}
         <PianoKeyboard
           minMidi={48}
           maxMidi={79}
@@ -156,6 +251,8 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
           showNoteNames={true}
           showFingerNumbers={false}
           colorizeNotes={settings.colorizeNotes}
+          keyEffectId={keyEffectId}
+          sparkleNotes={sparkleNotes}
           onKeyPress={(midi) => {
             pianoSynth.playNote(midi, 0.85, 0.65, true);
             pushNote(midi);

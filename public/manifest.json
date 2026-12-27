@@ -1,13 +1,13 @@
 {
   "name": "Simply Olivia",
   "short_name": "Simply Olivia",
-  "description": "Aprende piano escuchando en tiempo real con micrófono en tu iPad",
+  "description": "Aprende piano con Lulú escuchando en tiempo real con micrófono en tu iPad",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
-  "background_color": "#0f172a",
-  "theme_color": "#1d4ed8",
+  "background_color": "#faf5ff",
+  "theme_color": "#a855f7",
   "icons": [
     {
       "src": "./icon-192.png",

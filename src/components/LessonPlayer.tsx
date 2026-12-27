@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Eye,
-  Flame,
   Gauge,
   Lightbulb,
   Mic,
@@ -12,23 +11,37 @@ import {
   RotateCcw,
   Sparkles,
   Square,
-  Star,
   Volume2,
   VolumeX
 } from 'lucide-react';
 import { MicStatus, micListener } from '../audio/micListener';
 import { pianoSynth } from '../audio/pianoSynth';
+import { pickEncouragePhrase } from '../data/rewardsCatalog';
 import {
+  AccessoryId,
+  CatId,
+  CatMood,
+  KeyEffectId,
   Lesson,
+  LessonRewardSummary,
   PitchDetection,
   PlayMode,
   UserSettings,
   ViewMode
 } from '../types/music';
 import { midiToSolfege } from '../music/noteUtils';
+import { CatMascot } from './CatMascot';
+import { CelebrationOverlay } from './CelebrationOverlay';
 import { FallingNotesView } from './FallingNotesView';
 import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
+
+export interface LessonCompletionResult {
+  accuracy: number;
+  maxStreak: number;
+  notesHit: number;
+  durationSeconds: number;
+}
 
 interface LessonPlayerProps {
   lesson: Lesson;
@@ -39,10 +52,14 @@ interface LessonPlayerProps {
   livePitch: PitchDetection | null;
   liveRms: number;
   lastTriggeredNote: { midi: number; seq: number } | null;
+  catId?: CatId;
+  accessories?: AccessoryId[];
+  keyEffectId?: KeyEffectId;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onOpenMicModal: () => void;
   onStartMicQuick: () => Promise<boolean>;
-  onComplete: (accuracy: number, maxStreak: number, notesHit: number, elapsedSeconds: number) => number;
+  onOpenRewards?: () => void;
+  onComplete: (result: LessonCompletionResult) => LessonRewardSummary | number;
   onSelectLesson: (lesson: Lesson) => void;
   onBack: () => void;
 }
@@ -80,7 +97,8 @@ const PRAISE_PHRASES = [
   '¡Súper!',
   '¡Brillante!',
   '¡Exacto!',
-  '¡Hermoso!'
+  '¡Hermoso!',
+  '¡Miau-ravilloso!'
 ];
 
 const MIN_SPEED = 0.3;
@@ -99,6 +117,25 @@ function clampSpeed(val: number): number {
   return Math.round(clamped * 20) / 20;
 }
 
+function normalizeRewardSummary(
+  res: LessonRewardSummary | number
+): LessonRewardSummary {
+  if (typeof res === 'number') {
+    const stars = (res >= 3 ? 3 : res === 2 ? 2 : 1) as 1 | 2 | 3;
+    return {
+      stars,
+      previousBestStars: 0,
+      isNewRecord: false,
+      coinsEarned: 0,
+      coinBreakdown: [],
+      dailyGoalJustCompleted: false,
+      newlyUnlockedBadges: [],
+      canAffordNewItem: false
+    };
+  }
+  return res;
+}
+
 export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   lesson,
   nextLesson,
@@ -108,9 +145,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   livePitch,
   liveRms,
   lastTriggeredNote,
+  catId = 'lulu',
+  accessories = [],
+  keyEffectId = 'sparkles',
   onUpdateSettings,
   onOpenMicModal,
   onStartMicQuick,
+  onOpenRewards,
   onComplete,
   onSelectLesson,
   onBack
@@ -123,16 +164,18 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const [stepStatuses, setStepStatuses] = useState<Record<string, 'pending' | 'hit' | 'missed'>>({});
   const [matchedChordNotes, setMatchedChordNotes] = useState<number[]>([]);
   const [hitFlashMidis, setHitFlashMidis] = useState<number[]>([]);
+  const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
   const [streak, setStreak] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
   const [wrongAttempts, setWrongAttempts] = useState(0);
+  const [stepMissCount, setStepMissCount] = useState(0);
   const [notesHitCount, setNotesHitCount] = useState(0);
   const [feedback, setFeedback] = useState<{ text: string; tone: 'ok' | 'hint' | 'info' } | null>(null);
   const [showTip, setShowTip] = useState(true);
   const [isPlayingAuto, setIsPlayingAuto] = useState(false); // active in rhythm or demo
   const [countIn, setCountIn] = useState<number | null>(null);
   const [completionState, setCompletionState] = useState<{
-    stars: number;
+    summary: LessonRewardSummary;
     accuracy: number;
     maxStreak: number;
   } | null>(null);
@@ -145,6 +188,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const lastMetronomeBeatRef = useRef<number>(-1);
   const speedRef = useRef<number>(speed);
   const speedMenuRef = useRef<HTMLDivElement | null>(null);
+  const maxStreakRef = useRef<number>(0);
+  const hasCompletedRef = useRef<boolean>(false);
 
   useEffect(() => {
     speedRef.current = speed;
@@ -179,9 +224,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       setStepStatuses({});
       setMatchedChordNotes([]);
       setHitFlashMidis([]);
+      setSparkleNotes({});
       setStreak(0);
       setMaxStreak(0);
+      maxStreakRef.current = 0;
+      hasCompletedRef.current = false;
       setWrongAttempts(0);
+      setStepMissCount(0);
       setNotesHitCount(0);
       setFeedback(null);
       setIsPlayingAuto(false);
@@ -219,25 +268,38 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     }
   }, [activeStep, playMode, completionState]);
 
-  // Pause mic during Demo so iPad speaker doesn't trigger notes
+  // Pause mic during Demo OR while CelebrationOverlay is playing fanfare/chimes/meow
   useEffect(() => {
-    micListener.setPaused(playMode === 'demo' && isPlayingAuto);
+    const shouldPause = (playMode === 'demo' && isPlayingAuto) || Boolean(completionState);
+    micListener.setPaused(shouldPause);
     return () => {
       micListener.setPaused(false);
     };
-  }, [playMode, isPlayingAuto]);
+  }, [playMode, isPlayingAuto, completionState]);
 
-  // Finish helper
+  // Finish helper (guarded against double-triggering)
   const triggerLessonComplete = useCallback(
     (finalHits: number, finalWrong: number, finalMaxStreak: number) => {
+      if (hasCompletedRef.current) return;
+      hasCompletedRef.current = true;
+      micListener.setPaused(true);
+
       const totalExpected = lesson.steps.length;
       const denom = Math.max(totalExpected, finalHits + finalWrong);
       const accuracy = Math.max(40, Math.min(100, Math.round((finalHits / Math.max(1, denom)) * 100)));
-      const elapsedSec = (Date.now() - startTimeRef.current) / 1000;
-      const stars = onComplete(accuracy, finalMaxStreak, finalHits, elapsedSec);
-      setCompletionState({ stars, accuracy, maxStreak: finalMaxStreak });
+      const durationSeconds = Math.max(5, Math.round((Date.now() - startTimeRef.current) / 1000));
+      const bestStreakFinal = Math.max(finalMaxStreak, maxStreakRef.current);
+
+      const rawResult = onComplete({
+        accuracy,
+        maxStreak: bestStreakFinal,
+        notesHit: finalHits,
+        durationSeconds
+      });
+      const summary = normalizeRewardSummary(rawResult);
+
       setIsPlayingAuto(false);
-      pianoSynth.playCelebrationFanfare();
+      setCompletionState({ summary, accuracy, maxStreak: bestStreakFinal });
     },
     [lesson.steps.length, onComplete]
   );
@@ -311,7 +373,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         if (b >= endBeat) {
           setIsPlayingAuto(false);
           setHitFlashMidis([]);
-          setFeedback({ text: '¡Ahora te toca a vos en Modo Espera o Ritmo! 🎹', tone: 'info' });
+          setFeedback({ text: '¡Ahora te toca a vos en Modo Espera o Ritmo! 🎹💜', tone: 'info' });
           return;
         }
       } else if (playMode === 'rhythm') {
@@ -324,6 +386,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               prev[missedStep.id] === 'hit' ? prev : { ...prev, [missedStep.id]: 'missed' }
             );
             setStreak(0);
+            setStepMissCount(0);
             idx++;
           }
           return idx;
@@ -333,7 +396,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           setStepStatuses((prev) => {
             const hits = Object.values(prev).filter((v) => v === 'hit').length;
             const misses = lesson.steps.length - hits;
-            setTimeout(() => triggerLessonComplete(hits, misses, maxStreak), 50);
+            window.setTimeout(() => triggerLessonComplete(hits, misses, maxStreakRef.current), 50);
             return prev;
           });
           return;
@@ -351,7 +414,6 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     lesson.bpm,
     lesson.steps,
     lesson.timeSignature,
-    maxStreak,
     playMode,
     settings.metronomeEnabled,
     triggerLessonComplete
@@ -385,7 +447,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         setCountIn(step + 1);
         pianoSynth.playMetronomeClick(step === 0);
         step++;
-        setTimeout(runCount, beatMs);
+        window.setTimeout(runCount, beatMs);
       } else {
         setCountIn(null);
         beatRef.current = -0.15;
@@ -394,6 +456,17 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     };
     runCount();
   };
+
+  // Trigger sparkle bursts on specific MIDI keys
+  const triggerKeySparkles = useCallback((midis: number[]) => {
+    setSparkleNotes((prev) => {
+      const next = { ...prev };
+      for (const m of midis) {
+        next[m] = (next[m] ?? 0) + 1;
+      }
+      return next;
+    });
+  }, []);
 
   // Evaluate any note played (by Mic, Touch Piano, USB MIDI, or PC Keyboard)
   const evaluatePlayedMidi = useCallback(
@@ -413,9 +486,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         const allMatched = step.notes.every((n) => nextMatched.includes(n.midi));
 
         if (!allMatched) {
-          // Partial chord hit: keep green and wait for the remaining chord key(s)
+          // Partial chord hit: keep lit and wait for the remaining chord key(s)
           setMatchedChordNotes(nextMatched);
           setHitFlashMidis(nextMatched);
+          triggerKeySparkles([matchingTarget.midi]);
           setFeedback({
             text: `¡Bien ${midiToSolfege(matchingTarget.midi)}! Falta ${step.notes
               .filter((n) => !nextMatched.includes(n.midi))
@@ -427,24 +501,33 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         }
 
         // Complete step HIT!
-        if (settings.enableFeedbackSounds) {
-          pianoSynth.playSuccessSparkle();
-        }
+        const nextStreak = streak + 1;
+        const nextMaxStreak = Math.max(maxStreakRef.current, maxStreak, nextStreak);
+        maxStreakRef.current = nextMaxStreak;
+        const nextHits = notesHitCount + 1;
+
+        pianoSynth.playSuccessSparkle(nextStreak, settings.enableFeedbackSounds);
+
+        const hitMidisList = step.notes.map((n) => n.midi);
         setStepStatuses((prev) => ({ ...prev, [step.id]: 'hit' }));
         setMatchedChordNotes([]);
-        setHitFlashMidis(step.notes.map((n) => n.midi));
-        setTimeout(() => setHitFlashMidis([]), 240);
+        setHitFlashMidis(hitMidisList);
+        triggerKeySparkles(hitMidisList);
+        window.setTimeout(() => setHitFlashMidis([]), 240);
 
-        const nextStreak = streak + 1;
-        const nextMaxStreak = Math.max(maxStreak, nextStreak);
-        const nextHits = notesHitCount + 1;
         setStreak(nextStreak);
         setMaxStreak(nextMaxStreak);
         setNotesHitCount(nextHits);
+        setStepMissCount(0);
 
-        if (nextStreak > 0 && nextStreak % 5 === 0) {
+        if (nextStreak >= 10 && nextStreak % 5 === 0) {
           setFeedback({
-            text: `¡Racha x${nextStreak}, ${settings.studentName}! 🔥✨`,
+            text: `¡Modo Super-Miau x${nextStreak}, ${settings.studentName}! 🐾✨`,
+            tone: 'ok'
+          });
+        } else if (nextStreak > 0 && nextStreak % 5 === 0) {
+          setFeedback({
+            text: `¡Racha x${nextStreak}, ${settings.studentName}! 🐾💜`,
             tone: 'ok'
           });
         } else {
@@ -456,24 +539,38 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         if (nextIndex >= lesson.steps.length) {
           setActiveStepIndex(nextIndex);
           if (playMode === 'wait') {
-            setTimeout(() => triggerLessonComplete(nextHits, wrongAttempts, nextMaxStreak), 320);
+            window.setTimeout(
+              () => triggerLessonComplete(nextHits, wrongAttempts, nextMaxStreak),
+              320
+            );
           }
         } else {
           setActiveStepIndex(nextIndex);
         }
       } else {
-        // Gentle directional coaching (never harsh!)
+        // Gentle empathetic directional coaching (never harsh!)
+        const nextStepMisses = stepMissCount + 1;
         setWrongAttempts((w) => w + 1);
+        setStepMissCount(nextStepMisses);
         setStreak(0);
+
         const targetMidi = step.notes[0].midi;
         const dirHint =
           midi < targetMidi
-            ? 'un poquito más a la derecha (más agudo) →'
-            : 'un poquito más a la izquierda (más grave) ←';
-        setFeedback({
-          text: `Escuché ${midiToSolfege(midi)} · Probá ${midiToSolfege(targetMidi)} (${dirHint})`,
-          tone: 'hint'
-        });
+            ? 'un pasito más a la derecha →'
+            : 'un pasito más a la izquierda ←';
+
+        if (nextStepMisses >= 3) {
+          setFeedback({
+            text: `${pickEncouragePhrase(settings.studentName, activeStepIndex + nextStepMisses)} Buscamos ${midiToSolfege(targetMidi)} (${dirHint})`,
+            tone: 'hint'
+          });
+        } else {
+          setFeedback({
+            text: `Casi 🐱 Escuché ${midiToSolfege(midi)} · Probá ${midiToSolfege(targetMidi)} (${dirHint})`,
+            tone: 'hint'
+          });
+        }
       }
     },
     [
@@ -489,7 +586,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       settings.enableFeedbackSounds,
       settings.octaveLenient,
       settings.studentName,
+      stepMissCount,
       streak,
+      triggerKeySparkles,
       triggerLessonComplete,
       wrongAttempts
     ]
@@ -502,7 +601,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     evaluatePlayedMidi(lastTriggeredNote.midi);
   }, [lastTriggeredNote, evaluatePlayedMidi]);
 
-  // PC Keyboard support for quick testing on Windows
+  // PC Keyboard support for quick testing on desktop
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
@@ -520,33 +619,74 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
   const progressPct = Math.min(
     100,
-    Math.round((Object.values(stepStatuses).filter((s) => s === 'hit').length / Math.max(1, lesson.steps.length)) * 100)
+    Math.round(
+      (Object.values(stepStatuses).filter((s) => s === 'hit').length /
+        Math.max(1, lesson.steps.length)) *
+        100
+    )
   );
 
   const micMeterPct = Math.min(100, Math.round(liveRms * 500));
 
-  const confettiPieces = useMemo(
-    () =>
-      Array.from({ length: 28 }).map((_, i) => ({
-        id: i,
-        left: `${(i * 37) % 100}%`,
-        color: ['#38bdf8', '#f43f5e', '#fbbf24', '#34d399', '#a855f7', '#fb7185'][i % 6],
-        delay: `${(i % 7) * 0.14}s`,
-        dur: `${1.8 + (i % 5) * 0.25}s`
-      })),
-    []
-  );
+  // Derive live CatMascot emotional state
+  const catMood: CatMood = completionState
+    ? 'celebrating'
+    : feedback?.tone === 'hint'
+      ? 'encouraging'
+      : streak >= 3
+        ? 'streak'
+        : feedback?.tone === 'ok'
+          ? 'happy'
+          : micStatus === 'listening'
+            ? 'listening'
+            : 'idle';
+
+  const handlePlayHintNote = () => {
+    if (!activeStep) return;
+    pianoSynth.unlock();
+    const midis = activeStep.notes.map((n) => n.midi);
+    if (midis.length > 1) {
+      pianoSynth.playChord(midis, 0.75, 0.65, true);
+    } else if (midis.length === 1) {
+      pianoSynth.playNote(midis[0], 0.75, 0.65, true);
+    }
+  };
+
+  const handleSwitchToWaitGentle = () => {
+    setPlayMode('wait');
+    setIsPlayingAuto(false);
+    setCountIn(null);
+    setStepMissCount(0);
+    setFeedback({
+      text: 'Pasamos a Modo Espera para practicar sin apuro 💜',
+      tone: 'info'
+    });
+  };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-white">
-      {/* Top Simply Piano Style Control Bar */}
-      <header className="px-3 sm:px-5 py-2.5 bg-slate-900/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-        {/* Left: Back + Title + Progress */}
+    <div
+      className="min-h-screen flex flex-col bg-michi-pattern"
+      style={{ color: 'var(--text-primary)' }}
+    >
+      {/* Top Control Bar (Theme-aware pastel) */}
+      <header
+        className="px-3 sm:px-5 py-2.5 border-b backdrop-blur-md flex flex-wrap items-center justify-between gap-2 sticky top-0 z-30"
+        style={{
+          backgroundColor: 'var(--surface-translucent)',
+          borderColor: 'var(--surface-border)'
+        }}
+      >
+        {/* Left: Back + Title + Streak + Progress */}
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm flex items-center gap-1 shrink-0"
+            className="btn-tactile px-3 py-2 rounded-xl border font-display font-bold text-xs sm:text-sm flex items-center gap-1 shrink-0"
+            style={{
+              backgroundColor: 'var(--surface-muted)',
+              borderColor: 'var(--surface-border)',
+              color: 'var(--text-primary)'
+            }}
           >
             <ArrowLeft className="w-4 h-4" />
             <span className="hidden sm:inline">Cursos</span>
@@ -554,49 +694,82 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="font-black text-sm sm:text-base text-white truncate">
+              <h1
+                className="font-display font-bold text-sm sm:text-base truncate"
+                style={{ color: 'var(--text-primary)' }}
+              >
                 {lesson.emoji ?? '🎵'} {lesson.title}
               </h1>
               {streak >= 2 && (
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-black text-xs flex items-center gap-1 shrink-0">
-                  <Flame className="w-3.5 h-3.5" />
-                  {streak}
+                <span
+                  key={streak}
+                  className={`animate-pop-bounce px-2.5 py-0.5 rounded-full font-display font-bold text-xs flex items-center gap-1 shrink-0 border ${
+                    streak >= 10
+                      ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white border-purple-300 shadow-sm'
+                      : 'bg-amber-400/20 border-amber-400/60 text-[var(--accent-gold)]'
+                  }`}
+                >
+                  <span>{streak >= 10 ? '✨ Super-Miau' : '🐾'}</span>
+                  <span>x{streak}</span>
                 </span>
               )}
             </div>
             <div className="flex items-center gap-2 mt-1">
-              <div className="w-28 sm:w-44 h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div
+                className="w-28 sm:w-44 h-2.5 rounded-full overflow-hidden border"
+                style={{
+                  backgroundColor: 'var(--surface-muted)',
+                  borderColor: 'var(--surface-border)'
+                }}
+              >
                 <div
-                  className="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300"
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    streak >= 5
+                      ? 'bg-gradient-to-r from-purple-500 via-pink-500 to-amber-400'
+                      : 'bg-gradient-to-r from-purple-500 to-emerald-400'
+                  }`}
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
-              <span className="text-[11px] font-bold text-slate-400">{progressPct}%</span>
+              <span
+                className="text-[11px] font-extrabold"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {progressPct}%
+              </span>
             </div>
           </div>
         </div>
 
         {/* Center: Mode Switcher (Espera / Ritmo / Demo) */}
-        <div className="flex items-center gap-1 bg-slate-800/80 p-1 rounded-2xl border border-slate-700/70">
+        <div
+          className="flex items-center gap-1 p-1 rounded-2xl border"
+          style={{
+            backgroundColor: 'var(--surface-muted)',
+            borderColor: 'var(--surface-border)'
+          }}
+        >
           <button
             type="button"
             onClick={() => resetLesson('wait')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all ${
-              playMode === 'wait'
-                ? 'bg-sky-500 text-white shadow'
-                : 'text-slate-300 hover:text-white'
+            className={`px-3 py-1.5 rounded-xl text-xs font-display font-bold transition-all ${
+              playMode === 'wait' ? 'text-white shadow-sm' : ''
             }`}
+            style={
+              playMode === 'wait'
+                ? { backgroundColor: 'var(--accent-primary)' }
+                : { color: 'var(--text-secondary)' }
+            }
           >
             Modo Espera
           </button>
           <button
             type="button"
             onClick={() => startAutoMode('rhythm')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1 ${
-              playMode === 'rhythm'
-                ? 'bg-emerald-500 text-slate-950 shadow'
-                : 'text-slate-300 hover:text-white'
+            className={`px-3 py-1.5 rounded-xl text-xs font-display font-bold transition-all flex items-center gap-1 ${
+              playMode === 'rhythm' ? 'bg-emerald-500 text-white shadow-sm' : ''
             }`}
+            style={playMode === 'rhythm' ? undefined : { color: 'var(--text-secondary)' }}
           >
             <Play className="w-3.5 h-3.5" />
             Ritmo
@@ -608,11 +781,14 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 ? resetLesson('wait')
                 : startAutoMode('demo')
             }
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1 ${
-              playMode === 'demo' && isPlayingAuto
-                ? 'bg-fuchsia-500 text-white shadow'
-                : 'text-slate-300 hover:text-white'
+            className={`px-3 py-1.5 rounded-xl text-xs font-display font-bold transition-all flex items-center gap-1 ${
+              playMode === 'demo' && isPlayingAuto ? 'bg-pink-500 text-white shadow-sm' : ''
             }`}
+            style={
+              playMode === 'demo' && isPlayingAuto
+                ? undefined
+                : { color: 'var(--text-secondary)' }
+            }
           >
             {playMode === 'demo' && isPlayingAuto ? (
               <>
@@ -626,16 +802,23 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           </button>
         </div>
 
-        {/* Right: Speed, View, Mic Status, Restart */}
+        {/* Right: Speed, View, Sound, Restart, Live Mic Pill */}
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Speed control: inline - / % / + stepper + dropdown presets & slider */}
+          {/* Speed control */}
           <div ref={speedMenuRef} className="relative">
-            <div className="flex items-center bg-slate-800/90 rounded-xl border border-slate-700 overflow-hidden">
+            <div
+              className="flex items-center rounded-xl border overflow-hidden"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--surface-border)'
+              }}
+            >
               <button
                 type="button"
                 onClick={() => setSpeed((s) => clampSpeed(s - 0.1))}
                 disabled={speed <= MIN_SPEED}
-                className="px-2 py-1.5 hover:bg-slate-700 disabled:opacity-35 text-slate-200 transition-colors"
+                className="px-2 py-1.5 disabled:opacity-35 transition-colors hover:opacity-80"
+                style={{ color: 'var(--text-primary)' }}
                 title="Bajar velocidad (-10%)"
                 aria-label="Bajar velocidad"
               >
@@ -645,16 +828,19 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               <button
                 type="button"
                 onClick={() => setSpeedMenuOpen((o) => !o)}
-                className={`px-2 py-1.5 text-xs font-extrabold flex items-center gap-1 border-x border-slate-700/80 transition-colors ${
-                  speed < 1
-                    ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
-                    : 'text-sky-300 hover:bg-slate-700'
-                }`}
+                className="px-2 py-1.5 text-xs font-display font-bold flex items-center gap-1 border-x transition-colors"
+                style={{
+                  borderColor: 'var(--surface-border)',
+                  backgroundColor: speed < 1 ? 'var(--accent-secondary-soft)' : 'var(--pill-bg)',
+                  color: 'var(--pill-text)'
+                }}
                 title="Elegir velocidad de práctica"
               >
                 <span>{speedEmoji}</span>
                 <span>{speedPct}%</span>
-                <span className="hidden lg:inline text-[10px] text-slate-400 font-bold">
+                <span
+                  className="hidden lg:inline text-[10px] font-bold opacity-75"
+                >
                   ({effectiveBpm} BPM)
                 </span>
               </button>
@@ -663,7 +849,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 type="button"
                 onClick={() => setSpeed((s) => clampSpeed(s + 0.1))}
                 disabled={speed >= MAX_SPEED}
-                className="px-2 py-1.5 hover:bg-slate-700 disabled:opacity-35 text-slate-200 transition-colors"
+                className="px-2 py-1.5 disabled:opacity-35 transition-colors hover:opacity-80"
+                style={{ color: 'var(--text-primary)' }}
                 title="Subir velocidad (+10%)"
                 aria-label="Subir velocidad"
               >
@@ -672,18 +859,30 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             </div>
 
             {speedMenuOpen && (
-              <div className="absolute right-0 mt-2 w-72 sm:w-80 p-4 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl z-50 space-y-3">
+              <div
+                className="surface-card absolute right-0 mt-2 w-72 sm:w-80 p-4 rounded-2xl border-2 shadow-2xl z-50 space-y-3"
+                style={{ borderColor: 'var(--surface-border)' }}
+              >
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-sm font-black text-white">
-                    <Gauge className="w-4 h-4 text-sky-400" />
+                  <div
+                    className="flex items-center gap-1.5 text-sm font-display font-bold"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    <Gauge className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
                     Velocidad
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-xs font-black">
+                  <span
+                    className="px-2.5 py-0.5 rounded-full text-xs font-extrabold border"
+                    style={{
+                      backgroundColor: 'var(--pill-bg)',
+                      borderColor: 'var(--pill-border)',
+                      color: 'var(--pill-text)'
+                    }}
+                  >
                     {speedPct}% · {effectiveBpm} BPM
                   </span>
                 </div>
 
-                {/* Smooth Slider (30% - 120%) */}
                 <div className="space-y-1">
                   <input
                     type="range"
@@ -692,10 +891,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     step={5}
                     value={speedPct}
                     onChange={(e) => setSpeed(clampSpeed(Number(e.target.value) / 100))}
-                    className="w-full accent-sky-400 cursor-pointer h-2 rounded-lg"
+                    className="w-full accent-purple-500 cursor-pointer h-2 rounded-lg"
                     aria-label="Selector de velocidad"
                   />
-                  <div className="flex justify-between text-[10px] font-bold text-slate-400">
+                  <div
+                    className="flex justify-between text-[10px] font-bold"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
                     <span>🐢 30%</span>
                     <span>60%</span>
                     <span>100%</span>
@@ -703,7 +905,6 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   </div>
                 </div>
 
-                {/* Quick Presets */}
                 <div className="grid grid-cols-5 gap-1.5">
                   {SPEED_PRESETS.map((preset) => {
                     const active = Math.abs(speed - preset.value) < 0.01;
@@ -716,13 +917,23 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                           setSpeedMenuOpen(false);
                         }}
                         className={`py-2 px-1 rounded-xl text-center border transition-all ${
-                          active
-                            ? 'bg-sky-500 text-white border-sky-300 shadow-md'
-                            : 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700'
+                          active ? 'text-white shadow-md' : ''
                         }`}
+                        style={
+                          active
+                            ? {
+                                backgroundColor: 'var(--accent-primary)',
+                                borderColor: 'var(--accent-primary)'
+                              }
+                            : {
+                                backgroundColor: 'var(--surface-muted)',
+                                borderColor: 'var(--surface-border)',
+                                color: 'var(--text-primary)'
+                              }
+                        }
                       >
                         <div className="text-sm leading-none">{preset.emoji}</div>
-                        <div className="text-[11px] font-black mt-1">
+                        <div className="text-[11px] font-display font-bold mt-1">
                           {Math.round(preset.value * 100)}%
                         </div>
                       </button>
@@ -730,11 +941,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   })}
                 </div>
 
-                <p className="text-[11px] text-slate-400 leading-snug">
-                  Se aplica en vivo en <strong className="text-slate-200">Ritmo</strong> y{' '}
-                  <strong className="text-slate-200">Demo</strong>. En{' '}
-                  <strong className="text-slate-200">Modo Espera</strong> el piano siempre espera a
-                  tu ritmo.
+                <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                  Se aplica en vivo en <strong>Ritmo</strong> y <strong>Demo</strong>. En{' '}
+                  <strong>Modo Espera</strong> el piano siempre te espera a tu ritmo.
                 </p>
               </div>
             )}
@@ -748,10 +957,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               const next = order[(order.indexOf(settings.viewMode) + 1) % order.length];
               onUpdateSettings({ viewMode: next });
             }}
-            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-slate-200 border border-slate-700 flex items-center gap-1"
+            className="btn-tactile px-2.5 py-1.5 rounded-xl text-xs font-display font-bold border flex items-center gap-1"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--surface-border)',
+              color: 'var(--text-primary)'
+            }}
             title="Cambiar vista"
           >
-            <Eye className="w-3.5 h-3.5 text-indigo-400" />
+            <Eye className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
             <span className="hidden md:inline">
               {settings.viewMode === 'both'
                 ? 'Partitura + Notas'
@@ -767,13 +981,18 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             onClick={() =>
               onUpdateSettings({ enableFeedbackSounds: !settings.enableFeedbackSounds })
             }
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
+            className="btn-tactile p-2 rounded-xl border"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--surface-border)',
+              color: settings.enableFeedbackSounds ? 'var(--accent-primary)' : 'var(--text-muted)'
+            }}
             title={settings.enableFeedbackSounds ? 'Silenciar efectos' : 'Activar efectos'}
           >
             {settings.enableFeedbackSounds ? (
-              <Volume2 className="w-4 h-4 text-sky-400" />
+              <Volume2 className="w-4 h-4" />
             ) : (
-              <VolumeX className="w-4 h-4 text-slate-500" />
+              <VolumeX className="w-4 h-4" />
             )}
           </button>
 
@@ -781,7 +1000,12 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           <button
             type="button"
             onClick={() => resetLesson(playMode === 'demo' ? 'wait' : playMode)}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
+            className="btn-tactile p-2 rounded-xl border"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--surface-border)',
+              color: 'var(--text-secondary)'
+            }}
             title="Reiniciar lección"
           >
             <RotateCcw className="w-4 h-4" />
@@ -791,19 +1015,28 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           <button
             type="button"
             onClick={onOpenMicModal}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 border transition-all ${
+            className={`btn-tactile px-3 py-1.5 rounded-xl text-xs font-display font-bold flex items-center gap-1.5 border ${
               micStatus === 'listening'
-                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
-                : 'bg-rose-500/20 border-rose-400/50 text-rose-200 animate-pulse-soft'
+                ? 'bg-emerald-500/15 border-emerald-400/60 text-[var(--accent-mint)]'
+                : 'animate-pulse-soft'
             }`}
+            style={
+              micStatus === 'listening'
+                ? undefined
+                : {
+                    backgroundColor: 'var(--accent-secondary-soft)',
+                    borderColor: 'var(--accent-secondary)',
+                    color: 'var(--accent-secondary)'
+                  }
+            }
           >
             <Mic className="w-3.5 h-3.5" />
             {micStatus === 'listening' ? (
               <span className="flex items-center gap-1.5">
                 <span>{livePitch ? midiToSolfege(livePitch.midi) : 'Mic ON'}</span>
-                <span className="w-8 h-2 bg-slate-800 rounded-full overflow-hidden hidden sm:inline-block">
+                <span className="w-8 h-2 bg-emerald-500/20 rounded-full overflow-hidden hidden sm:inline-block">
                   <span
-                    className="block h-full bg-emerald-400"
+                    className="block h-full bg-emerald-500"
                     style={{ width: `${micMeterPct}%` }}
                   />
                 </span>
@@ -817,80 +1050,168 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
       {/* Main Stage */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-5 py-3 flex flex-col justify-between gap-2.5">
-        {/* Top contextual banner: Mic prompt OR Lesson Tip OR Live Feedback */}
-        <div className="flex flex-wrap items-center justify-between gap-2 min-h-[42px]">
-          {micStatus !== 'listening' ? (
-            <div className="w-full flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-gradient-to-r from-sky-500/20 via-indigo-500/20 to-purple-500/20 border border-sky-400/40">
-              <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-sky-100">
-                <Mic className="w-4 h-4 text-sky-400 shrink-0" />
-                <span>
-                  Activá el micrófono del iPad para tocar en tu piano real (también podés tocar las teclas en pantalla).
-                </span>
-              </div>
+        {/* Live Companion + Feedback Banner (NEVER hidden when Mic is OFF!) */}
+        <div
+          className="surface-card rounded-2xl border px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2.5 min-h-[60px]"
+          style={{ borderColor: 'var(--surface-border)' }}
+        >
+          <div className="flex items-center gap-2.5 flex-1 min-w-[220px]">
+            {/* Live Reactive CatMascot */}
+            <div className="shrink-0 -my-1">
+              <CatMascot
+                catId={catId}
+                accessories={accessories}
+                mood={catMood}
+                size="sm"
+              />
+            </div>
+
+            {/* Dynamic Feedback / Tip / Status text */}
+            <div className="min-w-0 flex-1">
+              {feedback ? (
+                <div className="space-y-1.5">
+                  <div
+                    className={`font-bold text-xs sm:text-sm flex items-center gap-1.5 ${
+                      feedback.tone === 'ok'
+                        ? 'text-[var(--accent-mint)]'
+                        : feedback.tone === 'hint'
+                          ? 'text-[var(--accent-gold)]'
+                          : ''
+                    }`}
+                    style={
+                      feedback.tone === 'info' ? { color: 'var(--accent-primary)' } : undefined
+                    }
+                  >
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                    <span>{feedback.text}</span>
+                  </div>
+
+                  {/* Empathetic 1-tap help after >=3 misses on the same step */}
+                  {stepMissCount >= 3 && activeStep && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={handlePlayHintNote}
+                        className="btn-tactile px-2.5 py-1 rounded-xl text-[11px] font-display font-bold border flex items-center gap-1"
+                        style={{
+                          backgroundColor: 'var(--pill-bg)',
+                          borderColor: 'var(--pill-border)',
+                          color: 'var(--pill-text)'
+                        }}
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                        Escuchar esta nota
+                      </button>
+
+                      {playMode === 'rhythm' && speed > 0.7 && (
+                        <button
+                          type="button"
+                          onClick={() => setSpeed(0.7)}
+                          className="btn-tactile px-2.5 py-1 rounded-xl text-[11px] font-display font-bold border"
+                          style={{
+                            backgroundColor: 'var(--accent-secondary-soft)',
+                            borderColor: 'var(--accent-secondary)',
+                            color: 'var(--accent-secondary)'
+                          }}
+                        >
+                          🐢 Bajar a 70%
+                        </button>
+                      )}
+
+                      {playMode === 'rhythm' && (
+                        <button
+                          type="button"
+                          onClick={handleSwitchToWaitGentle}
+                          className="btn-tactile px-2.5 py-1 rounded-xl text-[11px] font-display font-bold border"
+                          style={{
+                            backgroundColor: 'var(--surface-muted)',
+                            borderColor: 'var(--surface-border)',
+                            color: 'var(--text-primary)'
+                          }}
+                        >
+                          Cambiar a Modo Espera
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : showTip ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <Lightbulb className="w-4 h-4 text-amber-500 shrink-0" />
+                    <span>
+                      <strong style={{ color: 'var(--text-primary)' }}>
+                        Consejo para {settings.studentName}:
+                      </strong>{' '}
+                      {lesson.tip}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowTip(false)}
+                    className="text-xs font-extrabold hover:opacity-80 shrink-0"
+                    style={{ color: 'var(--accent-primary)' }}
+                  >
+                    Ocultar
+                  </button>
+                </div>
+              ) : (
+                <div
+                  className="text-xs sm:text-sm font-semibold"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {playMode === 'wait'
+                    ? 'Modo Espera: la partitura te espera hasta que toques la tecla correcta 💜'
+                    : 'Modo Ritmo: seguí el pulso con la línea mágica ✨'}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right compact chips: Quick Mic Activate (non-blocking!) + Step counter */}
+          <div className="flex items-center gap-2 shrink-0">
+            {micStatus !== 'listening' && (
               <button
                 type="button"
                 onClick={() => {
                   pianoSynth.unlock();
                   onStartMicQuick();
                 }}
-                className="px-4 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs shadow-lg shrink-0"
+                className="btn-tactile px-3 py-1.5 rounded-xl text-white font-display font-bold text-xs flex items-center gap-1 shadow-sm"
+                style={{
+                  backgroundColor: 'var(--accent-primary)',
+                  borderColor: 'var(--piano-frame-dark)'
+                }}
+                title="Activá el micrófono para tocar en tu piano real"
               >
-                🎙️ Activar Micrófono
+                <Mic className="w-3.5 h-3.5" />
+                <span>Activar Mic</span>
               </button>
-            </div>
-          ) : feedback ? (
-            <div
-              className={`w-full px-4 py-2 rounded-2xl font-extrabold text-xs sm:text-sm flex items-center justify-between border ${
-                feedback.tone === 'ok'
-                  ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
-                  : feedback.tone === 'hint'
-                    ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
-                    : 'bg-sky-500/15 border-sky-400/40 text-sky-200'
-              }`}
+            )}
+
+            <span
+              className="px-2.5 py-1 rounded-full text-[11px] font-extrabold border"
+              style={{
+                backgroundColor: 'var(--surface-muted)',
+                borderColor: 'var(--surface-border)',
+                color: 'var(--text-secondary)'
+              }}
             >
-              <span className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 shrink-0" />
-                {feedback.text}
-              </span>
-              <span className="text-[11px] opacity-80 hidden sm:inline">
-                Paso {Math.min(activeStepIndex + 1, lesson.steps.length)} / {lesson.steps.length}
-              </span>
-            </div>
-          ) : showTip ? (
-            <div className="w-full px-4 py-2 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 text-indigo-100 text-xs sm:text-sm flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2 font-semibold">
-                <Lightbulb className="w-4 h-4 text-amber-300 shrink-0" />
-                <span>
-                  <strong className="text-white">Consejo para {settings.studentName}:</strong>{' '}
-                  {lesson.tip}
-                </span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowTip(false)}
-                className="text-xs font-bold text-indigo-300 hover:text-white shrink-0"
-              >
-                Ocultar
-              </button>
-            </div>
-          ) : (
-            <div className="w-full flex items-center justify-between text-xs text-slate-400 px-1">
-              <span>
-                {playMode === 'wait'
-                  ? 'Modo Espera: la partitura te espera hasta que toques la nota correcta.'
-                  : 'Modo Ritmo: seguí el pulso con la línea azul.'}
-              </span>
-              <span>
-                Paso {Math.min(activeStepIndex + 1, lesson.steps.length)} / {lesson.steps.length}
-              </span>
-            </div>
-          )}
+              Paso {Math.min(activeStepIndex + 1, lesson.steps.length)} / {lesson.steps.length}
+            </span>
+          </div>
         </div>
 
         {/* Count-in Overlay for Rhythm Mode */}
         {countIn !== null && (
           <div className="fixed inset-0 z-40 pointer-events-none flex items-center justify-center">
-            <div className="w-32 h-32 rounded-full bg-sky-500/90 text-white font-black text-6xl flex items-center justify-center shadow-2xl border-4 border-white animate-pop">
+            <div
+              className="w-32 h-32 rounded-full text-white font-display font-bold text-6xl flex items-center justify-center shadow-2xl border-4 border-white animate-pop-bounce"
+              style={{ backgroundColor: 'var(--accent-primary)' }}
+            >
               {countIn}
             </div>
           </div>
@@ -936,6 +1257,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             targetNotes={activeStep?.notes ?? []}
             heardMidi={livePitch?.midi ?? null}
             hitMidis={hitFlashMidis}
+            keyEffectId={keyEffectId}
+            sparkleNotes={sparkleNotes}
             showNoteNames={settings.showNoteNames}
             showFingerNumbers={settings.showFingerNumbers}
             colorizeNotes={settings.colorizeNotes}
@@ -951,92 +1274,38 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         </div>
       </main>
 
-      {/* Completion Celebration Modal */}
+      {/* Choreographed Completion Celebration Overlay */}
       {completionState && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 overflow-hidden">
-          {/* Confetti */}
-          <div className="pointer-events-none fixed inset-0 overflow-hidden">
-            {confettiPieces.map((c) => (
-              <span
-                key={c.id}
-                className="confetti-piece absolute top-0 w-3 h-5 rounded-sm"
-                style={
-                  {
-                    left: c.left,
-                    backgroundColor: c.color,
-                    animationDelay: c.delay,
-                    '--fall-dur': c.dur
-                  } as React.CSSProperties
+        <CelebrationOverlay
+          title={`¡Brava, ${settings.studentName}!`}
+          subtitle={lesson.title}
+          stars={completionState.summary.stars}
+          accuracyPct={completionState.accuracy}
+          maxStreak={completionState.maxStreak}
+          isNewRecord={completionState.summary.isNewRecord}
+          coinsEarned={completionState.summary.coinsEarned}
+          coinBreakdown={completionState.summary.coinBreakdown}
+          dailyGoalJustCompleted={completionState.summary.dailyGoalJustCompleted}
+          newlyUnlockedBadges={completionState.summary.newlyUnlockedBadges}
+          milestoneCatUnlocked={completionState.summary.milestoneCatUnlocked}
+          canAffordNewItem={completionState.summary.canAffordNewItem}
+          catId={catId}
+          accessories={accessories}
+          enableFeedbackSounds={settings.enableFeedbackSounds}
+          studentName={settings.studentName}
+          onReplay={() => resetLesson('wait')}
+          onNext={nextLesson ? () => onSelectLesson(nextLesson) : undefined}
+          nextLabel={nextLesson ? 'Siguiente canción' : undefined}
+          onOpenRewards={
+            onOpenRewards
+              ? () => {
+                  setCompletionState(null);
+                  onOpenRewards();
                 }
-              />
-            ))}
-          </div>
-
-          <div className="relative z-10 w-full max-w-md bg-gradient-to-b from-slate-900 to-indigo-950 border-2 border-indigo-400/50 rounded-3xl p-7 text-center shadow-2xl animate-pop">
-            <div className="flex items-center justify-center gap-2 mb-3">
-              {[1, 2, 3].map((s) => (
-                <Star
-                  key={s}
-                  className={`w-12 h-12 transition-transform ${
-                    s <= completionState.stars
-                      ? 'text-amber-400 fill-amber-400 drop-shadow-[0_0_16px_rgba(251,191,36,0.7)] scale-110'
-                      : 'text-slate-700'
-                  }`}
-                />
-              ))}
-            </div>
-
-            <h2 className="text-3xl font-black text-white">
-              ¡Brava, {settings.studentName}! 🎉
-            </h2>
-            <p className="text-sm text-indigo-200 mt-1 font-semibold">
-              Completaste <strong className="text-white">{lesson.title}</strong>
-            </p>
-
-            <div className="grid grid-cols-2 gap-3 my-5">
-              <div className="bg-slate-900/70 rounded-2xl p-3 border border-slate-700">
-                <div className="text-xs uppercase font-bold text-slate-400">Precisión</div>
-                <div className="text-2xl font-black text-emerald-400">
-                  {completionState.accuracy}%
-                </div>
-              </div>
-              <div className="bg-slate-900/70 rounded-2xl p-3 border border-slate-700">
-                <div className="text-xs uppercase font-bold text-slate-400">Mejor Racha</div>
-                <div className="text-2xl font-black text-amber-400">
-                  🔥 {completionState.maxStreak}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <button
-                type="button"
-                onClick={() => resetLesson('wait')}
-                className="flex-1 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center gap-1.5"
-              >
-                <RotateCcw className="w-4 h-4" />
-                Repetir
-              </button>
-              {nextLesson ? (
-                <button
-                  type="button"
-                  onClick={() => onSelectLesson(nextLesson)}
-                  className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-black shadow-lg"
-                >
-                  Siguiente →
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onBack}
-                  className="flex-1 py-3 rounded-2xl bg-emerald-500 text-slate-950 font-black"
-                >
-                  Volver a Cursos
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+              : undefined
+          }
+          onExit={onBack}
+        />
       )}
     </div>
   );
