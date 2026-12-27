@@ -53,22 +53,22 @@ const ACTION_BADGE: Record<
   { label: string; emoji: string; className: string }
 > = {
   suave: {
-    label: 'Lápiz suavecito (HB) · Guías sin apretar',
+    label: 'HB · Suave',
     emoji: '🩵',
     className: 'bg-sky-500/15 border-sky-400/50'
   },
   normal: {
-    label: 'Lápiz normal (2B) · Formas y tonos medios',
+    label: '2B · Normal',
     emoji: '✏️',
     className: 'bg-fuchsia-500/15 border-fuchsia-400/50'
   },
   firme: {
-    label: 'Lápiz firme (4B/6B) · Sombras profundas',
+    label: '4B/6B · Oscuro',
     emoji: '🖤',
     className: 'bg-purple-500/20 border-purple-400/55'
   },
   goma: {
-    label: 'Goma moldeable · Sacá brillos y limpiá',
+    label: 'Goma',
     emoji: '✨',
     className: 'bg-emerald-500/15 border-emerald-400/50'
   }
@@ -153,6 +153,7 @@ export function LessonGuidePlayer({
   const [stepIndex, setStepIndex] = useState(0);
   const [showGuides, setShowGuides] = useState(true);
   const [peekFinal, setPeekFinal] = useState(false);
+  const [showTip, setShowTip] = useState(false);
   const [mirror, setMirror] = useState(initialMirror);
   const [wideSheet, setWideSheet] = useState(false);
   const [animKey, setAnimKey] = useState(0);
@@ -240,10 +241,11 @@ export function LessonGuidePlayer({
 
   const goToStep = useCallback((idx: number) => {
     setStepIndex(idx);
+    setShowTip(false);
     setAnimKey((k) => k + 1);
   }, []);
 
-  const handleNext = () => {
+  const handleNext = useCallback(() => {
     if (!isLast) {
       playStepSparkleFeedback(enableFeedbackSounds, stepIndex + 1);
       goToStep(stepIndex + 1);
@@ -251,13 +253,28 @@ export function LessonGuidePlayer({
       playCelebrationFanfareFeedback(selectedStars, enableFeedbackSounds);
       setCompletedModalOpen(true);
     }
-  };
+  }, [isLast, enableFeedbackSounds, stepIndex, goToStep, selectedStars]);
 
-  const handlePrev = () => {
+  const handlePrev = useCallback(() => {
     if (!isFirst) {
       goToStep(stepIndex - 1);
     }
-  };
+  }, [isFirst, goToStep, stepIndex]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (completedModalOpen) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleNext();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handlePrev();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [completedModalOpen, handleNext, handlePrev]);
 
   const handleToggleMirror = () => {
     const next = !mirror;
@@ -316,18 +333,18 @@ export function LessonGuidePlayer({
     >
       {/* Sticky Top Bar */}
       <header
-        className="sticky top-0 z-20 backdrop-blur-xl border-b px-3 sm:px-6 py-2.5 shadow-sm"
+        className="sticky top-0 z-20 backdrop-blur-xl border-b px-3 sm:px-6 py-2 shadow-sm"
         style={{
           backgroundColor: 'var(--surface-translucent)',
           borderColor: 'var(--surface-border)'
         }}
       >
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={onBack}
-              className="btn-tactile flex items-center gap-1.5 px-3 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm shrink-0 hover:brightness-105"
+              className="btn-tactile flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border font-display font-bold text-xs sm:text-sm shrink-0 hover:brightness-105"
               style={{
                 backgroundColor: 'var(--surface)',
                 borderColor: 'var(--surface-border)',
@@ -338,25 +355,15 @@ export function LessonGuidePlayer({
               <span>Niveles</span>
             </button>
 
-            <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-gradient-to-br from-purple-400 via-fuchsia-400 to-pink-400 items-center justify-center shadow-tactile-lila border-2 border-white/60 shrink-0 overflow-visible">
-              <CatMascot
-                catId={catId}
-                accessories={accessories}
-                mood={catMood}
-                size="xs"
-                label={`Gatita ${catName}`}
-              />
-            </div>
-
             <div className="min-w-0">
               <div
                 className="text-[11px] font-extrabold uppercase tracking-wider truncate"
                 style={{ color: 'var(--accent-primary)' }}
               >
-                Nivel {levelNumber} · Dibujá en tu hoja 📄
+                Nivel {levelNumber}
               </div>
               <h1
-                className="font-display font-bold text-base sm:text-lg truncate leading-tight"
+                className="font-display font-bold text-sm sm:text-base truncate leading-tight"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {lesson.emoji} {lesson.title}
@@ -365,22 +372,10 @@ export function LessonGuidePlayer({
           </div>
 
           <div className="flex items-center gap-2">
-            <div
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border text-xs font-bold"
-              style={{
-                backgroundColor: 'var(--surface-muted)',
-                borderColor: 'var(--surface-border)',
-                color: 'var(--text-secondary)'
-              }}
-            >
-              <Pencil className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-gold)' }} />
-              <span>{lesson.materials.slice(0, 3).join(' · ')}</span>
-            </div>
-
             <button
               type="button"
               onClick={() => setWideSheet((v) => !v)}
-              className={`btn-tactile hidden lg:flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
+              className={`btn-tactile hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border text-xs font-display font-bold transition-all ${
                 wideSheet
                   ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white border-purple-700 shadow-tactile-lila'
                   : 'hover:brightness-105'
@@ -394,16 +389,16 @@ export function LessonGuidePlayer({
                       color: 'var(--text-primary)'
                     }
               }
-              title="Ampliar lámina para ver detalles de sombreado"
+              title="Ampliar lámina"
             >
               {wideSheet ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-              <span>{wideSheet ? 'Vista normal' : 'Ampliar'}</span>
+              <span>{wideSheet ? 'Normal' : 'Ampliar'}</span>
             </button>
 
             <button
               type="button"
               onClick={handleToggleMirror}
-              className={`btn-tactile flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
+              className={`btn-tactile flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border text-xs font-display font-bold transition-all ${
                 mirror
                   ? 'bg-sky-500 text-white border-sky-700 shadow-sm'
                   : 'hover:brightness-105'
@@ -417,7 +412,7 @@ export function LessonGuidePlayer({
                       color: 'var(--text-primary)'
                     }
               }
-              title="Dar vuelta el dibujo en espejo (útil para zurdos o practicar la otra mano)"
+              title="Espejo"
             >
               <FlipHorizontal2 className="w-4 h-4" />
               <span className="hidden sm:inline">Espejo</span>
@@ -426,47 +421,47 @@ export function LessonGuidePlayer({
         </div>
       </header>
 
-      {/* Main Split Workspace (iPad Landscape Optimized) */}
+      {/* Main Split Workspace (Visual-First, iPad Landscape Optimized) */}
       <main
-        className={`flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 gap-5 items-start ${
-          wideSheet ? 'lg:grid-cols-1 max-w-4xl' : 'lg:grid-cols-[1.45fr_1fr]'
+        className={`flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 grid grid-cols-1 gap-4 items-start ${
+          wideSheet ? 'lg:grid-cols-1 max-w-4xl' : 'lg:grid-cols-[1.85fr_1fr]'
         }`}
       >
         {/* Left: Paper Desk */}
         <section className="flex flex-col gap-3">
           <div className="surface-card relative rounded-3xl border-2 p-3 sm:p-4">
-            {/* Friendly Color Legend + Step Counter */}
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+            {/* Compact Legend + Step Counter */}
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1">
               <div
-                className="flex items-center gap-x-3 gap-y-1.5 text-[11px] sm:text-xs font-extrabold flex-wrap"
+                className="flex items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs font-extrabold flex-wrap"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-0 border-t-2 border-dashed border-sky-400 inline-block" />
-                  <span>Guía suave (lápiz clarito)</span>
+                  <span className="w-3.5 h-0 border-t-2 border-dashed border-sky-400 inline-block" />
+                  <span>Guía</span>
                 </span>
                 <span
                   className="inline-flex items-center gap-1.5"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  <span className="w-4 h-1.5 rounded-full bg-gradient-to-r from-fuchsia-500 to-pink-500 inline-block shadow-sm" />
-                  <span>Dibujá AHORA</span>
+                  <span className="w-3.5 h-1.5 rounded-full bg-gradient-to-r from-fuchsia-500 to-pink-500 inline-block shadow-sm" />
+                  <span>Ahora</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-1 rounded-full bg-slate-500 ring-1 ring-slate-300/40 inline-block" />
-                  <span>Ya dibujado</span>
+                  <span className="w-3.5 h-1 rounded-full bg-slate-500 ring-1 ring-slate-300/40 inline-block" />
+                  <span>Listo</span>
                 </span>
               </div>
 
               <span
-                className="px-3 py-1 rounded-full border text-xs font-display font-bold shrink-0"
+                className="px-2.5 py-0.5 rounded-full border text-xs font-display font-bold shrink-0"
                 style={{
                   backgroundColor: 'var(--pill-bg)',
                   borderColor: 'var(--pill-border)',
                   color: 'var(--pill-text)'
                 }}
               >
-                Paso {stepIndex + 1} de {totalSteps}
+                Paso {stepIndex + 1} / {totalSteps}
               </span>
             </div>
 
@@ -486,21 +481,21 @@ export function LessonGuidePlayer({
             </div>
 
             {/* Tactile Quick Sheet Controls */}
-            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setAnimKey((k) => k + 1)}
-                className="btn-tactile inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:brightness-105 text-white border-purple-700 font-display font-bold text-xs sm:text-sm shadow-tactile-lila"
+                className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:brightness-105 text-white border-purple-700 font-display font-bold text-xs sm:text-sm shadow-tactile-lila"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>Ver trazo de nuevo</span>
+                <span>Repetir trazo</span>
               </button>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setShowGuides((v) => !v)}
-                  className={`btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
+                  className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
                     showGuides
                       ? 'bg-sky-500 text-white border-sky-700 shadow-sm'
                       : 'hover:brightness-105'
@@ -522,7 +517,7 @@ export function LessonGuidePlayer({
                 <button
                   type="button"
                   onClick={() => setPeekFinal((v) => !v)}
-                  className={`btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
+                  className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
                     peekFinal
                       ? 'bg-amber-400 text-amber-950 border-amber-600 shadow-sm'
                       : 'hover:brightness-105'
@@ -538,103 +533,103 @@ export function LessonGuidePlayer({
                   }
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>{peekFinal ? 'Ocultar final' : 'Espiar final'}</span>
+                  <span>{peekFinal ? 'Ocultar' : 'Ver final'}</span>
                 </button>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Right: Kitten Teacher Panel */}
-        <section className="surface-card rounded-3xl border-2 p-5 sm:p-6 flex flex-col gap-4 sm:gap-5">
+        {/* Right: Clean, Minimal Step Panel */}
+        <section className="surface-card rounded-3xl border-2 p-4 sm:p-5 flex flex-col gap-4">
           {/* Clickable Step Progress Bar */}
-          <div>
-            <div
-              className="flex items-center justify-between text-xs font-extrabold mb-2"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              <span className="uppercase tracking-wider">Progreso de la clase</span>
-              <span style={{ color: 'var(--accent-primary)' }}>
-                {Math.round(((stepIndex + 1) / totalSteps) * 100)}%
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {lesson.steps.map((st, idx) => {
-                const done = idx < stepIndex;
-                const active = idx === stepIndex;
-                return (
-                  <button
-                    key={`${st.title}-${idx}`}
-                    type="button"
-                    onClick={() => goToStep(idx)}
-                    className={`h-2.5 flex-1 rounded-full transition-all ${
-                      active
-                        ? 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 scale-y-125 shadow-sm'
-                        : done
-                          ? 'bg-emerald-400 hover:bg-emerald-300'
-                          : 'hover:opacity-80'
-                    }`}
-                    style={
-                      active || done
-                        ? undefined
-                        : {
-                            backgroundColor: 'var(--surface-muted)',
-                            border: '1px solid var(--surface-border)'
-                          }
-                    }
-                    title={`Ir al paso ${idx + 1}: ${st.title}`}
-                    aria-label={`Paso ${idx + 1}`}
-                  />
-                );
-              })}
-            </div>
+          <div className="flex items-center gap-1">
+            {lesson.steps.map((st, idx) => {
+              const done = idx < stepIndex;
+              const active = idx === stepIndex;
+              return (
+                <button
+                  key={`${st.title}-${idx}`}
+                  type="button"
+                  onClick={() => goToStep(idx)}
+                  className={`h-2.5 flex-1 rounded-full transition-all ${
+                    active
+                      ? 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 scale-y-125 shadow-sm'
+                      : done
+                        ? 'bg-emerald-400 hover:bg-emerald-300'
+                        : 'hover:opacity-80'
+                  }`}
+                  style={
+                    active || done
+                      ? undefined
+                      : {
+                          backgroundColor: 'var(--surface-muted)',
+                          border: '1px solid var(--surface-border)'
+                        }
+                  }
+                  title={`Paso ${idx + 1}: ${st.title}`}
+                  aria-label={`Paso ${idx + 1}`}
+                />
+              );
+            })}
           </div>
 
-          {/* Interactive Kitten Teacher Strip */}
-          <div className="surface-muted rounded-2xl border p-3 sm:p-3.5 flex items-center gap-3.5">
-            <div className="shrink-0">
+          {/* Compact Kitten + Pencil Badge Row */}
+          <div className="flex items-center gap-3">
+            <div className="relative shrink-0">
               <CatMascot
                 catId={catId}
                 accessories={accessories}
                 mood={catMood}
-                size="md"
+                size="sm"
                 interactive
                 onPet={handlePetCat}
                 label={`Acariciar a ${catName}`}
               />
+              {pettedRecently && (
+                <span className="absolute -top-1 -right-1 text-xs animate-bounce" aria-hidden="true">
+                  💖
+                </span>
+              )}
             </div>
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span
-                  className="font-display font-bold text-sm flex items-center gap-1"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  <span>{catEmoji}</span>
-                  <span>{catName} te guía</span>
-                </span>
-                <span
-                  className="text-[11px] font-extrabold px-2 py-0.5 rounded-full border"
-                  style={{
-                    backgroundColor: 'var(--pill-bg)',
-                    borderColor: 'var(--pill-border)',
-                    color: 'var(--pill-text)'
-                  }}
-                >
-                  {pettedRecently ? '¡Miau! 💖' : 'Tocame 🐾'}
-                </span>
-              </div>
 
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <div
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-extrabold leading-snug ${actionMeta.className}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-extrabold ${actionMeta.className}`}
                 style={{ color: 'var(--text-primary)' }}
               >
                 <span aria-hidden="true">{actionMeta.emoji}</span>
                 <span>{actionMeta.label}</span>
               </div>
+
+              {currentStep.tip && (
+                <button
+                  type="button"
+                  onClick={() => setShowTip((v) => !v)}
+                  className={`btn-tactile inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all ${
+                    showTip
+                      ? 'bg-amber-400/25 border-amber-400/60'
+                      : 'hover:brightness-105'
+                  }`}
+                  style={
+                    showTip
+                      ? { color: 'var(--accent-gold)' }
+                      : {
+                          backgroundColor: 'var(--surface-muted)',
+                          borderColor: 'var(--surface-border)',
+                          color: 'var(--text-secondary)'
+                        }
+                  }
+                  aria-expanded={showTip}
+                >
+                  <Lightbulb className="w-3.5 h-3.5" style={{ color: 'var(--accent-gold)' }} />
+                  <span>Tip</span>
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Step Title & Clear Instruction */}
+          {/* Crisp Step Title & Short 1-Line Instruction */}
           <div>
             <h2
               className="font-display text-xl sm:text-2xl font-bold leading-snug"
@@ -644,64 +639,39 @@ export function LessonGuidePlayer({
             </h2>
 
             <p
-              className="mt-2 text-base font-semibold leading-relaxed"
-              style={{ color: 'var(--text-primary)' }}
+              className="mt-1.5 text-sm sm:text-base font-semibold leading-snug"
+              style={{ color: 'var(--text-secondary)' }}
             >
               {currentStep.instruction}
             </p>
           </div>
 
-          {/* Warm "Tip de {catName}" Box (legible in dark noche-estrellas & light themes) */}
-          <div className="rounded-2xl bg-amber-400/15 border border-amber-400/40 p-4 flex items-start gap-3">
-            <div className="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-400/35 flex items-center justify-center shrink-0">
-              <Lightbulb className="w-4 h-4" style={{ color: 'var(--accent-gold)' }} />
-            </div>
-            <div className="min-w-0">
-              <div
-                className="font-display text-xs font-bold uppercase tracking-wider"
-                style={{ color: 'var(--accent-gold)' }}
-              >
-                Tip de {catName}
-              </div>
+          {/* Optional Collapsible Tip (hidden by default to avoid clutter) */}
+          {showTip && currentStep.tip && (
+            <div className="rounded-2xl bg-amber-400/15 border border-amber-400/40 px-3.5 py-2.5 flex items-start gap-2.5 animate-fade-soft">
+              <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--accent-gold)' }} />
               <p
-                className="text-sm font-semibold mt-0.5 leading-relaxed"
+                className="text-xs sm:text-sm font-semibold leading-snug"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {currentStep.tip}
               </p>
             </div>
-          </div>
+          )}
 
-          {/* Materials Checklist Card on Step 0 */}
+          {/* Compact Materials Line on Step 0 */}
           {isFirst && (
-            <div className="surface-muted rounded-2xl border px-4 py-3 space-y-2">
-              <div
-                className="text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                <Pencil className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
-                <span>Prepará en tu mesa:</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {lesson.materials.map((mat) => (
-                  <span
-                    key={mat}
-                    className="px-2.5 py-1 rounded-xl border text-xs font-bold"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--surface-border)',
-                      color: 'var(--text-primary)'
-                    }}
-                  >
-                    ✓ {mat}
-                  </span>
-                ))}
-              </div>
+            <div
+              className="flex items-center gap-1.5 text-xs font-bold px-1"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              <Pencil className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+              <span className="truncate">{lesson.materials.slice(0, 3).join(' · ')}</span>
             </div>
           )}
 
           {/* Tactile Step Navigation Buttons */}
-          <div className="pt-1 flex items-center gap-3">
+          <div className="pt-1 flex items-center gap-2.5">
             <button
               type="button"
               onClick={handlePrev}
@@ -729,11 +699,11 @@ export function LessonGuidePlayer({
               {isLast ? (
                 <>
                   <CheckCircle2 className="w-5 h-5" />
-                  <span>¡Terminé mi dibujo! 🎉</span>
+                  <span>¡Terminé! 🎉</span>
                 </>
               ) : (
                 <>
-                  <span>¡Listo! Siguiente</span>
+                  <span>Siguiente</span>
                   <ArrowRight className="w-5 h-5" />
                 </>
               )}
