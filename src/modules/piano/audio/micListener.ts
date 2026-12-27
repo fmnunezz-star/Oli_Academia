@@ -1,5 +1,6 @@
 import { PitchDetection, SensitivityPreset } from '../types/music';
 import {
+  computeAttackRatio,
   computeRms,
   detectChordPresent,
   detectPitchYin,
@@ -13,21 +14,26 @@ export interface MicListenerCallbacks {
   onStatusChange?: (status: MicStatus, errorMessage?: string) => void;
   onPitchFrame?: (detection: PitchDetection | null, rms: number) => void;
   onNoteTriggered?: (midi: number, source: 'mic' | 'midi', confidence: number) => void;
+  onNotesTriggered?: (midis: number[], source: 'mic' | 'midi', confidence: number) => void;
   onChordCheck?: (matched: boolean, matchedNotes: number[]) => void;
 }
 
+// Tuned for raw un-boosted tablet/iPad microphones listening to acoustic & digital pianos
 const SENSITIVITY_RMS: Record<SensitivityPreset, number> = {
-  suave: 0.007,
-  normal: 0.014,
-  ruidoso: 0.028
+  suave: 0.0035,
+  normal: 0.0075,
+  ruidoso: 0.018
 };
 
 /**
- * Real-time Microphone + Web MIDI Listener optimized for iPad Safari.
+ * Real-time Microphone + Web MIDI Listener optimized for iPad Safari & Android tablets.
+ * - Creates & resumes AudioContext synchronously inside the user tap gesture before getUserMedia.
  * - Requests raw un-processed audio (echoCancellation/noiseSuppression/autoGainControl = false)
- *   so piano harmonics and sustain aren't destroyed by iOS voice filters.
- * - Uses 4096-sample AnalyserNode (~85ms at 48kHz) for accurate C2-C7 piano detection.
- * - Supports polyphonic chord verification via Goertzel narrow-band probes.
+ *   with automatic fallback to `{ audio: true }` on stricter devices.
+ * - Routes mic -> 55Hz high-pass rumble filter -> 4096-sample AnalyserNode -> zero-gain sink
+ *   so WebKit/Chromium always keeps pulling live audio frames.
+ * - Supports monophonic YIN pitch + short-window onset tracking for repeated notes
+ *   AND polyphonic chord verification via Goertzel narrow-band probes.
  * - Also listens to Web MIDI (USB/Bluetooth keyboards) automatically if supported!
  */
 export class PianoMicListener {
@@ -35,16 +41,20 @@ export class PianoMicListener {
   private stream: MediaStream | null = null;
   private analyser: AnalyserNode | null = null;
   private buffer: Float32Array<ArrayBuffer> | null = null;
+  private byteBuffer: Uint8Array<ArrayBuffer> | null = null;
   private rafId: number | null = null;
   private status: MicStatus = 'idle';
   private callbacks: MicListenerCallbacks = {};
   private tracker = new PianoNoteTracker();
   private sensitivity: SensitivityPreset = 'normal';
-  private noiseFloor = 0.005;
+  private noiseFloor = 0.003;
   private expectedChord: number[] | null = null;
   private lastChordTriggerTime = 0;
   private midiAccess: MIDIAccess | null = null;
   private isPaused = false;
+  private lastEmittedMidi: number | null = null;
+  private lastFrameEmitTime = 0;
+  private gestureResumeHandler: (() => void) | null = null;
 
   public setCallbacks(callbacks: MicListenerCallbacks) {
     this.callbacks = callbacks;
@@ -83,61 +93,163 @@ export class PianoMicListener {
 
   private getEffectiveMinRms(): number {
     const presetBase = SENSITIVITY_RMS[this.sensitivity];
-    return Math.max(presetBase, this.noiseFloor * 2.4);
+    const floorFactor =
+      this.sensitivity === 'suave' ? 1.35 : this.sensitivity === 'normal' ? 1.75 : 2.2;
+    return Math.max(presetBase, this.noiseFloor * floorFactor);
+  }
+
+  private emitTriggeredNotes(midis: number[], source: 'mic' | 'midi', confidence: number) {
+    if (midis.length === 0) return;
+    this.callbacks.onNotesTriggered?.(midis, source, confidence);
+    for (const m of midis) {
+      this.callbacks.onNoteTriggered?.(m, source, confidence);
+    }
+  }
+
+  private readTimeDomainData() {
+    if (!this.analyser || !this.buffer) return;
+    if (typeof this.analyser.getFloatTimeDomainData === 'function') {
+      this.analyser.getFloatTimeDomainData(this.buffer);
+      return;
+    }
+    if (!this.byteBuffer || this.byteBuffer.length !== this.buffer.length) {
+      this.byteBuffer = new Uint8Array(this.buffer.length);
+    }
+    this.analyser.getByteTimeDomainData(this.byteBuffer);
+    for (let i = 0; i < this.byteBuffer.length; i++) {
+      this.buffer[i] = (this.byteBuffer[i] - 128) / 128;
+    }
+  }
+
+  private attachGestureResume() {
+    if (typeof window === 'undefined' || this.gestureResumeHandler) return;
+    this.gestureResumeHandler = () => {
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    };
+    window.addEventListener('pointerdown', this.gestureResumeHandler, { passive: true });
+    window.addEventListener('touchstart', this.gestureResumeHandler, { passive: true });
+  }
+
+  private detachGestureResume() {
+    if (typeof window === 'undefined' || !this.gestureResumeHandler) return;
+    window.removeEventListener('pointerdown', this.gestureResumeHandler);
+    window.removeEventListener('touchstart', this.gestureResumeHandler);
+    this.gestureResumeHandler = null;
   }
 
   public async start(): Promise<boolean> {
-    if (this.status === 'listening') return true;
+    if (this.status === 'listening') {
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return true;
+    }
     this.setStatus('starting');
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       const isSecure = typeof window !== 'undefined' && window.isSecureContext;
       const msg = !isSecure
-        ? 'Safari en el iPad requiere abrir la dirección segura HTTPS (https://...) para usar el micrófono.'
+        ? 'La tablet requiere abrir la app con dirección segura HTTPS (https://...) para usar el micrófono.'
         : 'Este navegador no soporta acceso al micrófono.';
       this.setStatus('unsupported', msg);
       return false;
     }
 
+    // Create & unlock AudioContext SYNCHRONOUSLY inside the user tap gesture (critical on iPad Safari!)
+    let ctx: AudioContext | null = null;
     try {
-      // Request raw musical audio without voice-call DSP filters (crucial on iPad!)
-      const constraints: MediaStreamConstraints = {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+    } catch {
+      ctx = null;
+    }
+
+    try {
+      // Request raw musical audio without voice-call DSP filters (crucial on iPad & Android tablets!)
+      const rawConstraints: MediaStreamConstraints = {
         audio: {
           echoCancellation: false,
           noiseSuppression: false,
-          autoGainControl: false,
-          channelCount: 1
+          autoGainControl: false
         },
         video: false
       };
 
-      this.stream = await navigator.mediaDevices.getUserMedia(constraints);
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      this.ctx = new AudioCtx();
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia(rawConstraints);
+      } catch (constraintErr: unknown) {
+        const cname = constraintErr instanceof Error ? constraintErr.name : '';
+        if (cname === 'NotAllowedError' || cname === 'PermissionDeniedError') {
+          throw constraintErr;
+        }
+        // Fallback for tablets/browsers that reject advanced audio constraints
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+
+      if (!ctx) {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        ctx = new AudioCtx();
+      }
+      this.ctx = ctx;
+
       if (this.ctx.state === 'suspended') {
-        await this.ctx.resume();
+        await this.ctx.resume().catch(() => {});
       }
 
       const source = this.ctx.createMediaStreamSource(this.stream);
+
+      // Gentle 55 Hz high-pass filter removes table rumble/AC hum while preserving piano bass (A1=55Hz+)
+      const highPass = this.ctx.createBiquadFilter();
+      highPass.type = 'highpass';
+      highPass.frequency.value = 55;
+      highPass.Q.value = 0.707;
+
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 4096;
       this.analyser.smoothingTimeConstant = 0;
-      source.connect(this.analyser);
+
+      // Silent zero-gain sink keeps the Web Audio graph actively pulling frames on iOS Safari & Chrome
+      const silentSink = this.ctx.createGain();
+      silentSink.gain.value = 0;
+
+      source.connect(highPass);
+      highPass.connect(this.analyser);
+      this.analyser.connect(silentSink);
+      silentSink.connect(this.ctx.destination);
 
       this.buffer = new Float32Array(this.analyser.fftSize);
+      this.byteBuffer = null;
       this.tracker.reset();
+      this.lastEmittedMidi = null;
+      this.lastFrameEmitTime = 0;
+      this.attachGestureResume();
       this.setStatus('listening');
       this.startLoop();
       this.tryAttachWebMidi();
       return true;
     } catch (err: unknown) {
+      if (ctx) {
+        ctx.close().catch(() => {});
+      }
+      this.ctx = null;
+      if (this.stream) {
+        this.stream.getTracks().forEach((t) => t.stop());
+        this.stream = null;
+      }
       const name = err instanceof Error ? err.name : '';
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         this.setStatus(
           'denied',
-          'Permiso de micrófono denegado. En el iPad, tocá "aA" en la barra de Safari → Configuración del sitio → Micrófono → Permitir.'
+          'Permiso de micrófono denegado. En la tablet, tocá el ícono de configuración en la barra del navegador → Micrófono → Permitir.'
         );
       } else {
         this.setStatus(
@@ -150,6 +262,7 @@ export class PianoMicListener {
   }
 
   public stop() {
+    this.detachGestureResume();
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -164,8 +277,11 @@ export class PianoMicListener {
     }
     this.analyser = null;
     this.buffer = null;
+    this.byteBuffer = null;
+    this.lastEmittedMidi = null;
     this.tracker.reset();
     this.setStatus('idle');
+    this.callbacks.onPitchFrame?.(null, 0);
   }
 
   /**
@@ -182,7 +298,7 @@ export class PianoMicListener {
     await new Promise<void>((resolve) => {
       const sampleLoop = () => {
         if (this.analyser && this.buffer) {
-          this.analyser.getFloatTimeDomainData(this.buffer);
+          this.readTimeDomainData();
           samples.push(computeRms(this.buffer));
         }
         if (performance.now() < endAt) {
@@ -196,11 +312,21 @@ export class PianoMicListener {
 
     if (samples.length > 0) {
       samples.sort((a, b) => a - b);
-      // 85th percentile ignores a single accidental click while capturing room noise
-      const p85 = samples[Math.floor(samples.length * 0.85)];
-      this.noiseFloor = Math.max(0.002, Math.min(0.04, p85));
+      // 80th percentile ignores a single accidental click while capturing steady room noise
+      const p80 = samples[Math.floor(samples.length * 0.8)];
+      this.noiseFloor = Math.max(0.0015, Math.min(0.025, p80));
     }
     return this.noiseFloor;
+  }
+
+  private emitPitchFrame(detection: PitchDetection | null, rms: number, now: number) {
+    const nextMidi = detection?.midi ?? null;
+    const midiChanged = nextMidi !== this.lastEmittedMidi;
+    if (midiChanged || now - this.lastFrameEmitTime >= 65) {
+      this.lastEmittedMidi = nextMidi;
+      this.lastFrameEmitTime = now;
+      this.callbacks.onPitchFrame?.(detection, rms);
+    }
   }
 
   private startLoop() {
@@ -213,12 +339,12 @@ export class PianoMicListener {
         this.ctx.resume().catch(() => {});
       }
 
-      this.analyser.getFloatTimeDomainData(this.buffer);
+      this.readTimeDomainData();
       const rms = computeRms(this.buffer);
       const now = performance.now();
 
       if (this.isPaused || pianoSynth.isRecentlyPlayingSound()) {
-        this.callbacks.onPitchFrame?.(null, rms);
+        this.emitPitchFrame(null, rms, now);
         this.rafId = requestAnimationFrame(tick);
         return;
       }
@@ -234,28 +360,29 @@ export class PianoMicListener {
           minRms
         );
         this.callbacks.onChordCheck?.(chordResult.matched, chordResult.matchedNotes);
-        if (chordResult.matched && now - this.lastChordTriggerTime > 450) {
+        if (chordResult.matched && now - this.lastChordTriggerTime > 420) {
           this.lastChordTriggerTime = now;
-          for (const m of this.expectedChord) {
-            this.callbacks.onNoteTriggered?.(m, 'mic', chordResult.score);
-          }
+          this.emitTriggeredNotes([...this.expectedChord], 'mic', chordResult.score);
         }
       }
 
-      // 2. Standard YIN monophonic pitch detection for melodies & live tuner
+      // 2. YIN monophonic pitch detection + short-window onset tracking for melodies & live mirror
       const yin = detectPitchYin(this.buffer, this.ctx.sampleRate, {
         minRms,
-        threshold: 0.16
+        threshold: 0.2
       });
 
+      const attackRatio = computeAttackRatio(this.buffer);
       const tracked = this.tracker.update(yin, rms, now, {
         minRms,
         requiredStableFrames: 2,
-        repeatRefractoryMs: 175
+        repeatRefractoryMs: 160,
+        minConfidence: 0.62,
+        attackRatio
       });
 
       if (yin && tracked.activeMidi !== null) {
-        this.callbacks.onPitchFrame?.(
+        this.emitPitchFrame(
           {
             midi: yin.midi,
             frequency: yin.frequency,
@@ -265,14 +392,15 @@ export class PianoMicListener {
             isOnset: tracked.isOnset,
             timestamp: now
           },
-          rms
+          rms,
+          now
         );
       } else {
-        this.callbacks.onPitchFrame?.(null, rms);
+        this.emitPitchFrame(null, rms, now);
       }
 
       if (tracked.triggeredMidi !== null && yin) {
-        this.callbacks.onNoteTriggered?.(tracked.triggeredMidi, 'mic', yin.confidence);
+        this.emitTriggeredNotes([tracked.triggeredMidi], 'mic', yin.confidence);
       }
 
       this.rafId = requestAnimationFrame(tick);
@@ -299,7 +427,7 @@ export class PianoMicListener {
             const note = e.data[1];
             const velocity = e.data[2];
             if (status === 0x90 && velocity > 0) {
-              this.callbacks.onNoteTriggered?.(note, 'midi', 1);
+              this.emitTriggeredNotes([note], 'midi', 1);
             }
           };
         });

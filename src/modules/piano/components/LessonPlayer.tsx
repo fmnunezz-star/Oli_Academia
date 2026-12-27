@@ -49,9 +49,10 @@ interface LessonPlayerProps {
   initialPlayMode?: PlayMode;
   settings: UserSettings;
   micStatus: MicStatus;
+  micError?: string;
   livePitch: PitchDetection | null;
   liveRms: number;
-  lastTriggeredNote: { midi: number; seq: number } | null;
+  lastTriggeredNote: { midi: number; midis?: number[]; source?: 'mic' | 'midi'; seq: number } | null;
   catId?: CatId;
   accessories?: AccessoryId[];
   keyEffectId?: KeyEffectId;
@@ -142,6 +143,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   initialPlayMode = 'wait',
   settings,
   micStatus,
+  micError,
   livePitch,
   liveRms,
   lastTriggeredNote,
@@ -164,6 +166,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const [stepStatuses, setStepStatuses] = useState<Record<string, 'pending' | 'hit' | 'missed'>>({});
   const [matchedChordNotes, setMatchedChordNotes] = useState<number[]>([]);
   const [hitFlashMidis, setHitFlashMidis] = useState<number[]>([]);
+  const [wrongFlashMidis, setWrongFlashMidis] = useState<number[]>([]);
   const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
   const [streak, setStreak] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
@@ -181,7 +184,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   } | null>(null);
 
   const startTimeRef = useRef<number>(Date.now());
-  const lastSeqRef = useRef<number>(-1);
+  const lastSeqRef = useRef<number>(lastTriggeredNote?.seq ?? -1);
   const beatRef = useRef<number>(0);
   const targetBeatRef = useRef<number>(0);
   const demoPlayedStepsRef = useRef<Set<string>>(new Set());
@@ -190,6 +193,19 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const speedMenuRef = useRef<HTMLDivElement | null>(null);
   const maxStreakRef = useRef<number>(0);
   const hasCompletedRef = useRef<boolean>(false);
+  const wrongFlashTimerRef = useRef<number | null>(null);
+  const hitFlashTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (wrongFlashTimerRef.current !== null) {
+        window.clearTimeout(wrongFlashTimerRef.current);
+      }
+      if (hitFlashTimerRef.current !== null) {
+        window.clearTimeout(hitFlashTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     speedRef.current = speed;
@@ -224,6 +240,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       setStepStatuses({});
       setMatchedChordNotes([]);
       setHitFlashMidis([]);
+      setWrongFlashMidis([]);
+      if (wrongFlashTimerRef.current !== null) {
+        window.clearTimeout(wrongFlashTimerRef.current);
+        wrongFlashTimerRef.current = null;
+      }
+      if (hitFlashTimerRef.current !== null) {
+        window.clearTimeout(hitFlashTimerRef.current);
+        hitFlashTimerRef.current = null;
+      }
       setSparkleNotes({});
       setStreak(0);
       setMaxStreak(0);
@@ -468,30 +493,42 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     });
   }, []);
 
-  // Evaluate any note played (by Mic, Touch Piano, USB MIDI, or PC Keyboard)
-  const evaluatePlayedMidi = useCallback(
-    (midi: number) => {
+  // Evaluate any note(s) played (by Mic, Touch Piano, USB MIDI, or PC Keyboard)
+  const evaluatePlayedMidis = useCallback(
+    (playedMidis: number[]) => {
+      if (playedMidis.length === 0) return;
       if (completionState || playMode === 'demo') return;
       if (playMode === 'rhythm' && (!isPlayingAuto || countIn !== null)) return;
       const step = lesson.steps[activeStepIndex];
       if (!step) return;
 
-      const matchesNote = (expectedMidi: number) =>
-        settings.octaveLenient ? midi % 12 === expectedMidi % 12 : midi === expectedMidi;
+      const matchesNote = (playedMidi: number, expectedMidi: number) =>
+        settings.octaveLenient ? playedMidi % 12 === expectedMidi % 12 : playedMidi === expectedMidi;
 
-      const matchingTarget = step.notes.find((n) => matchesNote(n.midi));
+      const matchingTargets = step.notes.filter((targetNote) =>
+        playedMidis.some((m) => matchesNote(m, targetNote.midi))
+      );
 
-      if (matchingTarget) {
-        const nextMatched = Array.from(new Set([...matchedChordNotes, matchingTarget.midi]));
+      if (matchingTargets.length > 0) {
+        // Clear any lingering wrong-key flash immediately on hit
+        setWrongFlashMidis([]);
+        if (wrongFlashTimerRef.current !== null) {
+          window.clearTimeout(wrongFlashTimerRef.current);
+          wrongFlashTimerRef.current = null;
+        }
+
+        const nextMatched = Array.from(
+          new Set([...matchedChordNotes, ...matchingTargets.map((n) => n.midi)])
+        );
         const allMatched = step.notes.every((n) => nextMatched.includes(n.midi));
 
         if (!allMatched) {
           // Partial chord hit: keep lit and wait for the remaining chord key(s)
           setMatchedChordNotes(nextMatched);
           setHitFlashMidis(nextMatched);
-          triggerKeySparkles([matchingTarget.midi]);
+          triggerKeySparkles(matchingTargets.map((n) => n.midi));
           setFeedback({
-            text: `¡Bien ${midiToSolfege(matchingTarget.midi)}! Falta ${step.notes
+            text: `¡Bien ${matchingTargets.map((n) => midiToSolfege(n.midi)).join(' + ')}! Falta ${step.notes
               .filter((n) => !nextMatched.includes(n.midi))
               .map((n) => midiToSolfege(n.midi))
               .join(' + ')}`,
@@ -511,7 +548,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         setMatchedChordNotes([]);
         setHitFlashMidis(hitMidisList);
         triggerKeySparkles(hitMidisList);
-        window.setTimeout(() => setHitFlashMidis([]), 240);
+        if (hitFlashTimerRef.current !== null) {
+          window.clearTimeout(hitFlashTimerRef.current);
+        }
+        hitFlashTimerRef.current = window.setTimeout(() => {
+          setHitFlashMidis([]);
+          hitFlashTimerRef.current = null;
+        }, 300);
 
         setStreak(nextStreak);
         setMaxStreak(nextMaxStreak);
@@ -530,7 +573,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           });
         } else {
           const phrase = PRAISE_PHRASES[nextHits % PRAISE_PHRASES.length];
-          setFeedback({ text: `${phrase} (${midiToSolfege(matchingTarget.midi)})`, tone: 'ok' });
+          const label = matchingTargets.map((n) => midiToSolfege(n.midi)).join(' + ');
+          setFeedback({ text: `${phrase} (${label})`, tone: 'ok' });
         }
 
         const nextIndex = activeStepIndex + 1;
@@ -546,6 +590,17 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           setActiveStepIndex(nextIndex);
         }
       } else {
+        // Simply Piano style: highlight the exact key she actually played (even when wrong!)
+        const midi = playedMidis[0];
+        setWrongFlashMidis([midi]);
+        if (wrongFlashTimerRef.current !== null) {
+          window.clearTimeout(wrongFlashTimerRef.current);
+        }
+        wrongFlashTimerRef.current = window.setTimeout(() => {
+          setWrongFlashMidis([]);
+          wrongFlashTimerRef.current = null;
+        }, 750);
+
         // Gentle empathetic directional coaching (never harsh!)
         const nextStepMisses = stepMissCount + 1;
         setWrongAttempts((w) => w + 1);
@@ -560,7 +615,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
         if (nextStepMisses >= 3) {
           setFeedback({
-            text: `${pickEncouragePhrase(settings.studentName, activeStepIndex + nextStepMisses)} Buscamos ${midiToSolfege(targetMidi)} (${dirHint})`,
+            text: `${pickEncouragePhrase(settings.studentName, activeStepIndex + nextStepMisses)} Tocaste ${midiToSolfege(midi)} · Buscamos ${midiToSolfege(targetMidi)} (${dirHint})`,
             tone: 'hint'
           });
         } else {
@@ -591,12 +646,21 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     ]
   );
 
-  // React to live microphone / MIDI note triggers
+  const evaluatePlayedMidi = useCallback(
+    (midi: number) => evaluatePlayedMidis([midi]),
+    [evaluatePlayedMidis]
+  );
+
+  // React to live microphone / MIDI note triggers (supports single notes and simultaneous chords!)
   useEffect(() => {
     if (!lastTriggeredNote || lastTriggeredNote.seq === lastSeqRef.current) return;
     lastSeqRef.current = lastTriggeredNote.seq;
-    evaluatePlayedMidi(lastTriggeredNote.midi);
-  }, [lastTriggeredNote, evaluatePlayedMidi]);
+    const batch =
+      lastTriggeredNote.midis && lastTriggeredNote.midis.length > 0
+        ? lastTriggeredNote.midis
+        : [lastTriggeredNote.midi];
+    evaluatePlayedMidis(batch);
+  }, [lastTriggeredNote, evaluatePlayedMidis]);
 
   // PC Keyboard support for quick testing on desktop
   useEffect(() => {
@@ -1160,9 +1224,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   className="text-xs sm:text-sm font-semibold"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  {playMode === 'wait'
-                    ? 'Modo Espera: la partitura te espera hasta que toques la tecla correcta 💜'
-                    : 'Modo Ritmo: seguí el pulso con la línea mágica ✨'}
+                  {micStatus === 'listening'
+                    ? playMode === 'wait'
+                      ? '🎙️ Escuchando tu piano real: tocá la tecla iluminada para avanzar 💜'
+                      : '🎙️ Escuchando tu piano real en Modo Ritmo ✨'
+                    : playMode === 'wait'
+                      ? 'Modo Espera: tocá en tu piano (con Mic) o en la pantalla para avanzar 💜'
+                      : 'Modo Ritmo: seguí el pulso con la línea mágica ✨'}
                 </div>
               )}
             </div>
@@ -1202,6 +1270,25 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           </div>
         </div>
 
+        {/* Surface microphone permission / HTTPS errors right inside the lesson */}
+        {micError && (micStatus === 'denied' || micStatus === 'unsupported' || micStatus === 'error') && (
+          <div
+            className="rounded-2xl border-2 border-rose-400/60 bg-rose-500/15 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"
+            role="alert"
+          >
+            <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
+              🎙️ {micError}
+            </span>
+            <button
+              type="button"
+              onClick={onOpenMicModal}
+              className="btn-tactile px-3 py-1 rounded-xl bg-rose-500 text-white font-display font-bold text-xs shrink-0"
+            >
+              Ajustar micrófono
+            </button>
+          </div>
+        )}
+
         {/* Count-in Overlay for Rhythm Mode */}
         {countIn !== null && (
           <div className="fixed inset-0 z-40 pointer-events-none flex items-center justify-center">
@@ -1227,6 +1314,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             showFingerNumbers={settings.showFingerNumbers}
             colorizeNotes={settings.colorizeNotes}
             heardMidi={livePitch?.midi ?? null}
+            wrongMidi={wrongFlashMidis[0] ?? null}
             compact={settings.viewMode === 'both'}
           />
         )}
@@ -1254,6 +1342,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             targetNotes={activeStep?.notes ?? []}
             heardMidi={livePitch?.midi ?? null}
             hitMidis={hitFlashMidis}
+            wrongMidis={wrongFlashMidis}
             keyEffectId={keyEffectId}
             sparkleNotes={sparkleNotes}
             showNoteNames={settings.showNoteNames}

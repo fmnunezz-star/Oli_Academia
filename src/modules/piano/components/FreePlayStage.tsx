@@ -45,7 +45,7 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
   const [recentMidi, setRecentMidi] = useState<number | null>(null);
   const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
   const [justPlayed, setJustPlayed] = useState(false);
-  const lastSeqRef = useRef(-1);
+  const lastSeqRef = useRef(lastTriggeredNote?.seq ?? -1);
   const happyTimerRef = useRef<number | null>(null);
 
   const pushNote = (midi: number) => {

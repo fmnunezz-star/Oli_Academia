@@ -75,6 +75,7 @@ export const NoteGame: React.FC<NoteGameProps> = ({
   const [totalRounds] = useState(12);
   const [feedback, setFeedback] = useState<{ text: string; type: 'ok' | 'hint' } | null>(null);
   const [hitFlash, setHitFlash] = useState<number[]>([]);
+  const [wrongFlash, setWrongFlash] = useState<number[]>([]);
   const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
   const [completionState, setCompletionState] = useState<{
     score: number;
@@ -84,9 +85,18 @@ export const NoteGame: React.FC<NoteGameProps> = ({
     summary?: GameRewardSummary;
   } | null>(null);
 
-  const lastSeqRef = useRef<number>(-1);
+  const lastSeqRef = useRef<number>(lastTriggeredNote?.seq ?? -1);
   const startTimeRef = useRef<number>(Date.now());
   const isAdvancingRef = useRef<boolean>(false);
+  const wrongFlashTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (wrongFlashTimerRef.current !== null) {
+        window.clearTimeout(wrongFlashTimerRef.current);
+      }
+    };
+  }, []);
 
   const pickNextNote = useCallback((lvl: GameLevel, avoid?: number) => {
     const pool = LEVELS[lvl].notes;
@@ -107,6 +117,11 @@ export const NoteGame: React.FC<NoteGameProps> = ({
       setCompletionState(null);
       setFeedback(null);
       setHitFlash([]);
+      setWrongFlash([]);
+      if (wrongFlashTimerRef.current !== null) {
+        window.clearTimeout(wrongFlashTimerRef.current);
+        wrongFlashTimerRef.current = null;
+      }
       setSparkleNotes({});
       isAdvancingRef.current = false;
       startTimeRef.current = Date.now();
@@ -133,6 +148,11 @@ export const NoteGame: React.FC<NoteGameProps> = ({
 
       if (matches) {
         isAdvancingRef.current = true;
+        setWrongFlash([]);
+        if (wrongFlashTimerRef.current !== null) {
+          window.clearTimeout(wrongFlashTimerRef.current);
+          wrongFlashTimerRef.current = null;
+        }
         const nextStreak = streak + 1;
         const nextMaxStreak = Math.max(maxStreak, nextStreak);
         const points = 10 + Math.min(15, nextStreak * 2);
@@ -186,6 +206,15 @@ export const NoteGame: React.FC<NoteGameProps> = ({
           }
         }, 420);
       } else {
+        setWrongFlash([midi]);
+        if (wrongFlashTimerRef.current !== null) {
+          window.clearTimeout(wrongFlashTimerRef.current);
+        }
+        wrongFlashTimerRef.current = window.setTimeout(() => {
+          setWrongFlash([]);
+          wrongFlashTimerRef.current = null;
+        }, 750);
+
         const nextMisses = roundMissCount + 1;
         setWrongAttempts((w) => w + 1);
         setRoundMissCount(nextMisses);
@@ -197,7 +226,7 @@ export const NoteGame: React.FC<NoteGameProps> = ({
         setFeedback({
           text:
             nextMisses >= 2
-              ? `${pickEncouragePhrase(settings.studentName, round + nextMisses)} Buscamos ${midiToSolfege(targetMidi)} (${dirHint})`
+              ? `${pickEncouragePhrase(settings.studentName, round + nextMisses)} Tocaste ${midiToSolfege(midi)} · Buscamos ${midiToSolfege(targetMidi)} (${dirHint})`
               : `Casi 🐱 Tocaste ${midiToSolfege(midi)} · Probá ${midiToSolfege(targetMidi)} (${dirHint})`,
           type: 'hint'
         });
@@ -463,6 +492,7 @@ export const NoteGame: React.FC<NoteGameProps> = ({
             showFingerNumbers={false}
             colorizeNotes={settings.colorizeNotes}
             heardMidi={livePitch?.midi ?? null}
+            wrongMidi={wrongFlash[0] ?? null}
             compact
           />
         </div>
@@ -474,6 +504,7 @@ export const NoteGame: React.FC<NoteGameProps> = ({
           targetNotes={[]}
           heardMidi={livePitch?.midi ?? null}
           hitMidis={hitFlash}
+          wrongMidis={wrongFlash}
           keyEffectId={keyEffectId}
           sparkleNotes={sparkleNotes}
           showNoteNames={level === 'basico'}
