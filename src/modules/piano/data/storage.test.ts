@@ -4,6 +4,7 @@ import { ECONOMY } from './rewardsCatalog';
 import {
   canAffordAnyLockedItem,
   computeBadges,
+  DEFAULT_NOISE_FLOOR,
   DEFAULT_PROFILE,
   ensureRewards,
   equipRewardItem,
@@ -12,6 +13,7 @@ import {
   recordGameResult,
   recordLessonResultWithRewards,
   recordTheoryCompletedWithRewards,
+  saveProfile,
   toggleAccessory,
   unlockRewardItem
 } from './storage';
@@ -379,5 +381,68 @@ describe('storage rewards & gamification system', () => {
     const fp2 = recordFreePlayVisit(fp1.nextProfile, '2026-12-27');
     expect(fp2.newlyUnlockedBadges).toHaveLength(0);
     expect(fp2.coinsEarned).toBe(0);
+  });
+
+  it('migrates legacy high noiseFloor and ruidoso mic settings once without losing progress or post-migration choices', () => {
+    const legacyProfile: UserProfile = {
+      ...DEFAULT_PROFILE,
+      settings: {
+        ...DEFAULT_PROFILE.settings,
+        studentName: 'Olivia',
+        sensitivity: 'ruidoso',
+        noiseFloor: 0.015,
+        micTransposeSemitones: -12,
+        octaveLenient: true
+      },
+      progress: {
+        'n1-do-central': {
+          lessonId: 'n1-do-central',
+          stars: 3,
+          bestAccuracy: 96,
+          bestStreak: 9,
+          completions: 3,
+          lastPlayedAt: '2026-12-25T10:00:00.000Z'
+        }
+      },
+      totalNotesHit: 75
+    };
+    localStorage.setItem('simply-olivia-profile-v1', JSON.stringify(legacyProfile));
+
+    const migrated = loadProfile('2026-12-27');
+    expect(migrated.settings.noiseFloor).toBe(DEFAULT_NOISE_FLOOR);
+    expect(migrated.settings.sensitivity).toBe('normal');
+    // Unrelated user settings & progress stay completely intact
+    expect(migrated.settings.micTransposeSemitones).toBe(-12);
+    expect(migrated.settings.octaveLenient).toBe(true);
+    expect(migrated.progress['n1-do-central']?.stars).toBe(3);
+    expect(migrated.totalNotesHit).toBe(75);
+
+    // Post-migration explicit choice of 'ruidoso' or custom noiseFloor is preserved across reloads
+    const customChoice: UserProfile = {
+      ...migrated,
+      settings: {
+        ...migrated.settings,
+        sensitivity: 'ruidoso',
+        noiseFloor: 0.0016
+      }
+    };
+    saveProfile(customChoice);
+    const reloaded = loadProfile('2026-12-27');
+    expect(reloaded.settings.sensitivity).toBe('ruidoso');
+    expect(reloaded.settings.noiseFloor).toBe(0.0016);
+
+    // Legacy 'suave' preference is kept while still resetting stale 0.005 noiseFloor
+    const legacySuave: UserProfile = {
+      ...DEFAULT_PROFILE,
+      settings: {
+        ...DEFAULT_PROFILE.settings,
+        sensitivity: 'suave',
+        noiseFloor: 0.005
+      }
+    };
+    localStorage.setItem('simply-olivia-profile-v1', JSON.stringify(legacySuave));
+    const migratedSuave = loadProfile('2026-12-27');
+    expect(migratedSuave.settings.sensitivity).toBe('suave');
+    expect(migratedSuave.settings.noiseFloor).toBe(DEFAULT_NOISE_FLOOR);
   });
 });

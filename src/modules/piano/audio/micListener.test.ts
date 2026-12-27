@@ -1,0 +1,361 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_NOISE_FLOOR } from '../data/storage';
+import { formatDbfsLabel, rmsToDbfs, rmsToMeterPercent } from '../components/MicLevelMeter';
+import {
+  BROADBAND_GATE_CAP,
+  PianoMicListener,
+  SENSITIVITY_RMS,
+  SENSITIVITY_SNR_SCALE,
+  buildRawMicConstraints,
+  computeCalibratedNoiseFloor,
+  computeEffectiveMinRms,
+  getEffectiveSnrScale
+} from './micListener';
+
+describe('micListener sensitivity, calibration & Volume-1 guarantees', () => {
+  it('exposes ultra-low thermal silence floors and SNR scales per preset', () => {
+    expect(SENSITIVITY_RMS.suave).toBe(0.00012);
+    expect(SENSITIVITY_RMS.normal).toBe(0.00018);
+    expect(SENSITIVITY_RMS.ruidoso).toBe(0.00045);
+
+    expect(getEffectiveSnrScale('suave')).toBe(0.88);
+    expect(getEffectiveSnrScale('normal')).toBe(1.0);
+    expect(getEffectiveSnrScale('ruidoso')).toBe(1.25);
+    expect(SENSITIVITY_SNR_SCALE).toEqual({ suave: 0.88, normal: 1.0, ruidoso: 1.25 });
+  });
+
+  it('guarantees Volume-1 raw iPad signals (0.0004 RMS / -68 dBFS) are NEVER locked out by legacy or calibrated noiseFloor', () => {
+    const vol1Rms = 0.0004;
+    const legacyFloors = [0, 0.0002, DEFAULT_NOISE_FLOOR, 0.0012, 0.0025, 0.005, 0.02, 0.1, Number.NaN, -1];
+
+    for (const floor of legacyFloors) {
+      const normalMin = computeEffectiveMinRms('normal', floor);
+      const suaveMin = computeEffectiveMinRms('suave', floor);
+      expect(normalMin).toBeLessThan(vol1Rms);
+      expect(suaveMin).toBeLessThan(vol1Rms);
+      expect(normalMin).toBeGreaterThanOrEqual(SENSITIVITY_RMS.normal);
+      expect(normalMin).toBeLessThanOrEqual(BROADBAND_GATE_CAP.normal);
+      expect(suaveMin).toBeGreaterThanOrEqual(SENSITIVITY_RMS.suave);
+      expect(suaveMin).toBeLessThanOrEqual(BROADBAND_GATE_CAP.suave);
+    }
+
+    // Even 'ruidoso' remains capped tightly below 0.001 so soft notes in noisy rooms still enter FFT
+    expect(computeEffectiveMinRms('ruidoso', 0.02)).toBe(BROADBAND_GATE_CAP.ruidoso);
+    expect(BROADBAND_GATE_CAP.ruidoso).toBeLessThan(0.001);
+  });
+
+  it('computes p35 quiet-baseline noiseFloor immune to brief coughs/spikes during calibration', () => {
+    // 80 quiet room frames (~0.0006) + 20 loud cough/talk frames (~0.05)
+    const samples = [
+      ...Array.from({ length: 80 }, () => 0.0006),
+      ...Array.from({ length: 20 }, () => 0.05)
+    ];
+    const calibrated = computeCalibratedNoiseFloor(samples);
+    expect(calibrated).toBeCloseTo(0.0006, 6);
+
+    // Lower and upper safety clamps
+    expect(computeCalibratedNoiseFloor([0.00001, 0.00002])).toBe(0.0001);
+    expect(computeCalibratedNoiseFloor([0.05, 0.08, 0.12])).toBe(0.004);
+    expect(computeCalibratedNoiseFloor([])).toBe(DEFAULT_NOISE_FLOOR);
+  });
+
+  it('requests Safari-safe `{ ideal: false }` raw audio constraints to prevent VPIO fallback', () => {
+    const constraints = buildRawMicConstraints();
+    expect(constraints.video).toBe(false);
+    expect(constraints.audio).toEqual({
+      echoCancellation: { ideal: false },
+      noiseSuppression: { ideal: false },
+      autoGainControl: { ideal: false }
+    });
+  });
+
+  it('scales MicLevelMeter logarithmically in dBFS (-72..-12 dBFS) so Volume 1 visibly animates', () => {
+    expect(rmsToMeterPercent(0)).toBe(0);
+    expect(formatDbfsLabel(0)).toBe('Silencio');
+
+    // Volume-1 range: 0.0005 (-66 dB) .. 0.0018 (-55 dB) should clearly show 10%..29% instead of 2%..7%
+    expect(rmsToDbfs(0.001)).toBeCloseTo(-60, 1);
+    expect(rmsToMeterPercent(0.0005)).toBe(10);
+    expect(rmsToMeterPercent(0.001)).toBe(20);
+    expect(rmsToMeterPercent(0.0018)).toBe(29);
+    expect(formatDbfsLabel(0.001)).toBe('-60 dB');
+
+    // Volume-6 loud signal (~0.05 = -26 dB) stays well below clipping
+    expect(rmsToMeterPercent(0.05)).toBe(77);
+    expect(rmsToMeterPercent(0.25)).toBe(100);
+  });
+});
+
+describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
+  const originalWindow = globalThis.window;
+  const originalNavigator = globalThis.navigator;
+  const originalRaf = globalThis.requestAnimationFrame;
+  const originalCancelRaf = globalThis.cancelAnimationFrame;
+
+  interface MockNode {
+    kind: string;
+    type?: string;
+    frequency?: { value: number };
+    Q?: { value: number };
+    gain?: { value: number };
+    fftSize?: number;
+    smoothingTimeConstant?: number;
+    connections: MockNode[];
+    disconnected: boolean;
+    connect: (dest: MockNode) => void;
+    disconnect: () => void;
+    getFloatTimeDomainData?: (buf: Float32Array) => void;
+    getByteTimeDomainData?: (buf: Uint8Array) => void;
+  }
+
+  function setupAudioMocks(options: {
+    supportsFloatTimeDomain?: boolean;
+    trackSettings?: MediaTrackSettings;
+    frameValue?: number;
+  } = {}) {
+    const createdNodes: MockNode[] = [];
+    const supportsFloat = options.supportsFloatTimeDomain ?? true;
+    const frameValue = options.frameValue ?? 0.0008;
+    const makeNode = (kind: string): MockNode => {
+      const node: MockNode = {
+        kind,
+        connections: [],
+        disconnected: false,
+        connect(dest: MockNode) {
+          this.connections.push(dest);
+        },
+        disconnect() {
+          this.disconnected = true;
+        }
+      };
+      createdNodes.push(node);
+      return node;
+    };
+
+    const destination = makeNode('destination');
+    const ctxState: { state: AudioContextState; closed: boolean } = {
+      state: 'running',
+      closed: false
+    };
+
+    class MockAudioContext {
+      public sampleRate = 48000;
+      public baseLatency = 0.005;
+      public destination = destination;
+      get state() {
+        return ctxState.state;
+      }
+      resume = vi.fn(async () => {
+        ctxState.state = 'running';
+      });
+      close = vi.fn(async () => {
+        ctxState.closed = true;
+        ctxState.state = 'closed';
+      });
+      createMediaStreamSource = vi.fn(() => makeNode('source'));
+      createBiquadFilter = vi.fn(() => {
+        const n = makeNode('biquad');
+        n.type = 'lowpass';
+        n.frequency = { value: 0 };
+        n.Q = { value: 0 };
+        return n;
+      });
+      createGain = vi.fn(() => {
+        const n = makeNode('gain');
+        n.gain = { value: 1 };
+        return n;
+      });
+      createAnalyser = vi.fn(() => {
+        const n = makeNode('analyser');
+        n.fftSize = 2048;
+        n.smoothingTimeConstant = 0.8;
+        if (supportsFloat) {
+          n.getFloatTimeDomainData = vi.fn((buf: Float32Array) => {
+            buf.fill(frameValue);
+          });
+        }
+        n.getByteTimeDomainData = vi.fn((buf: Uint8Array) => {
+          buf.fill(128 + Math.round(frameValue * 128));
+        });
+        return n;
+      });
+    }
+
+    const track = {
+      stop: vi.fn(),
+      onended: null as (() => void) | null,
+      getSettings: vi.fn(
+        () =>
+          options.trackSettings ?? {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+      )
+    };
+    const mockStream = {
+      getAudioTracks: () => [track],
+      getTracks: () => [track]
+    };
+    const getUserMedia = vi.fn(async () => mockStream);
+
+    const rafQueue: Array<{ id: number; cb: FrameRequestCallback }> = [];
+    let nextRafId = 1;
+    const raf = vi.fn((cb: FrameRequestCallback) => {
+      const id = nextRafId++;
+      rafQueue.push({ id, cb });
+      return id;
+    });
+    const cancelRaf = vi.fn((id: number) => {
+      const idx = rafQueue.findIndex((item) => item.id === id);
+      if (idx !== -1) rafQueue.splice(idx, 1);
+    });
+
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        isSecureContext: true,
+        AudioContext: MockAudioContext,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn()
+      },
+      configurable: true,
+      writable: true
+    });
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        mediaDevices: { getUserMedia }
+      },
+      configurable: true,
+      writable: true
+    });
+    globalThis.requestAnimationFrame = raf;
+    globalThis.cancelAnimationFrame = cancelRaf;
+
+    return {
+      createdNodes,
+      destination,
+      getUserMedia,
+      track,
+      rafQueue,
+      flushFrame: () => {
+        const next = rafQueue.shift();
+        if (next) next.cb(performance.now());
+      }
+    };
+  }
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    Object.defineProperty(globalThis, 'window', {
+      value: originalWindow,
+      configurable: true,
+      writable: true
+    });
+    Object.defineProperty(globalThis, 'navigator', {
+      value: originalNavigator,
+      configurable: true,
+      writable: true
+    });
+    globalThis.requestAnimationFrame = originalRaf;
+    globalThis.cancelAnimationFrame = originalCancelRaf;
+  });
+
+  it('builds 50Hz notch -> 55Hz HPF -> 7500Hz LPF -> 4096 analyser -> silent sink chain and disconnects all nodes on stop()', async () => {
+    const mocks = setupAudioMocks({
+      supportsFloatTimeDomain: true,
+      trackSettings: {
+        echoCancellation: false,
+        noiseSuppression: true,
+        autoGainControl: false
+      }
+    });
+
+    const listener = new PianoMicListener();
+    const ok = await listener.start();
+    expect(ok).toBe(true);
+    expect(mocks.getUserMedia).toHaveBeenCalledWith(buildRawMicConstraints());
+
+    const biquads = mocks.createdNodes.filter((n) => n.kind === 'biquad');
+    expect(biquads).toHaveLength(3);
+    expect(biquads[0]).toMatchObject({ type: 'notch', frequency: { value: 50 }, Q: { value: 8 } });
+    expect(biquads[1]).toMatchObject({
+      type: 'highpass',
+      frequency: { value: 55 },
+      Q: { value: 0.707 }
+    });
+    expect(biquads[2]).toMatchObject({
+      type: 'lowpass',
+      frequency: { value: 7500 },
+      Q: { value: 0.707 }
+    });
+
+    const gains = mocks.createdNodes.filter((n) => n.kind === 'gain');
+    // Float32 path must NOT insert a preamp GainNode — only the zero-gain silent sink
+    expect(gains).toHaveLength(1);
+    expect(gains[0].gain?.value).toBe(0);
+
+    const analyser = mocks.createdNodes.find((n) => n.kind === 'analyser')!;
+    expect(analyser.fftSize).toBe(4096);
+    expect(analyser.smoothingTimeConstant).toBe(0);
+
+    const diag = listener.getDiagnostics();
+    expect(diag.sampleRate).toBe(48000);
+    expect(diag.echoCancellation).toBe(false);
+    expect(diag.noiseSuppression).toBe(true);
+    expect(diag.autoGainControl).toBe(false);
+    expect(diag.usingByteFallback).toBe(false);
+    expect(diag.effectiveMinRms).toBe(SENSITIVITY_RMS.normal);
+    expect(diag.effectiveSnrScale).toBe(1.0);
+
+    listener.stop();
+    const graphNodes = mocks.createdNodes.filter((n) => n.kind !== 'destination');
+    expect(graphNodes.every((n) => n.disconnected)).toBe(true);
+    expect(mocks.track.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('inserts a linear preamp ONLY on legacy 8-bit byte-fallback devices', async () => {
+    const mocks = setupAudioMocks({ supportsFloatTimeDomain: false });
+    const listener = new PianoMicListener();
+    await listener.start();
+
+    const gains = mocks.createdNodes.filter((n) => n.kind === 'gain');
+    expect(gains).toHaveLength(2);
+    expect(gains[0].gain?.value).toBe(6);
+    expect(gains[1].gain?.value).toBe(0);
+    expect(listener.getDiagnostics().usingByteFallback).toBe(true);
+
+    listener.stop();
+  });
+
+  it('runs calibrateNoiseFloor inside the single main rAF loop without competing reads and supports resetAdaptiveFloor()', async () => {
+    const mocks = setupAudioMocks({ supportsFloatTimeDomain: true, frameValue: 0.0009 });
+    const listener = new PianoMicListener();
+    await listener.start();
+
+    // Only 1 active rAF callback should exist during calibration (no second competing loop!)
+    const calPromise = listener.calibrateNoiseFloor(250);
+    expect(mocks.rafQueue).toHaveLength(1);
+
+    // Advance mock clock past calibration window
+    const nowSpy = vi.spyOn(performance, 'now');
+    const base = performance.now();
+    nowSpy.mockReturnValue(base + 50);
+    mocks.flushFrame();
+    expect(mocks.rafQueue).toHaveLength(1);
+
+    nowSpy.mockReturnValue(base + 400);
+    mocks.flushFrame();
+
+    const calibrated = await calPromise;
+    expect(calibrated).toBeCloseTo(0.0009, 4);
+    expect(listener.getEffectiveMinRms()).toBeLessThan(0.0004);
+
+    const resetFloor = listener.resetAdaptiveFloor();
+    expect(resetFloor).toBe(DEFAULT_NOISE_FLOOR);
+
+    listener.stop();
+  });
+});

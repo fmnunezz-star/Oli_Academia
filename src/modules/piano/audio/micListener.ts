@@ -1,4 +1,5 @@
 import { PitchDetection, SensitivityPreset } from '../types/music';
+import { DEFAULT_NOISE_FLOOR } from '../data/storage';
 import { computeRms } from './yinPitch';
 import { PolyphonicPianoTracker, PolyphonicPitchEngine } from './pianoPitchEngine';
 import { pianoSynth } from './pianoSynth';
@@ -12,6 +13,10 @@ export interface MicDiagnostics {
   echoCancellation: boolean | null;
   noiseSuppression: boolean | null;
   autoGainControl: boolean | null;
+  usingByteFallback: boolean;
+  effectiveMinRms: number;
+  effectiveSnrScale: number;
+  noiseFloor: number;
 }
 
 export interface MicListenerCallbacks {
@@ -22,12 +27,89 @@ export interface MicListenerCallbacks {
   onChordCheck?: (matched: boolean, matchedNotes: number[]) => void;
 }
 
-// Tuned for un-boosted iPad/tablet microphones (autoGainControl: false) listening to student keyboards
-const SENSITIVITY_RMS: Record<SensitivityPreset, number> = {
-  suave: 0.001,
-  normal: 0.0022,
-  ruidoso: 0.008
+/**
+ * Ultra-low thermal silence floors so Volume-1 raw iPad MEMS signals (0.0003..0.0018, -70..-55 dBFS)
+ * ALWAYS enter the FFT; local spectral SNR & per-bin adaptive floor separate piano from room noise.
+ */
+export const SENSITIVITY_RMS: Record<SensitivityPreset, number> = {
+  suave: 0.00012,
+  normal: 0.00018,
+  ruidoso: 0.00045
 };
+
+/**
+ * Spectral SNR sensitivity multiplier passed to PolyphonicPitchEngine
+ * (< 1 = more sensitive for whisper-quiet Volume-1 pianos, > 1 = stricter for noisy rooms).
+ */
+export const SENSITIVITY_SNR_SCALE: Record<SensitivityPreset, number> = {
+  suave: 0.88,
+  normal: 1.0,
+  ruidoso: 1.25
+};
+
+/**
+ * Hard ceiling on broadband RMS gating so a saved/calibrated room noiseFloor can NEVER create
+ * a broadband wall that locks out quiet Volume-1 tonal notes (0.0004 RMS = -68 dBFS).
+ */
+export const BROADBAND_GATE_CAP: Record<SensitivityPreset, number> = {
+  suave: 0.00024,
+  normal: 0.00032,
+  ruidoso: 0.0009
+};
+
+const BROADBAND_FLOOR_FACTOR: Record<SensitivityPreset, number> = {
+  suave: 0.3,
+  normal: 0.35,
+  ruidoso: 0.45
+};
+
+/** Preamp gain applied ONLY on legacy devices lacking AnalyserNode.getFloatTimeDomainData (8-bit fallback). */
+const BYTE_FALLBACK_PREAMP_GAIN = 6.0;
+
+/**
+ * Compute the ultra-low thermal silence floor passed to PolyphonicPitchEngine.
+ * Strictly capped below Volume-1 signal levels for `suave` and `normal` even if a legacy or
+ * high room noiseFloor was stored, letting the per-bin adaptive spectral floor handle room noise.
+ */
+export function computeEffectiveMinRms(preset: SensitivityPreset, noiseFloor: number): number {
+  const safePreset: SensitivityPreset = preset in SENSITIVITY_RMS ? preset : 'normal';
+  const presetBase = SENSITIVITY_RMS[safePreset];
+  const presetCap = BROADBAND_GATE_CAP[safePreset];
+  const floorFactor = BROADBAND_FLOOR_FACTOR[safePreset];
+  const safeFloor = Number.isFinite(noiseFloor) && noiseFloor > 0 ? noiseFloor : 0;
+  return Math.min(presetCap, Math.max(presetBase, safeFloor * floorFactor));
+}
+
+export function getEffectiveSnrScale(preset: SensitivityPreset): number {
+  return preset in SENSITIVITY_SNR_SCALE ? SENSITIVITY_SNR_SCALE[preset] : SENSITIVITY_SNR_SCALE.normal;
+}
+
+/**
+ * Compute a safe quiet-baseline room noise estimate using the 35th percentile (p35)
+ * so brief coughs, taps, or speech during calibration cannot inflate the saved baseline.
+ */
+export function computeCalibratedNoiseFloor(samples: number[]): number {
+  const valid = samples.filter((v) => Number.isFinite(v) && v >= 0);
+  if (valid.length === 0) return DEFAULT_NOISE_FLOOR;
+  valid.sort((a, b) => a - b);
+  const p35 = valid[Math.floor((valid.length - 1) * 0.35)];
+  return Math.max(0.0001, Math.min(0.004, p35));
+}
+
+/**
+ * Build iPadOS/Safari-safe getUserMedia audio constraints using `{ ideal: false }` so Safari never
+ * throws OverconstrainedError and falls back to voice-processing (VPIO) `{ audio: true }`.
+ */
+export function buildRawMicConstraints(): MediaStreamConstraints {
+  return {
+    audio: {
+      echoCancellation: { ideal: false },
+      noiseSuppression: { ideal: false },
+      autoGainControl: { ideal: false }
+    },
+    video: false
+  };
+}
 
 function createLowLatencyAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -48,19 +130,27 @@ function createLowLatencyAudioContext(): AudioContext | null {
 
 /**
  * Ultra-Low-Latency Polyphonic Microphone + Web MIDI Listener optimized for iPad Safari & Android tablets.
- * - Uses PolyphonicPitchEngine (smooth right-weighted 3072-sample window -> 8192-pt Radix-2 FFT,
- *   ~17ms onset latency, <1ms/frame) and instant Frame-1 visual/onset PolyphonicPianoTracker.
- * - Requests `AudioContext({ latencyHint: 'interactive' })` and never triggers React re-renders on
- *   RMS meter ticks (`subscribeRms` updates meter bars directly in DOM with zero React churn!).
- * - Emits `onPitchFrame` ONLY when the active detected note set actually changes (0 React renders/sec
- *   during silence or steady holds instead of 17 full-app renders/sec).
+ * - Captures raw un-processed audio (`ideal: false` for AEC/NS/AGC) routed through a linear
+ *   band-limiting chain: 50Hz mains notch -> 55Hz rumble HPF -> 7500Hz hiss LPF -> 4096-pt AnalyserNode.
+ * - Uses PolyphonicPitchEngine (N=4096 right-weighted FFT + flanking CFAR + adaptive per-bin
+ *   noise floor) so both whisper-quiet Volume-1 and loud Volume-6 keyboards work automatically.
+ * - Keeps all Web Audio nodes referenced on `this` and disconnects cleanly in `stop()` (prevents
+ *   Safari/WebKit mid-session garbage-collection dropouts).
+ * - Never triggers React re-renders on RMS meter ticks (`subscribeRms` drives direct DOM updates).
  * - Also listens to Web MIDI (USB/Bluetooth keyboards) automatically if supported!
  */
 export class PianoMicListener {
   private ctx: AudioContext | null = null;
   private primedCtx: AudioContext | null = null;
   private stream: MediaStream | null = null;
+  private sourceNode: MediaStreamAudioSourceNode | null = null;
+  private notchFilter: BiquadFilterNode | null = null;
+  private highPassFilter: BiquadFilterNode | null = null;
+  private lowPassFilter: BiquadFilterNode | null = null;
+  private preampNode: GainNode | null = null;
+  private silentSinkNode: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
+  private usingByteFallback = false;
   private buffer: Float32Array<ArrayBuffer> | null = null;
   private byteBuffer: Uint8Array<ArrayBuffer> | null = null;
   private rafId: number | null = null;
@@ -71,7 +161,7 @@ export class PianoMicListener {
   private engine = new PolyphonicPitchEngine();
   private tracker = new PolyphonicPianoTracker();
   private sensitivity: SensitivityPreset = 'normal';
-  private noiseFloor = 0.0015;
+  private noiseFloor = DEFAULT_NOISE_FLOOR;
   private transposeSemitones = 0;
   private voiceFilter = true;
   private expectedNotes: number[] | null = null;
@@ -82,6 +172,9 @@ export class PianoMicListener {
   private gestureResumeHandler: (() => void) | null = null;
   private visibilityHandler: (() => void) | null = null;
   private trackSettings: MediaTrackSettings | null = null;
+  private calibrationSamples: number[] | null = null;
+  private calibrationEndTime = 0;
+  private calibrationResolve: ((floor: number) => void) | null = null;
 
   public setCallbacks(callbacks: MicListenerCallbacks) {
     this.callbacks = callbacks;
@@ -118,7 +211,11 @@ export class PianoMicListener {
       contextState: this.ctx?.state ?? 'none',
       echoCancellation: typeof s?.echoCancellation === 'boolean' ? s.echoCancellation : null,
       noiseSuppression: typeof s?.noiseSuppression === 'boolean' ? s.noiseSuppression : null,
-      autoGainControl: typeof s?.autoGainControl === 'boolean' ? s.autoGainControl : null
+      autoGainControl: typeof s?.autoGainControl === 'boolean' ? s.autoGainControl : null,
+      usingByteFallback: this.usingByteFallback,
+      effectiveMinRms: this.getEffectiveMinRms(),
+      effectiveSnrScale: this.getEffectiveSnrScale(),
+      noiseFloor: this.noiseFloor
     };
   }
 
@@ -158,6 +255,15 @@ export class PianoMicListener {
     this.tracker.reset();
   }
 
+  /**
+   * Reset the engine's adaptive per-bin temporal noise floor and restore default quiet baseline.
+   */
+  public resetAdaptiveFloor(): number {
+    this.resetEngineAndTracker();
+    this.noiseFloor = DEFAULT_NOISE_FLOOR;
+    return this.noiseFloor;
+  }
+
   public getStatus(): MicStatus {
     return this.status;
   }
@@ -191,13 +297,17 @@ export class PianoMicListener {
     this.callbacks.onStatusChange?.(status, errorMessage);
   }
 
-  private getEffectiveMinRms(): number {
-    const presetBase = SENSITIVITY_RMS[this.sensitivity];
-    const presetCap =
-      this.sensitivity === 'suave' ? 0.0035 : this.sensitivity === 'normal' ? 0.0055 : 0.022;
-    const floorFactor =
-      this.sensitivity === 'suave' ? 1.15 : this.sensitivity === 'normal' ? 1.35 : 1.9;
-    return Math.min(presetCap, Math.max(presetBase, this.noiseFloor * floorFactor));
+  private resetEngineAndTracker() {
+    this.engine.reset();
+    this.tracker.reset();
+  }
+
+  public getEffectiveMinRms(): number {
+    return computeEffectiveMinRms(this.sensitivity, this.noiseFloor);
+  }
+
+  public getEffectiveSnrScale(): number {
+    return getEffectiveSnrScale(this.sensitivity);
   }
 
   private emitTriggeredNotes(midis: number[], source: 'mic' | 'midi', confidence: number) {
@@ -210,7 +320,7 @@ export class PianoMicListener {
 
   private readTimeDomainData() {
     if (!this.analyser || !this.buffer) return;
-    if (typeof this.analyser.getFloatTimeDomainData === 'function') {
+    if (!this.usingByteFallback && typeof this.analyser.getFloatTimeDomainData === 'function') {
       this.analyser.getFloatTimeDomainData(this.buffer);
       return;
     }
@@ -218,8 +328,48 @@ export class PianoMicListener {
       this.byteBuffer = new Uint8Array(this.buffer.length);
     }
     this.analyser.getByteTimeDomainData(this.byteBuffer);
+    const invGain = this.preampNode ? 1 / BYTE_FALLBACK_PREAMP_GAIN : 1;
     for (let i = 0; i < this.byteBuffer.length; i++) {
-      this.buffer[i] = (this.byteBuffer[i] - 128) / 128;
+      this.buffer[i] = ((this.byteBuffer[i] - 128) / 128) * invGain;
+    }
+  }
+
+  private disconnectAudioGraph() {
+    const nodes: Array<AudioNode | null> = [
+      this.sourceNode,
+      this.notchFilter,
+      this.highPassFilter,
+      this.lowPassFilter,
+      this.preampNode,
+      this.analyser,
+      this.silentSinkNode
+    ];
+    for (const node of nodes) {
+      if (node) {
+        try {
+          node.disconnect();
+        } catch {
+          // ignore already-disconnected node
+        }
+      }
+    }
+    this.sourceNode = null;
+    this.notchFilter = null;
+    this.highPassFilter = null;
+    this.lowPassFilter = null;
+    this.preampNode = null;
+    this.analyser = null;
+    this.silentSinkNode = null;
+    this.usingByteFallback = false;
+  }
+
+  private finishCalibration(resultFloor?: number) {
+    const resolve = this.calibrationResolve;
+    this.calibrationSamples = null;
+    this.calibrationEndTime = 0;
+    this.calibrationResolve = null;
+    if (resolve) {
+      resolve(resultFloor ?? this.noiseFloor);
     }
   }
 
@@ -297,15 +447,9 @@ export class PianoMicListener {
     }
 
     try {
-      // Request raw musical audio without voice-call DSP filters (crucial on iPad & Android tablets!)
-      const rawConstraints: MediaStreamConstraints = {
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false
-        },
-        video: false
-      };
+      // Request raw musical audio with `{ ideal: false }` so Safari never throws OverconstrainedError
+      // and accidentally falls back to voice-processing (VPIO) mode.
+      const rawConstraints = buildRawMicConstraints();
 
       try {
         this.stream = await navigator.mediaDevices.getUserMedia(rawConstraints);
@@ -314,7 +458,7 @@ export class PianoMicListener {
         if (cname === 'NotAllowedError' || cname === 'PermissionDeniedError') {
           throw constraintErr;
         }
-        // Fallback for tablets/browsers that reject advanced audio constraints
+        // Last-resort fallback for tablets/browsers that reject structured audio constraints
         this.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
       }
 
@@ -332,26 +476,66 @@ export class PianoMicListener {
         void this.ctx.resume().catch(() => {});
       }
 
+      this.disconnectAudioGraph();
+
       const source = this.ctx.createMediaStreamSource(this.stream);
 
-      // Gentle 50 Hz high-pass filter removes table rumble/AC hum while preserving piano bass (C2=65Hz+)
+      // 1. Narrow 50 Hz mains-hum notch (Argentina 50 Hz power grid, <0.25 dB impact at C2=65.4 Hz)
+      const notch50 = this.ctx.createBiquadFilter();
+      notch50.type = 'notch';
+      notch50.frequency.value = 50;
+      notch50.Q.value = 8;
+
+      // 2. 55 Hz high-pass removes sub-50 Hz table rumble & airflow while keeping C2 (65.4 Hz+)
       const highPass = this.ctx.createBiquadFilter();
       highPass.type = 'highpass';
-      highPass.frequency.value = 50;
+      highPass.frequency.value = 55;
       highPass.Q.value = 0.707;
 
-      this.analyser = this.ctx.createAnalyser();
-      this.analyser.fftSize = 4096;
-      this.analyser.smoothingTimeConstant = 0;
+      // 3. 7500 Hz low-pass trims >8 kHz hiss while preserving all C2..C6 piano harmonics
+      const lowPass = this.ctx.createBiquadFilter();
+      lowPass.type = 'lowpass';
+      lowPass.frequency.value = 7500;
+      lowPass.Q.value = 0.707;
+
+      const analyser = this.ctx.createAnalyser();
+      analyser.fftSize = 4096;
+      analyser.smoothingTimeConstant = 0;
+
+      const usingByteFallback = typeof analyser.getFloatTimeDomainData !== 'function';
+      let preamp: GainNode | null = null;
+      if (usingByteFallback) {
+        // Only boost on legacy 8-bit fallback so quiet Volume-1 signals don't quantize to zero;
+        // float32 path stays at unity gain (1.0) so Volume-6 never clips and Volume-1 keeps full precision.
+        preamp = this.ctx.createGain();
+        preamp.gain.value = BYTE_FALLBACK_PREAMP_GAIN;
+      }
 
       // Silent zero-gain sink keeps the Web Audio graph actively pulling frames on iOS Safari & Chrome
       const silentSink = this.ctx.createGain();
       silentSink.gain.value = 0;
 
-      source.connect(highPass);
-      highPass.connect(this.analyser);
-      this.analyser.connect(silentSink);
+      source.connect(notch50);
+      notch50.connect(highPass);
+      highPass.connect(lowPass);
+      if (preamp) {
+        lowPass.connect(preamp);
+        preamp.connect(analyser);
+      } else {
+        lowPass.connect(analyser);
+      }
+      analyser.connect(silentSink);
       silentSink.connect(this.ctx.destination);
+
+      // Retain strong references to every node on `this` so Safari/WebKit never GCs them mid-session
+      this.sourceNode = source;
+      this.notchFilter = notch50;
+      this.highPassFilter = highPass;
+      this.lowPassFilter = lowPass;
+      this.preampNode = preamp;
+      this.analyser = analyser;
+      this.silentSinkNode = silentSink;
+      this.usingByteFallback = usingByteFallback;
 
       // Capture real audio track settings for iPad diagnostics & handle OS interruptions cleanly
       const audioTrack = this.stream.getAudioTracks()[0];
@@ -371,7 +555,7 @@ export class PianoMicListener {
 
       this.buffer = new Float32Array(this.analyser.fftSize);
       this.byteBuffer = null;
-      this.tracker.reset();
+      this.resetEngineAndTracker();
       this.lastEmittedKey = '';
       this.lastRmsEmitTime = 0;
       this.setStatus('listening');
@@ -379,6 +563,7 @@ export class PianoMicListener {
       this.tryAttachWebMidi();
       return true;
     } catch (err: unknown) {
+      this.disconnectAudioGraph();
       if (ctx) {
         ctx.close().catch(() => {});
       }
@@ -406,11 +591,13 @@ export class PianoMicListener {
   }
 
   public stop() {
+    this.finishCalibration(this.noiseFloor);
     this.detachLifecycleResume();
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.disconnectAudioGraph();
     if (this.stream) {
       this.stream.getTracks().forEach((t) => t.stop());
       this.stream = null;
@@ -420,11 +607,10 @@ export class PianoMicListener {
       this.ctx = null;
     }
     this.trackSettings = null;
-    this.analyser = null;
     this.buffer = null;
     this.byteBuffer = null;
     this.lastEmittedKey = '';
-    this.tracker.reset();
+    this.resetEngineAndTracker();
     this.setStatus('idle');
     this.callbacks.onPitchFrame?.(null, 0);
     for (const sub of this.rmsSubscribers) sub(0);
@@ -432,37 +618,24 @@ export class PianoMicListener {
   }
 
   /**
-   * Measure ambient room noise over ~1.4 seconds to auto-calibrate the RMS gate.
+   * Measure ambient room noise over ~1.4 seconds inside the main rAF loop (no competing reads),
+   * resetting & training the engine's adaptive per-bin spectral floor without locking out Volume 1.
    */
   public async calibrateNoiseFloor(durationMs = 1400): Promise<number> {
     if (!this.analyser || !this.buffer) {
       const ok = await this.start();
       if (!ok || !this.analyser || !this.buffer) return this.noiseFloor;
     }
-    const samples: number[] = [];
-    const endAt = performance.now() + durationMs;
 
-    await new Promise<void>((resolve) => {
-      const sampleLoop = () => {
-        if (this.analyser && this.buffer) {
-          this.readTimeDomainData();
-          samples.push(computeRms(this.buffer));
-        }
-        if (performance.now() < endAt) {
-          requestAnimationFrame(sampleLoop);
-        } else {
-          resolve();
-        }
-      };
-      requestAnimationFrame(sampleLoop);
+    // Finish any in-flight calibration cleanly before starting a new one
+    this.finishCalibration(this.noiseFloor);
+    this.resetEngineAndTracker();
+
+    return new Promise<number>((resolve) => {
+      this.calibrationSamples = [];
+      this.calibrationEndTime = performance.now() + Math.max(250, durationMs);
+      this.calibrationResolve = resolve;
     });
-
-    if (samples.length > 0) {
-      samples.sort((a, b) => a - b);
-      const p80 = samples[Math.floor(samples.length * 0.8)];
-      this.noiseFloor = Math.max(0.0008, Math.min(0.02, p80));
-    }
-    return this.noiseFloor;
   }
 
   private emitPitchFrame(detection: PitchDetection | null, rms: number, now: number) {
@@ -506,17 +679,42 @@ export class PianoMicListener {
 
       if (this.isPaused || pianoSynth.isRecentlyPlayingSound()) {
         const rms = computeRms(this.buffer);
+        if (this.calibrationSamples !== null && now >= this.calibrationEndTime) {
+          this.noiseFloor = computeCalibratedNoiseFloor(this.calibrationSamples);
+          this.finishCalibration(this.noiseFloor);
+        }
         this.emitPitchFrame(null, rms, now);
         this.rafId = requestAnimationFrame(tick);
         return;
       }
 
       const minRms = this.getEffectiveMinRms();
+      const snrScale = this.getEffectiveSnrScale();
 
-      // Run ultra-fast right-weighted Parseval polyphonic FFT (<1ms/frame, ~17ms onset latency)
+      // Single-loop room calibration: train the adaptive spectral noise floor & sample p35 quiet baseline
+      if (this.calibrationSamples !== null) {
+        const calFrame = this.engine.analyzeFrame(this.buffer, this.ctx.sampleRate, {
+          minRms: SENSITIVITY_RMS.suave,
+          maxPolyphony: 4,
+          snrScale
+        });
+        this.calibrationSamples.push(calFrame.rms);
+        this.emitPitchFrame(null, calFrame.rms, now);
+
+        if (now >= this.calibrationEndTime) {
+          this.noiseFloor = computeCalibratedNoiseFloor(this.calibrationSamples);
+          this.finishCalibration(this.noiseFloor);
+        }
+
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      // Run N=4096 right-weighted polyphonic FFT + flanking CFAR + adaptive per-bin floor
       const frame = this.engine.analyzeFrame(this.buffer, this.ctx.sampleRate, {
         minRms,
-        maxPolyphony: 4
+        maxPolyphony: 4,
+        snrScale
       });
 
       const tracked = this.tracker.update(frame, now, {

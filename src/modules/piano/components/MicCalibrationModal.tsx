@@ -4,12 +4,13 @@ import {
   MicOff,
   CheckCircle2,
   Sliders,
+  RotateCcw,
   X,
   Volume2,
   AlertTriangle,
   Sparkles
 } from 'lucide-react';
-import { MicStatus, micListener } from '../audio/micListener';
+import { MicStatus, computeEffectiveMinRms, micListener } from '../audio/micListener';
 import {
   AccessoryId,
   CatId,
@@ -20,8 +21,9 @@ import {
 import { getNoteColor, midiToAmerican, midiToSolfege } from '../music/noteUtils';
 import { pianoSynth } from '../audio/pianoSynth';
 import { CAT_MAP } from '../data/rewardsCatalog';
+import { DEFAULT_NOISE_FLOOR } from '../data/storage';
 import { CatMascot } from './CatMascot';
-import { MicLevelMeter } from './MicLevelMeter';
+import { MicLevelMeter, rmsToDbfs } from './MicLevelMeter';
 
 export interface MicCalibrationModalProps {
   open: boolean;
@@ -39,9 +41,9 @@ export interface MicCalibrationModalProps {
 }
 
 const SENSITIVITY_PRESETS: { id: SensitivityPreset; emoji: string; label: string; desc: string }[] = [
-  { id: 'suave', emoji: '🌙', label: 'Piano Suave', desc: 'Teclado bajito o cuarto tranquilo' },
-  { id: 'normal', emoji: '✨', label: 'Normal', desc: 'Recomendado para la mayoría' },
-  { id: 'ruidoso', emoji: '🔊', label: 'Con Ruido', desc: 'Si hay TV o gente hablando' }
+  { id: 'suave', emoji: '🌙', label: 'Ultra Suave', desc: 'Teclado en volumen 1 súper bajito o lejos' },
+  { id: 'normal', emoji: '✨', label: 'Automático', desc: 'Recomendado · Escucha de volumen 1 a fuerte' },
+  { id: 'ruidoso', emoji: '🔊', label: 'Con Ruido', desc: 'Si hay TV o ruido fuerte cerca' }
 ];
 
 export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
@@ -92,12 +94,26 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
   const studentLabel = settings.studentName.trim() || 'Oli';
   const catName = CAT_MAP[catId]?.name ?? 'Lulú';
   const diag = micStatus === 'listening' ? micListener.getDiagnostics() : null;
+  const osVoiceDspActive =
+    diag !== null && (diag.echoCancellation === true || diag.noiseSuppression === true);
+  const effectiveFloorDb = Math.round(
+    rmsToDbfs(
+      computeEffectiveMinRms(settings.sensitivity, settings.noiseFloor ?? DEFAULT_NOISE_FLOOR)
+    )
+  );
+  const isDefaultAuto =
+    settings.sensitivity === 'normal' && Math.abs(settings.noiseFloor - DEFAULT_NOISE_FLOOR) < 0.0001;
 
   const handleCalibrate = async () => {
     setCalibrating(true);
     const floor = await onCalibrateNoise();
     onUpdateSettings({ noiseFloor: floor });
     setCalibrating(false);
+  };
+
+  const handleResetAuto = () => {
+    const floor = micListener.resetAdaptiveFloor();
+    onUpdateSettings({ noiseFloor: floor, sensitivity: 'normal' });
   };
 
   return (
@@ -134,7 +150,7 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 Micrófono del iPad y Afinador
               </h2>
               <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)]">
-                Apoyá el iPad en el atril del piano para que escuche cada tecla
+                Apoyá el iPad en el atril del piano: escucha desde volumen 1 hasta fuerte
               </p>
             </div>
           </div>
@@ -175,9 +191,13 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 <div className="text-xs font-semibold text-[var(--text-secondary)]">
                   {micStatus === 'listening'
                     ? diag && diag.sampleRate > 0
-                      ? `Audio local en el iPad · ${(diag.sampleRate / 1000).toFixed(1)} kHz${
+                      ? `Audio local · ${(diag.sampleRate / 1000).toFixed(1)} kHz${
                           diag.baseLatencyMs !== null ? ` · ${diag.baseLatencyMs}ms` : ''
-                        }${diag.echoCancellation === true ? ' · ⚠️ Eco/DSP del iPad activo' : ' · Audio limpio del iPad'}`
+                        }${
+                          osVoiceDspActive
+                            ? ' · ⚠️ Filtro de voz del iPad activo'
+                            : ' · Audio limpio · Auto-adaptativo'
+                        }${diag.usingByteFallback ? ' · 8-bit' : ''}`
                       : 'Tocá cualquier tecla en el piano para probar.'
                     : 'Tocá el botón para darle permiso al navegador del iPad.'}
                 </div>
@@ -211,6 +231,24 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
               </button>
             )}
           </div>
+
+          {/* Warning when iPadOS / browser voice DSP (echoCancellation / noiseSuppression) is active */}
+          {osVoiceDspActive && (
+            <div className="p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-400/60 text-[var(--text-primary)] text-sm flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-amber-500" />
+              <div>
+                <div className="font-extrabold text-[var(--text-primary)] mb-0.5">
+                  El iPad tiene activo un filtro de voz (eco o supresión de ruido)
+                </div>
+                <p className="text-xs sm:text-sm font-medium text-[var(--text-secondary)] leading-snug">
+                  Esto puede atenuar el piano cuando está en volumen 1. Deslizá desde arriba a la
+                  derecha para abrir el <strong>Centro de Control</strong> →{' '}
+                  <em>Modo de micrófono</em> → elegí <strong>Estándar</strong> (no Aislamiento de
+                  voz).
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Error / HTTPS notice */}
           {micError && (
@@ -267,20 +305,43 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 </div>
               </div>
 
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[var(--text-secondary)]">
+                <span className="inline-flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  <span>
+                    {isDefaultAuto
+                      ? `Auto-adaptativo activo (umbral ${effectiveFloorDb} dB)`
+                      : `Umbral activo: ${effectiveFloorDb} dB`}
+                  </span>
+                </span>
+              </div>
+
               <div className="text-[11px] font-medium text-[var(--text-secondary)] leading-snug">
                 💡 <strong>Tip iPad:</strong> en el Centro de Control (arriba a la derecha) →{' '}
                 <em>Modo de micrófono</em> → usá <strong>Estándar</strong> (no Aislamiento de voz).
               </div>
 
-              <button
-                type="button"
-                disabled={calibrating || micStatus !== 'listening'}
-                onClick={handleCalibrate}
-                className="btn-tactile w-full px-3.5 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] disabled:opacity-45 text-xs font-extrabold text-[var(--text-primary)] border border-[var(--surface-border)] flex items-center justify-center gap-1.5"
-              >
-                <Sliders className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                {calibrating ? 'Midiendo silencio...' : 'Calibrar ruido ambiente'}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={calibrating || micStatus !== 'listening'}
+                  onClick={handleCalibrate}
+                  className="btn-tactile flex-1 px-3 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] disabled:opacity-45 text-xs font-extrabold text-[var(--text-primary)] border border-[var(--surface-border)] flex items-center justify-center gap-1.5"
+                >
+                  <Sliders className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                  <span>{calibrating ? 'Midiendo silencio...' : 'Calibrar ruido'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={calibrating}
+                  onClick={handleResetAuto}
+                  title="Restablecer ajuste automático para volumen 1 a 6"
+                  className="btn-tactile px-3 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] disabled:opacity-45 text-xs font-extrabold text-[var(--text-secondary)] border border-[var(--surface-border)] flex items-center justify-center gap-1 shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <span>Auto</span>
+                </button>
+              </div>
             </div>
           </div>
 

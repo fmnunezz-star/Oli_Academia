@@ -20,7 +20,7 @@ interface FreePlayStageProps {
   settings: UserSettings;
   micStatus: MicStatus;
   livePitch: PitchDetection | null;
-  lastTriggeredNote: { midi: number; seq: number } | null;
+  lastTriggeredNote: { midi: number; midis?: number[]; seq: number } | null;
   onOpenMicModal: () => void;
   onBack: () => void;
   catId?: CatId;
@@ -42,14 +42,17 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
   onPetCat
 }) => {
   const [playedSteps, setPlayedSteps] = useState<SongStep[]>([]);
-  const [recentMidi, setRecentMidi] = useState<number | null>(null);
+  const [recentMidis, setRecentMidis] = useState<number[]>([]);
   const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
   const [justPlayed, setJustPlayed] = useState(false);
   const lastSeqRef = useRef(lastTriggeredNote?.seq ?? -1);
   const happyTimerRef = useRef<number | null>(null);
 
-  const pushNote = (midi: number) => {
-    setRecentMidi(midi);
+  const pushNotes = (midis: number[]) => {
+    const unique = Array.from(new Set(midis));
+    if (unique.length === 0) return;
+
+    setRecentMidis(unique);
     setJustPlayed(true);
     if (happyTimerRef.current !== null) {
       window.clearTimeout(happyTimerRef.current);
@@ -59,10 +62,13 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
       happyTimerRef.current = null;
     }, 900);
 
-    setSparkleNotes((prev) => ({
-      ...prev,
-      [midi]: (prev[midi] ?? 0) + 1
-    }));
+    setSparkleNotes((prev) => {
+      const next = { ...prev };
+      for (const m of unique) {
+        next[m] = (next[m] ?? 0) + 1;
+      }
+      return next;
+    });
 
     setPlayedSteps((prev) => {
       const trimmed = prev.slice(-14);
@@ -73,8 +79,8 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
           id: `free-${Date.now()}-${Math.random()}`,
           beat: nextBeat,
           duration: 1,
-          notes: [{ midi, hand: midi >= 60 ? 'right' : 'left' }],
-          lyric: midiToSolfege(midi)
+          notes: unique.map((m) => ({ midi: m, hand: m >= 60 ? 'right' : 'left' })),
+          lyric: unique.map((m) => midiToSolfege(m)).join('+')
         }
       ];
     });
@@ -91,13 +97,23 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
   useEffect(() => {
     if (!lastTriggeredNote || lastTriggeredNote.seq === lastSeqRef.current) return;
     lastSeqRef.current = lastTriggeredNote.seq;
-    pushNote(lastTriggeredNote.midi);
+    const batch =
+      lastTriggeredNote.midis && lastTriggeredNote.midis.length > 0
+        ? lastTriggeredNote.midis
+        : [lastTriggeredNote.midi];
+    pushNotes(batch);
   }, [lastTriggeredNote]);
 
   const currentBeat =
     playedSteps.length > 5 ? playedSteps[playedSteps.length - 1].beat - 5 : 0;
 
-  const activeMidi = livePitch?.midi ?? recentMidi;
+  const activeMidis =
+    livePitch?.activeMidis && livePitch.activeMidis.length > 0
+      ? livePitch.activeMidis
+      : livePitch
+        ? [livePitch.midi]
+        : recentMidis;
+  const activeMidi = activeMidis[0] ?? null;
   const activeColor = activeMidi !== null ? getNoteColor(activeMidi) : null;
 
   const catMood: CatMood = justPlayed
@@ -147,7 +163,7 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
             type="button"
             onClick={() => {
               setPlayedSteps([]);
-              setRecentMidi(null);
+              setRecentMidis([]);
             }}
             className="btn-tactile px-3.5 py-2 rounded-2xl text-xs font-display font-bold flex items-center gap-1.5 border"
             style={{
@@ -207,9 +223,11 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
                 {justPlayed ? '¡Qué lindo suena! ✨' : 'Última nota escuchada'}
               </div>
               <div className="text-xl sm:text-2xl font-display font-bold">
-                {activeMidi !== null
-                  ? `${midiToSolfege(activeMidi, true)} (${midiToAmerican(activeMidi)})`
-                  : `¡Tocá una tecla, ${settings.studentName}!`}
+                {activeMidis.length > 1
+                  ? activeMidis.map((m) => midiToSolfege(m, true)).join(' + ')
+                  : activeMidi !== null
+                    ? `${midiToSolfege(activeMidi, true)} (${midiToAmerican(activeMidi)})`
+                    : `¡Tocá una tecla, ${settings.studentName}!`}
               </div>
             </div>
           </div>
@@ -248,7 +266,7 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
           targetNotes={[]}
           heardMidi={livePitch?.midi ?? null}
           heardMidis={livePitch?.activeMidis ?? []}
-          hitMidis={activeMidi !== null ? [activeMidi] : []}
+          hitMidis={activeMidis}
           showNoteNames={true}
           showFingerNumbers={false}
           colorizeNotes={settings.colorizeNotes}
@@ -256,7 +274,7 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
           sparkleNotes={sparkleNotes}
           onKeyPress={(midi) => {
             pianoSynth.playNote(midi, 0.95, 0.78, true);
-            pushNote(midi);
+            pushNotes([midi]);
           }}
         />
       </main>
