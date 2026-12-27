@@ -107,6 +107,42 @@ export function DrawingStageSvg({
   const lastStepIndex = Math.max(0, lesson.steps.length - 1);
   const activeStep = preview ? lastStepIndex : currentStep;
 
+  // Progressive illustrated sketchbook mode (Princess Storybook lessons)
+  if (lesson.stepImages && lesson.stepImages.length > 0) {
+    const safeIdx = Math.max(0, Math.min(activeStep, lesson.stepImages.length - 1));
+    const finalSrc = lesson.coverImage ?? lesson.stepImages[lesson.stepImages.length - 1];
+    const currentSrc = preview ? finalSrc : peekFinal ? finalSrc : lesson.stepImages[safeIdx];
+
+    return (
+      <div
+        className={`relative w-full h-full overflow-hidden bg-[#fffaf2] select-none ${className}`}
+        role="img"
+        aria-label={`Guía de dibujo de cuento: ${lesson.title}`}
+      >
+        <img
+          key={`${lesson.id}-${preview ? 'preview' : peekFinal ? 'final' : safeIdx}-${animKey}`}
+          src={currentSrc}
+          alt={
+            preview
+              ? lesson.title
+              : `${lesson.title} — Paso ${safeIdx + 1}: ${lesson.steps[safeIdx]?.title ?? ''}`
+          }
+          draggable={false}
+          className={`w-full h-full object-cover ${preview ? '' : 'animate-fade-soft'}`}
+          style={{
+            transform: mirror && !preview ? 'scaleX(-1)' : undefined
+          }}
+        />
+
+        {!preview && peekFinal && safeIdx < lesson.stepImages.length - 1 && (
+          <div className="pointer-events-none absolute top-3 left-3 px-3 py-1 rounded-full bg-[#2a174a]/80 backdrop-blur-md border border-amber-300/45 text-amber-200 font-display font-bold text-xs shadow-md">
+            ✨ Resultado final
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const visibleStrokes = lesson.strokes.filter((s) => {
     if (s.step > activeStep) return false;
     if (s.kind === 'guide') {

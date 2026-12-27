@@ -49,9 +49,10 @@ import type { DrawingCategory, DrawingLesson, DrawingProfile } from './types';
 type CategoryFilter = 'todos' | DrawingCategory;
 
 const FILTER_OPTIONS: Array<{ id: CategoryFilter; label: string; emoji: string }> = [
-  { id: 'todos', label: 'Todos', emoji: '📚' },
+  { id: 'todos', label: 'Todos', emoji: '✨' },
+  { id: 'princesas', label: 'Cuento de Princesas', emoji: '👑' },
   { id: 'cabezas', label: 'Cabezas', emoji: '✏️' },
-  { id: 'expresiones', label: 'Expresiones', emoji: '✨' },
+  { id: 'expresiones', label: 'Expresiones', emoji: '🌟' },
   { id: 'maniqui', label: 'Maniquí', emoji: '🧍‍♀️' },
   { id: 'pelos-cortos', label: 'Pelos Cortos', emoji: '💇‍♀️' },
   { id: 'manos', label: 'Manos y Pies', emoji: '🖐️' },
@@ -59,7 +60,7 @@ const FILTER_OPTIONS: Array<{ id: CategoryFilter; label: string; emoji: string }
   { id: 'angulos-cuerpo', label: 'Ángulos', emoji: '🔄' },
   { id: 'poses-base', label: 'Poses Base', emoji: '💃' },
   { id: 'poses-accion', label: 'Poses Acción', emoji: '⚡' },
-  { id: 'personaje', label: 'Personaje', emoji: '👑' }
+  { id: 'personaje', label: 'Personaje', emoji: '📖' }
 ];
 
 export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partial<ModuleProps> = {}) {
@@ -78,7 +79,6 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
   const [rewardsTab, setRewardsTab] = useState<'cats' | 'wardrobe' | 'magic' | 'badges'>('cats');
   const [pettedRecently, setPettedRecently] = useState(false);
   const [petCount, setPetCount] = useState(0);
-  const [greetingSeed] = useState(() => Math.floor(Math.random() * 100));
   const [uploadBusy, setUploadBusy] = useState(false);
   const freePhotoInputRef = useRef<HTMLInputElement | null>(null);
   const petTimeoutRef = useRef<number | null>(null);
@@ -95,12 +95,24 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
   const nextLesson = useMemo(() => getNextDrawingLesson(profile), [profile]);
   const { equippedCat } = companion;
 
-  const visibleLevels = useMemo(() => {
-    if (categoryFilter === 'todos') return DRAWING_LEVELS;
-    return DRAWING_LEVELS.filter((level) => level.category === categoryFilter);
-  }, [categoryFilter]);
+  const princessLevel = useMemo(
+    () => DRAWING_LEVELS.find((l) => l.featured) ?? null,
+    []
+  );
+  const classicLevels = useMemo(
+    () => DRAWING_LEVELS.filter((l) => !l.featured),
+    []
+  );
 
-  const isSingleFilter = categoryFilter !== 'todos';
+  const visibleLevels = useMemo(() => {
+    if (categoryFilter === 'todos') return classicLevels;
+    if (categoryFilter === 'princesas') return [];
+    return classicLevels.filter((level) => level.category === categoryFilter);
+  }, [categoryFilter, classicLevels]);
+
+  const showPrincessGallery = categoryFilter === 'todos' || categoryFilter === 'princesas';
+
+  const isSingleFilter = categoryFilter !== 'todos' && categoryFilter !== 'princesas';
 
   const isLevelExpanded = useCallback(
     (levelId: string) =>
@@ -147,10 +159,10 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
       setExpandedLevelIds({});
     } else {
       const next: Record<string, boolean> = {};
-      for (const level of DRAWING_LEVELS) next[level.id] = true;
+      for (const level of classicLevels) next[level.id] = true;
       setExpandedLevelIds(next);
     }
-  }, [isSingleFilter, allVisibleExpanded, visibleLevels]);
+  }, [isSingleFilter, allVisibleExpanded, visibleLevels, classicLevels]);
 
   const levelBadges = useMemo(() => {
     return DRAWING_LEVELS.map((level) => {
@@ -535,7 +547,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                   <span className="text-2xl leading-none" aria-hidden="true">
                     {nextLesson.emoji}
                   </span>
-                  <h2 className="font-display font-bold text-xl sm:text-2xl tracking-tight truncate">
+                  <h2 className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-snug line-clamp-2">
                     {nextLesson.title}
                   </h2>
                 </div>
@@ -603,6 +615,100 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
           </div>
         </section>
 
+        {/* FEATURED CROWN-JEWEL COLLECTION: Cuento de Princesas (Art-First Storybook Poster Cards) */}
+        {showPrincessGallery && princessLevel && (
+          <section aria-label="Cuento de Princesas" className="space-y-4">
+            <div className="flex items-center justify-between gap-3 px-1">
+              <div className="flex items-center gap-2.5">
+                <span className="text-2xl sm:text-3xl leading-none" aria-hidden="true">
+                  👑
+                </span>
+                <h2 className="font-display font-bold text-2xl sm:text-3xl tracking-tight">
+                  Cuento de Princesas
+                </h2>
+              </div>
+              <span
+                className="px-3 py-1 rounded-full border font-display font-bold text-xs shrink-0"
+                style={{
+                  backgroundColor: 'var(--pill-bg)',
+                  borderColor: 'var(--pill-border)',
+                  color: 'var(--pill-text)'
+                }}
+              >
+                {princessLevel.lessons.filter((l) => Boolean(profile.progress[l.id])).length}/
+                {princessLevel.lessons.length} ⭐
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {princessLevel.lessons.map((lesson) => {
+                const prog = profile.progress[lesson.id];
+                const isCompleted = Boolean(prog);
+
+                return (
+                  <button
+                    key={lesson.id}
+                    type="button"
+                    onClick={() => setActiveLesson(lesson)}
+                    className="group relative overflow-hidden text-left storybook-card rounded-[2rem] border-2 border-pink-300/40 hover:border-pink-300/85 transition-all duration-300 hover:-translate-y-1.5 active:scale-[0.99] flex flex-col"
+                  >
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#fffaf2]">
+                      <DrawingStageSvg
+                        lesson={lesson}
+                        currentStep={lesson.steps.length - 1}
+                        preview
+                        className="transition-transform duration-500 ease-out group-hover:scale-105"
+                      />
+
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#21123a]/30 to-transparent"
+                      />
+
+                      {isCompleted && (
+                        <div className="absolute top-3 right-3 flex items-center gap-0.5 px-2.5 py-1 rounded-full storybook-glass border shadow-lg">
+                          {[1, 2, 3].map((n) => (
+                            <Star
+                              key={n}
+                              className={`w-3.5 h-3.5 ${
+                                n <= (prog?.stars ?? 0)
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-white/25'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full storybook-glass border text-white text-[11px] font-display font-bold shadow">
+                        4 pasos
+                      </span>
+                    </div>
+
+                    <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1 flex items-center gap-2">
+                        <span className="text-xl leading-none shrink-0" aria-hidden="true">
+                          {lesson.emoji}
+                        </span>
+                        <h3 className="font-display font-bold text-base sm:text-[17px] tracking-tight leading-snug line-clamp-2">
+                          {lesson.title}
+                        </h3>
+                      </div>
+
+                      <span
+                        aria-hidden="true"
+                        className="btn-tactile w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 via-rose-500 to-amber-400 border-rose-700 shadow-tactile-pink text-white flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110"
+                      >
+                        <Play className="w-4 h-4 fill-white translate-x-0.5" />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {/* Clean Compact Category Filter Chips + Expand/Collapse */}
         <section
           className="flex flex-wrap items-center justify-between gap-2.5"
@@ -638,23 +744,25 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={handleToggleAllLevels}
-            className="btn-tactile shrink-0 px-3 py-1.5 rounded-2xl border font-display font-bold text-xs inline-flex items-center gap-1.5"
-            style={{
-              backgroundColor: 'var(--surface)',
-              borderColor: 'var(--surface-border)',
-              color: 'var(--text-primary)'
-            }}
-          >
-            <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                allVisibleExpanded ? 'rotate-180' : ''
-              }`}
-            />
-            <span>{allVisibleExpanded ? 'Cerrar' : 'Abrir todos'}</span>
-          </button>
+          {visibleLevels.length > 0 && (
+            <button
+              type="button"
+              onClick={handleToggleAllLevels}
+              className="btn-tactile shrink-0 px-3 py-1.5 rounded-2xl border font-display font-bold text-xs inline-flex items-center gap-1.5"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--surface-border)',
+                color: 'var(--text-primary)'
+              }}
+            >
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  allVisibleExpanded ? 'rotate-180' : ''
+                }`}
+              />
+              <span>{allVisibleExpanded ? 'Cerrar' : 'Abrir todos'}</span>
+            </button>
+          )}
         </section>
 
         {/* 10 Progressive Anime Atelier Chapters (Clean Storybook Accordions) */}
@@ -1089,7 +1197,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                           className="text-xs font-semibold"
                           style={{ color: 'var(--text-secondary)' }}
                         >
-                          Nivel {b.levelNumber} · {b.done}/{b.total} clases completadas
+                          {b.levelNumber === 0 ? 'Cuento de Princesas' : `Nivel ${b.levelNumber}`} · {b.done}/{b.total} clases completadas
                         </div>
                         <div
                           className="mt-1.5 h-1.5 rounded-full overflow-hidden"

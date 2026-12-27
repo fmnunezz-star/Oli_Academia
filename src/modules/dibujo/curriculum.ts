@@ -1,4 +1,5 @@
 import type { DrawingLesson, DrawingLevel, DrawingProfile } from './types';
+import { PRINCESS_STORYBOOK_LESSONS } from './lessons/princessStorybook';
 import { LEVEL_1_LESSONS } from './lessons/level1Basics';
 import { LEVEL_2_LESSONS } from './lessons/level2Faces';
 import { LEVEL_3_LESSONS } from './lessons/level3Angles';
@@ -11,6 +12,21 @@ import { LEVEL_9_LESSONS } from './lessons/level9Worlds';
 import { LEVEL_10_LESSONS } from './lessons/level10Mastery';
 
 export const DRAWING_LEVELS: DrawingLevel[] = [
+  {
+    id: 'nivel-cuentos',
+    number: 0,
+    title: 'Cuento de Princesas',
+    subtitle: 'Dibujos de cuento en acuarela pastel paso a paso: princesas, gatitos reales, castillo, hada y unicornio',
+    emoji: '👑',
+    category: 'princesas',
+    gradient: 'from-pink-500/20 via-purple-400/15 to-amber-300/20',
+    accentBorder: 'border-pink-400/50',
+    badgeTitle: 'Princesa Ilustradora',
+    badgeEmoji: '👑',
+    coverImage: './images/hub/dibujo.webp',
+    featured: true,
+    lessons: PRINCESS_STORYBOOK_LESSONS
+  },
   {
     id: 'nivel-1',
     number: 1,

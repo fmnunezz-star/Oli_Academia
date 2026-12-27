@@ -8,12 +8,13 @@ import {
 } from './curriculum';
 import { DEFAULT_DRAWING_PROFILE } from './storage';
 
-describe('Oli Dibuja anime paper-drawing curriculum (10 levels · 40 lessons)', () => {
-  it('defines 10 progressive anime levels with 40 lessons total', () => {
-    expect(DRAWING_LEVELS).toHaveLength(10);
-    expect(ALL_DRAWING_LESSONS).toHaveLength(40);
+describe('Oli Dibuja paper-drawing curriculum (Cuento de Princesas + 10 anime levels · 46 lessons)', () => {
+  it('defines the featured Cuento de Princesas level plus 10 progressive anime levels (46 lessons total)', () => {
+    expect(DRAWING_LEVELS).toHaveLength(11);
+    expect(ALL_DRAWING_LESSONS).toHaveLength(46);
     const categories = DRAWING_LEVELS.map((l) => l.category);
     expect(categories).toEqual([
+      'princesas',
       'cabezas',
       'expresiones',
       'maniqui',
@@ -27,7 +28,7 @@ describe('Oli Dibuja anime paper-drawing curriculum (10 levels · 40 lessons)', 
     ]);
   });
 
-  it('has unique lesson IDs, valid viewBoxes, valid strokes, valid annotations, and no inverted single-arc circle bugs', () => {
+  it('has unique lesson IDs, valid viewBoxes, valid stepImages or strokes, valid annotations, and no inverted single-arc circle bugs', () => {
     const ids = ALL_DRAWING_LESSONS.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
 
@@ -41,13 +42,20 @@ describe('Oli Dibuja anime paper-drawing curriculum (10 levels · 40 lessons)', 
       }
 
       expect(lesson.steps.length).toBeGreaterThanOrEqual(4);
-      expect(lesson.strokes.length).toBeGreaterThanOrEqual(lesson.steps.length);
-      for (const stroke of lesson.strokes) {
-        expect(stroke.step).toBeGreaterThanOrEqual(0);
-        expect(stroke.step).toBeLessThan(lesson.steps.length);
-        expect(stroke.d.trim().length).toBeGreaterThan(0);
-        // Guard against the single-arc ".9" inverted circle bug
-        expect(stroke.d).not.toMatch(/0 1 0 [0-9]+\.9/);
+      if (lesson.stepImages && lesson.stepImages.length > 0) {
+        expect(lesson.stepImages).toHaveLength(lesson.steps.length);
+        for (const imgPath of lesson.stepImages) {
+          expect(imgPath).toMatch(/^\.\/images\/dibujo\/.+\.webp$/);
+        }
+      } else {
+        expect(lesson.strokes.length).toBeGreaterThanOrEqual(lesson.steps.length);
+        for (const stroke of lesson.strokes) {
+          expect(stroke.step).toBeGreaterThanOrEqual(0);
+          expect(stroke.step).toBeLessThan(lesson.steps.length);
+          expect(stroke.d.trim().length).toBeGreaterThan(0);
+          // Guard against the single-arc ".9" inverted circle bug
+          expect(stroke.d).not.toMatch(/0 1 0 [0-9]+\.9/);
+        }
       }
 
       if (lesson.annotations) {
@@ -67,12 +75,12 @@ describe('Oli Dibuja anime paper-drawing curriculum (10 levels · 40 lessons)', 
     }
   });
 
-  it('resolves next and following lessons correctly as progress advances', () => {
+  it('resolves next and following lessons starting with Cuento de Princesas', () => {
     const first = getNextDrawingLesson(DEFAULT_DRAWING_PROFILE);
-    expect(first.id).toBe('n1-cabeza-frontal');
+    expect(first.id).toBe('cuentos-princesa-estrellas');
 
     const second = getFollowingLesson(first.id);
-    expect(second?.id).toBe('n1-cabeza-tres-cuartos');
+    expect(second?.id).toBe('cuentos-gatito-corona');
 
     const afterFirstDone = getNextDrawingLesson({
       ...DEFAULT_DRAWING_PROFILE,
@@ -85,7 +93,8 @@ describe('Oli Dibuja anime paper-drawing curriculum (10 levels · 40 lessons)', 
         }
       }
     });
-    expect(afterFirstDone.id).toBe('n1-cabeza-tres-cuartos');
+    expect(afterFirstDone.id).toBe('cuentos-gatito-corona');
+    expect(getDrawingLessonById('n1-cabeza-frontal')?.title).toBeTruthy();
     expect(getDrawingLessonById('n10-hoja-personaje-anime')?.difficulty).toBe('Maestría');
   });
 });

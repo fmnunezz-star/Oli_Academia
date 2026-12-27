@@ -71,6 +71,11 @@ const ACTION_BADGE: Record<
     label: 'Goma',
     emoji: '✨',
     className: 'bg-emerald-500/15 border-emerald-400/50'
+  },
+  color: {
+    label: 'Colores pastel',
+    emoji: '🎨',
+    className: 'bg-amber-400/20 border-amber-400/55'
   }
 };
 
@@ -372,7 +377,7 @@ export function LessonGuidePlayer({
                 className="text-[11px] font-extrabold uppercase tracking-wider truncate"
                 style={{ color: 'var(--accent-primary)' }}
               >
-                Nivel {levelNumber}
+                {levelNumber === 0 ? '👑 Cuento de Princesas' : `Nivel ${levelNumber}`}
               </div>
               <h1
                 className="font-display font-bold text-sm sm:text-base truncate leading-tight"
@@ -444,26 +449,49 @@ export function LessonGuidePlayer({
           <div className="surface-card relative rounded-3xl border-2 p-3 sm:p-4">
             {/* Compact Legend + Step Counter */}
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1">
-              <div
-                className="flex items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs font-extrabold flex-wrap"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3.5 h-0 border-t-2 border-dashed border-sky-400 inline-block" />
-                  <span>Guía</span>
-                </span>
-                <span
-                  className="inline-flex items-center gap-1.5"
-                  style={{ color: 'var(--text-primary)' }}
+              {lesson.stepImages && lesson.stepImages.length > 0 ? (
+                <div
+                  className="flex items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs font-extrabold flex-wrap"
+                  style={{ color: 'var(--text-secondary)' }}
                 >
-                  <span className="w-3.5 h-1.5 rounded-full bg-gradient-to-r from-fuchsia-500 to-pink-500 inline-block shadow-sm" />
-                  <span>Ahora</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3.5 h-1 rounded-full bg-slate-500 ring-1 ring-slate-300/40 inline-block" />
-                  <span>Listo</span>
-                </span>
-              </div>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-full bg-sky-300 inline-block" />
+                    <span>1. Guías</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-full bg-amber-700/70 inline-block" />
+                    <span>2-3. Trazos</span>
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1.5"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    <span className="w-3 h-3 rounded-full bg-gradient-to-r from-pink-400 via-purple-400 to-amber-300 inline-block" />
+                    <span>4. Color pastel</span>
+                  </span>
+                </div>
+              ) : (
+                <div
+                  className="flex items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs font-extrabold flex-wrap"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-3.5 h-0 border-t-2 border-dashed border-sky-400 inline-block" />
+                    <span>Guía</span>
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1.5"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    <span className="w-3.5 h-1.5 rounded-full bg-gradient-to-r from-fuchsia-500 to-pink-500 inline-block shadow-sm" />
+                    <span>Ahora</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-3.5 h-1 rounded-full bg-slate-500 ring-1 ring-slate-300/40 inline-block" />
+                    <span>Listo</span>
+                  </span>
+                </div>
+              )}
 
               <span
                 className="px-2.5 py-0.5 rounded-full border text-xs font-display font-bold shrink-0"
@@ -480,7 +508,7 @@ export function LessonGuidePlayer({
             {/* Warm Sketchbook Paper Sheet Frame (aspect-aware for portrait, square, and landscape) */}
             <div className="w-full flex justify-center">
               <div
-                className="w-full rounded-2xl overflow-hidden shadow-lg border-2 bg-[#fffdf8]"
+                className="w-full rounded-2xl overflow-hidden shadow-lg border-2 bg-[#fffaf2]"
                 style={{
                   aspectRatio: stageAspectRatio,
                   maxWidth: `min(100%, calc(${wideSheet ? '76vh' : '68vh'} * ${stageAspectNum}))`,
@@ -498,40 +526,96 @@ export function LessonGuidePlayer({
               </div>
             </div>
 
+            {/* Illustrated Visual Step Strip (for Princess Storybook lessons) */}
+            {lesson.stepImages && lesson.stepImages.length > 0 && (
+              <div className="mt-3 grid grid-cols-4 gap-2">
+                {lesson.stepImages.map((imgSrc, idx) => {
+                  const isActive = idx === stepIndex && !peekFinal;
+                  const isDone = idx < stepIndex;
+                  return (
+                    <button
+                      key={imgSrc}
+                      type="button"
+                      onClick={() => {
+                        setPeekFinal(false);
+                        goToStep(idx);
+                      }}
+                      className={`group relative aspect-[4/3] rounded-xl overflow-hidden border-2 bg-[#fffaf2] transition-all ${
+                        isActive
+                          ? 'border-pink-400 ring-2 ring-pink-400/50 scale-[1.03] shadow-md'
+                          : isDone
+                            ? 'border-emerald-400/60 opacity-90 hover:opacity-100'
+                            : 'border-white/15 opacity-75 hover:opacity-100'
+                      }`}
+                      title={`Paso ${idx + 1}: ${lesson.steps[idx]?.title ?? ''}`}
+                    >
+                      <img
+                        src={imgSrc}
+                        alt={`Paso ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                      <span
+                        className={`absolute top-1 left-1 w-5 h-5 rounded-full text-[10px] font-display font-bold flex items-center justify-center shadow ${
+                          isActive
+                            ? 'bg-gradient-to-r from-pink-500 to-purple-500 text-white'
+                            : isDone
+                              ? 'bg-emerald-500 text-white'
+                              : 'bg-[#1f1239]/80 text-white'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Tactile Quick Sheet Controls */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setAnimKey((k) => k + 1)}
-                className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:brightness-105 text-white border-purple-700 font-display font-bold text-xs sm:text-sm shadow-tactile-lila"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>Repetir trazo</span>
-              </button>
-
-              <div className="flex items-center gap-2">
+              {!(lesson.stepImages && lesson.stepImages.length > 0) ? (
                 <button
                   type="button"
-                  onClick={() => setShowGuides((v) => !v)}
-                  className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
-                    showGuides
-                      ? 'bg-sky-500 text-white border-sky-700 shadow-sm'
-                      : 'hover:brightness-105'
-                  }`}
-                  style={
-                    showGuides
-                      ? undefined
-                      : {
-                          backgroundColor: 'var(--surface-muted)',
-                          borderColor: 'var(--surface-border)',
-                          color: 'var(--text-secondary)'
-                        }
-                  }
-                  title="Mostrar u ocultar líneas guía de maniquí y notas de proporción"
+                  onClick={() => setAnimKey((k) => k + 1)}
+                  className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:brightness-105 text-white border-purple-700 font-display font-bold text-xs sm:text-sm shadow-tactile-lila"
                 >
-                  {showGuides ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                  <span>Guías</span>
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Repetir trazo</span>
                 </button>
+              ) : (
+                <span
+                  className="text-xs font-display font-bold px-1"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  ✨ Tocá cualquier paso arriba para comparar
+                </span>
+              )}
+
+              <div className="flex items-center gap-2">
+                {!(lesson.stepImages && lesson.stepImages.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowGuides((v) => !v)}
+                    className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
+                      showGuides
+                        ? 'bg-sky-500 text-white border-sky-700 shadow-sm'
+                        : 'hover:brightness-105'
+                    }`}
+                    style={
+                      showGuides
+                        ? undefined
+                        : {
+                            backgroundColor: 'var(--surface-muted)',
+                            borderColor: 'var(--surface-border)',
+                            color: 'var(--text-secondary)'
+                          }
+                    }
+                    title="Mostrar u ocultar líneas guía de maniquí y notas de proporción"
+                  >
+                    {showGuides ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                    <span>Guías</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -552,7 +636,7 @@ export function LessonGuidePlayer({
                   }
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>{peekFinal ? 'Ocultar' : 'Ver final'}</span>
+                  <span>{peekFinal ? 'Volver al paso' : 'Ver final'}</span>
                 </button>
               </div>
             </div>

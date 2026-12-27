@@ -1,8 +1,9 @@
 export type StrokeKind = 'guide' | 'ink' | 'detail' | 'shade' | 'highlight';
 
-export type PencilAction = 'suave' | 'normal' | 'firme' | 'goma';
+export type PencilAction = 'suave' | 'normal' | 'firme' | 'goma' | 'color';
 
 export type DrawingCategory =
+  | 'princesas'
   | 'cabezas'
   | 'expresiones'
   | 'maniqui'
@@ -75,6 +76,10 @@ export interface DrawingLesson {
   materials: string[];
   /** Coordinate space, e.g. "0 0 320 440", "0 0 360 360", or "0 0 400 300" */
   viewBox?: string;
+  /** Optional progressive illustrated sketchbook images (one per step, 4:3) */
+  stepImages?: string[];
+  /** Optional cover image for lesson cards (defaults to final step image) */
+  coverImage?: string;
   steps: DrawingStep[];
   strokes: DrawingStroke[];
   annotations?: DrawingAnnotation[];
@@ -91,6 +96,8 @@ export interface DrawingLevel {
   accentBorder: string;
   badgeTitle: string;
   badgeEmoji: string;
+  coverImage?: string;
+  featured?: boolean;
   lessons: DrawingLesson[];
 }
 
