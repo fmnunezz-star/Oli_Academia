@@ -12,6 +12,15 @@ export interface ModuleSummaryStat {
   value: string;
 }
 
+export interface ModuleProgressStat {
+  starsEarned: number;
+  starsTotal: number;
+  completedLessons: number;
+  totalLessons: number;
+  /** Completion ratio (0..1) for each level to render graphical progress bars */
+  levelProgress: number[];
+}
+
 export type ModuleStatus = 'active' | 'coming-soon';
 
 export interface AcademyModule {
@@ -23,18 +32,22 @@ export interface AcademyModule {
   emoji: string;
   category: string;
   status: ModuleStatus;
+  /** Illustrated artwork cover shown on the Academy Hub */
+  coverImage?: string;
   /** Tailwind gradient classes for the module card surface */
   cardGradient: string;
   /** Tailwind border class for hover / accent state */
   accentBorder: string;
   /** Tailwind pill background & text classes */
   badgeClass: string;
-  /** Feature chips shown on the Hub card */
-  highlights: string[];
+  /** Optional feature chips (omitted from visual-first Hub cards) */
+  highlights?: string[];
   /** Lazy-loaded React component for active modules */
   load?: () => Promise<{ default: React.ComponentType<ModuleProps> }>;
-  /** Optional quick progress summary shown on the Hub card */
+  /** Optional quick progress summary */
   getSummary?: () => ModuleSummaryStat | null;
+  /** Structured progress data for visual meters on the Hub */
+  getProgress?: () => ModuleProgressStat | null;
 }
 
 export interface AcademyProfile {

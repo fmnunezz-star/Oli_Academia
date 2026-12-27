@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oli-academia-v5';
+const CACHE_NAME = 'oli-academia-v6';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -10,7 +10,12 @@ self.addEventListener('install', (event) => {
         './manifest.json',
         './apple-touch-icon.png',
         './icon-192.png',
-        './icon-512.png'
+        './icon-512.png',
+        './images/hub/piano.webp',
+        './images/hub/dibujo.webp',
+        './images/hub/matematicas.webp',
+        './images/hub/espacio.webp',
+        './images/hub/refugio.webp'
       ])
     )
   );

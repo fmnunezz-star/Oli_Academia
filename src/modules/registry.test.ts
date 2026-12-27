@@ -23,4 +23,15 @@ describe('ACADEMY_MODULES registry', () => {
     expect(getModuleById('espacio')?.status).toBe('coming-soon');
     expect(getModuleById('inexistente')).toBeUndefined();
   });
+
+  it('provides illustrated covers and structured level progress without highlight tags', () => {
+    for (const mod of ACADEMY_MODULES) {
+      expect(mod.coverImage).toMatch(/^\.\/images\/hub\/.+\.webp$/);
+      expect(mod.highlights).toBeUndefined();
+    }
+
+    for (const mod of getActiveModules()) {
+      expect(typeof mod.getProgress).toBe('function');
+    }
+  });
 });

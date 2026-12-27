@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Flame, Gift, Heart, Lock, Sparkles, Star, X } from 'lucide-react';
+import { Flame, Lock, Palette, Play, Sparkles, Star, X } from 'lucide-react';
 import {
   loadAcademyCompanion,
-  pickHubGreeting,
   playCatPetFeedback,
   saveAcademyCompanionProfile,
   type AcademyCompanionSnapshot
 } from '../core/academyCompanion';
-import { AVATAR_OPTIONS, getGreetingForHour } from '../core/academyProfile';
-import type { AcademyModule, AcademyProfile } from '../core/types';
+import { AVATAR_OPTIONS } from '../core/academyProfile';
+import type { AcademyModule, AcademyProfile, ModuleProgressStat } from '../core/types';
 import { getDrawingStats, loadDrawingProfile } from '../modules/dibujo/storage';
 import { CatMascot } from '../modules/piano/components/CatMascot';
 import { RewardsHubModal } from '../modules/piano/components/RewardsHubModal';
@@ -24,6 +23,90 @@ interface AcademyHubProps {
 
 type RewardsTab = 'cats' | 'wardrobe' | 'magic' | 'badges';
 
+interface ProgressRingProps {
+  ratio: number;
+  starsEarned: number;
+  strokeColor: string;
+}
+
+function StarProgressRing({ ratio, starsEarned, strokeColor }: ProgressRingProps) {
+  const radius = 15;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.max(0, Math.min(1, ratio));
+  const dashOffset = circumference * (1 - clamped);
+
+  return (
+    <div
+      className="flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-full bg-[#140b29]/75 backdrop-blur-md border border-white/20 text-white shadow-lg"
+      aria-label={`${starsEarned} estrellas`}
+    >
+      <svg className="w-8 h-8 -rotate-90 shrink-0" viewBox="0 0 36 36" aria-hidden="true">
+        <circle
+          cx="18"
+          cy="18"
+          r={radius}
+          fill="none"
+          stroke="rgba(255,255,255,0.2)"
+          strokeWidth="3.2"
+        />
+        <circle
+          cx="18"
+          cy="18"
+          r={radius}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
+          className="transition-all duration-500"
+        />
+        <g transform="rotate(90 18 18)">
+          <path
+            d="M18 11.8l1.8 3.65 4.03.59-2.92 2.84.69 4.01L18 21l-3.6 1.89.69-4.01-2.92-2.84 4.03-.59z"
+            fill="#fbbf24"
+          />
+        </g>
+      </svg>
+      <span className="font-display font-bold text-sm leading-none tracking-tight">
+        {starsEarned}
+      </span>
+    </div>
+  );
+}
+
+interface LevelSegmentsProps {
+  levels: number[];
+  fillClass: string;
+}
+
+function LevelSegmentsBar({ levels, fillClass }: LevelSegmentsProps) {
+  return (
+    <div className="flex items-center gap-1.5 mt-2" aria-hidden="true">
+      {levels.map((ratio, idx) => {
+        const clamped = Math.max(0, Math.min(1, ratio));
+        return (
+          <div
+            key={idx}
+            className="h-2.5 flex-1 rounded-full overflow-hidden border"
+            style={{
+              backgroundColor: 'var(--surface-muted)',
+              borderColor: 'var(--surface-border)'
+            }}
+          >
+            <div
+              className={`h-full rounded-full bg-gradient-to-r ${fillClass} transition-all duration-500`}
+              style={{
+                width: `${clamped > 0 ? Math.max(24, Math.round(clamped * 100)) : 0}%`
+              }}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function AcademyHub({ profile, onUpdateProfile, onSelectModule }: AcademyHubProps) {
   const [companion, setCompanion] = useState<AcademyCompanionSnapshot>(() =>
     loadAcademyCompanion()
@@ -34,7 +117,6 @@ export function AcademyHub({ profile, onUpdateProfile, onSelectModule }: Academy
   const [draftName, setDraftName] = useState(profile.studentName);
   const [draftAvatar, setDraftAvatar] = useState(profile.avatar);
   const [pettedRecently, setPettedRecently] = useState(false);
-  const [greetingSeed, setGreetingSeed] = useState(0);
 
   const petToggleRef = useRef(0);
   const petTimerRef = useRef<number | null>(null);
@@ -63,8 +145,7 @@ export function AcademyHub({ profile, onUpdateProfile, onSelectModule }: Academy
     const drawingStats = getDrawingStats(drawingProfile);
     return {
       stars: pianoStars.earned + drawingStats.totalStars,
-      streakDays: Math.max(companion.pianoProfile.streakDays, drawingProfile.streakDays),
-      drawingClasses: drawingStats.completedCount
+      streakDays: Math.max(companion.pianoProfile.streakDays, drawingProfile.streakDays)
     };
   }, [companion.pianoProfile]);
 
@@ -73,7 +154,6 @@ export function AcademyHub({ profile, onUpdateProfile, onSelectModule }: Academy
     [activeModules, profile.lastModuleId]
   );
 
-  const greeting = getGreetingForHour();
   const { equippedCat, catId, accessories, coins, canAffordNewItem, enableFeedbackSounds } =
     companion;
 
@@ -91,7 +171,6 @@ export function AcademyHub({ profile, onUpdateProfile, onSelectModule }: Academy
     const toggleIndex = petToggleRef.current;
     petToggleRef.current += 1;
     playCatPetFeedback(enableFeedbackSounds, toggleIndex);
-    setGreetingSeed((s) => s + 1);
     setPettedRecently(true);
     if (petTimerRef.current !== null) {
       window.clearTimeout(petTimerRef.current);
@@ -127,32 +206,29 @@ export function AcademyHub({ profile, onUpdateProfile, onSelectModule }: Academy
     setProfileModalOpen(false);
   };
 
-  const heroSpeech = pettedRecently
-    ? `¡Prrr~ 💖 ¡Gracias por las caricias, ${profile.studentName}!`
-    : pickHubGreeting(equippedCat.name, profile.studentName, greetingSeed);
-
   return (
     <div
       className="min-h-screen flex flex-col bg-michi-pattern"
       style={{ color: 'var(--text-primary)' }}
     >
-      {/* Top Sticky Navbar — Sueño Lila / Mundo Gatitos */}
+      {/* Top Sticky Navbar — Ultra Clean */}
       <header
-        className="sticky top-0 z-30 backdrop-blur-xl border-b px-4 sm:px-8 py-3 shadow-sm"
+        className="sticky top-0 z-30 backdrop-blur-xl border-b px-4 sm:px-8 py-2.5 shadow-sm"
         style={{
           backgroundColor: 'var(--surface-translucent)',
           borderColor: 'var(--surface-border)'
         }}
       >
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
-          {/* Clickable Profile Logo Area */}
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+          {/* Clickable Profile Logo */}
           <button
             type="button"
             onClick={openProfileModal}
-            className="flex items-center gap-3 text-left group rounded-2xl p-1 -m-1 transition-transform hover:scale-[1.01]"
-            title="Cambiar nombre o avatar"
+            className="flex items-center gap-2.5 text-left group rounded-2xl p-1 -m-1 transition-transform hover:scale-[1.02]"
+            title="Perfil"
+            aria-label={`Perfil de ${profile.studentName}`}
           >
-            <div className="relative w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-400 via-fuchsia-400 to-pink-400 flex items-center justify-center shadow-tactile-lila border-2 border-white/70 overflow-visible shrink-0 group-hover:scale-105 transition-transform">
+            <div className="relative w-11 h-11 rounded-2xl bg-gradient-to-br from-purple-400 via-fuchsia-400 to-pink-400 flex items-center justify-center shadow-tactile-lila border-2 border-white/70 overflow-visible shrink-0 group-hover:scale-105 transition-transform">
               <CatMascot
                 catId={catId}
                 accessories={accessories}
@@ -171,400 +247,302 @@ export function AcademyHub({ profile, onUpdateProfile, onSelectModule }: Academy
                 {profile.avatar}
               </span>
             </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-none">
-                  Oli{' '}
-                  <span className="bg-gradient-to-r from-purple-500 via-fuchsia-400 to-pink-500 bg-clip-text text-transparent">
-                    Academia
-                  </span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-none">
+                Oli{' '}
+                <span className="bg-gradient-to-r from-purple-400 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent">
+                  Academia
                 </span>
-                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-              </div>
-              <div
-                className="text-xs font-bold mt-0.5"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {greeting},{' '}
-                <span style={{ color: 'var(--text-primary)' }}>{profile.studentName}</span>! · 🐾 Con{' '}
-                {equippedCat.name}
-              </div>
+              </span>
+              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
             </div>
           </button>
 
-          {/* Header Right Pills — Matching PianoModule */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Pescaditos / Refugio CTA */}
+          {/* Compact Icon + Number Pills */}
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => openRewards('cats')}
-              className="btn-tactile relative flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-xs sm:text-sm shadow-tactile-lila"
-              title="Abrir El Refugio de Gatitos"
+              className="btn-tactile relative flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm shadow-tactile-lila"
+              title="Refugio de Gatitos"
+              aria-label={`${coins} pescaditos · Abrir Refugio`}
             >
-              <span>🐟 {coins}</span>
-              <span className="hidden md:inline text-white/95">· Refugio</span>
+              <span>🐟</span>
+              <span>{coins}</span>
               {canAffordNewItem && (
                 <span
                   className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-amber-300 border-2 border-white flex items-center justify-center text-[9px] shadow animate-pulse-soft"
-                  title="¡Te alcanza para un premio nuevo!"
+                  aria-hidden="true"
                 >
                   ✨
                 </span>
               )}
             </button>
 
-            {/* Total Stars Pill */}
             <button
               type="button"
               onClick={() => openRewards('badges')}
-              className="btn-tactile flex items-center gap-1.5 px-3 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm"
+              className="btn-tactile flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border font-display font-bold text-sm"
               style={{
                 backgroundColor: 'var(--pill-bg)',
                 borderColor: 'var(--pill-border)',
                 color: 'var(--pill-text)'
               }}
-              title="Ver estrellas y medallas"
+              title="Estrellas y medallas"
+              aria-label={`${globalStats.stars} estrellas`}
             >
               <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
               <span>{globalStats.stars}</span>
-              <span className="hidden md:inline opacity-80">estrellas</span>
             </button>
 
-            {/* Daily Streak Pill */}
             <div
-              className="hidden sm:flex items-center gap-1 px-3 py-2 rounded-2xl border font-display font-bold text-xs sm:text-sm"
+              className="hidden sm:flex items-center gap-1 px-3 py-1.5 rounded-2xl border font-display font-bold text-sm"
               style={{
                 backgroundColor: 'var(--surface-muted)',
                 borderColor: 'var(--surface-border)',
                 color: 'var(--text-primary)'
               }}
+              title="Racha"
+              aria-label={`${globalStats.streakDays} días`}
             >
               <Flame className="w-4 h-4 text-orange-400" />
-              <span>
-                {globalStats.streakDays} {globalStats.streakDays === 1 ? 'día' : 'días'}
-              </span>
+              <span>{globalStats.streakDays}</span>
             </div>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 flex flex-col gap-7">
-        {/* Hero Companion Card */}
+      {/* Main Content — Visual-First Layout */}
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-8 py-5 sm:py-7 flex flex-col gap-6">
+        {/* Illustrated Companion Room Banner */}
         <section
-          aria-label="Bienvenida de tu gatita"
-          className="surface-card relative overflow-hidden rounded-3xl border-2 p-5 sm:p-6 flex flex-col sm:flex-row items-center gap-5"
-          style={{
-            backgroundColor: 'var(--surface)',
-            borderColor: 'var(--surface-border)'
-          }}
+          aria-label="Tu gatita"
+          className="relative overflow-hidden rounded-[2rem] border-2 shadow-tactile-card min-h-[144px] sm:min-h-[164px] flex flex-col sm:flex-row items-center justify-between gap-4 px-5 sm:px-7 py-4"
+          style={{ borderColor: 'var(--surface-border)' }}
         >
-          {/* Soft theme-safe decorative pastel glow */}
+          {/* Illustrated Sanctuary Room Backdrop */}
+          <img
+            src="./images/hub/refugio.webp"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center scale-[1.02]"
+          />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full blur-3xl opacity-45"
-            style={{
-              background:
-                'radial-gradient(circle, var(--accent-primary-soft) 0%, transparent 70%)'
-            }}
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#170c2e]/80 via-[#1b0f35]/38 to-[#170c2e]/68"
           />
 
-          {/* Interactive Cat Mascot + Name Pill */}
-          <div className="relative z-10 shrink-0 flex flex-col items-center">
-            <CatMascot
-              catId={catId}
-              accessories={accessories}
-              mood={pettedRecently ? 'happy' : 'idle'}
-              size="lg"
-              interactive
-              onPet={handlePetCat}
-              label={`Acariciar a ${equippedCat.name}`}
-            />
-            <span
-              className="mt-1 px-3 py-0.5 rounded-full text-xs font-display font-bold border"
-              style={{
-                backgroundColor: 'var(--pill-bg)',
-                borderColor: 'var(--pill-border)',
-                color: 'var(--pill-text)'
-              }}
-            >
-              {equippedCat.emoji} {equippedCat.name}
-            </span>
+          {/* Interactive Cat + Short Greeting */}
+          <div className="relative z-10 flex items-center gap-4">
+            <div className="relative shrink-0">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-1 rounded-full bg-purple-400/25 blur-xl"
+              />
+              <CatMascot
+                catId={catId}
+                accessories={accessories}
+                mood={pettedRecently ? 'happy' : 'idle'}
+                size="md"
+                interactive
+                onPet={handlePetCat}
+                label={`Acariciar a ${equippedCat.name}`}
+              />
+            </div>
+
+            <div className="text-left">
+              <h1 className="font-display font-bold text-2xl sm:text-3xl tracking-tight text-white drop-shadow">
+                {pettedRecently ? '¡Prrr~ 💖' : `¡Hola, ${profile.studentName}!`}
+              </h1>
+              <span className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white/95 text-xs font-display font-bold">
+                <span>{equippedCat.emoji}</span>
+                <span>{equippedCat.name}</span>
+              </span>
+            </div>
           </div>
 
-          {/* Speech Bubble + Action Buttons */}
-          <div className="relative z-10 flex-1 text-center sm:text-left min-w-0 space-y-4">
-            <div
-              className="rounded-2xl px-4 py-3.5 border"
-              style={{
-                backgroundColor: 'var(--surface-muted)',
-                borderColor: 'var(--surface-border)'
-              }}
+          {/* Visual Quick Shortcuts: Refugio & Vestidor */}
+          <div className="relative z-10 flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => openRewards('cats')}
+              className="btn-tactile relative flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-sm shadow-tactile-lila"
             >
-              <h1 className="font-display font-bold text-lg sm:text-2xl leading-snug">
-                {heroSpeech}
-              </h1>
-              <p
-                className="text-xs sm:text-sm font-semibold mt-1.5 leading-relaxed"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                ¿Qué aula abrimos hoy? Cada clase de Piano o Dibujo suma ⭐ estrellas y 🐟
-                pescaditos para el Refugio.
-              </p>
-              <p
-                className="text-[11px] font-bold mt-1"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                Tocá a {equippedCat.name} para hacerle mimos o pasá por el Refugio para vestirla.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-              {lastModule && (
-                <button
-                  type="button"
-                  onClick={() => onSelectModule(lastModule.id)}
-                  className="btn-tactile px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 hover:from-purple-400 hover:via-fuchsia-400 hover:to-pink-400 text-white border-purple-700 font-display font-bold text-xs sm:text-sm inline-flex items-center gap-2 shadow-tactile-lila"
-                >
-                  <span className="text-base leading-none">{lastModule.emoji}</span>
-                  <span>Seguir con {lastModule.title}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+              <span className="text-base leading-none">🐾</span>
+              <span>Refugio</span>
+              {canAffordNewItem && (
+                <span
+                  className="w-2.5 h-2.5 rounded-full bg-amber-300 ring-2 ring-white animate-pulse-soft"
+                  aria-hidden="true"
+                />
               )}
+            </button>
 
-              <button
-                type="button"
-                onClick={() => openRewards('cats')}
-                className={`btn-tactile px-4 py-2.5 rounded-2xl font-display font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 ${
-                  lastModule
-                    ? 'bg-gradient-to-r from-fuchsia-500 to-pink-500 hover:from-fuchsia-400 hover:to-pink-400 text-white border-pink-700 shadow-tactile-pink'
-                    : 'bg-gradient-to-r from-purple-500 to-fuchsia-500 hover:from-purple-400 hover:to-fuchsia-400 text-white border-purple-700 shadow-tactile-lila'
-                }`}
-              >
-                <Gift className="w-4 h-4" />
-                <span>Refugio de Gatitos</span>
-                {canAffordNewItem && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-300 text-purple-950 text-[10px] font-black">
-                    ¡Nuevo!
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openRewards('wardrobe')}
-                className="btn-tactile px-3.5 py-2.5 rounded-2xl border font-display font-bold text-xs sm:text-sm inline-flex items-center gap-1.5"
-                style={{
-                  backgroundColor: 'var(--pill-bg)',
-                  borderColor: 'var(--pill-border)',
-                  color: 'var(--pill-text)'
-                }}
-              >
-                <Heart className="w-3.5 h-3.5 text-pink-500" />
-                <span>Vestidor y Temas</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => openRewards('wardrobe')}
+              className="btn-tactile flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white border border-white/30 border-b-white/20 font-display font-bold text-sm"
+            >
+              <Palette className="w-4 h-4 text-pink-300" />
+              <span>Vestidor</span>
+            </button>
           </div>
         </section>
 
-        {/* Active Classrooms Grid */}
-        <section aria-label="Aulas disponibles" className="space-y-3.5">
-          <div className="flex items-center justify-between gap-2 px-1">
-            <h2 className="font-display font-bold text-lg sm:text-xl flex items-center gap-2">
-              <span>✨ Tus aulas listas</span>
-            </h2>
-            {globalStats.drawingClasses > 0 && (
-              <span
-                className="px-3 py-1 rounded-full border text-xs font-display font-bold"
+        {/* Active Classrooms — Big Art-First Poster Cards */}
+        <section aria-label="Aulas" className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+          {activeModules.map((mod) => {
+            const progress: ModuleProgressStat | null = mod.getProgress?.() ?? null;
+            const isPiano = mod.id === 'piano';
+            const isLastVisited = lastModule?.id === mod.id;
+            const starRatio =
+              progress && progress.starsTotal > 0 ? progress.starsEarned / progress.starsTotal : 0;
+
+            const playBtnGradient = isPiano
+              ? 'from-purple-500 via-violet-500 to-fuchsia-500 group-hover:from-purple-400 group-hover:to-fuchsia-400 border-purple-700 shadow-tactile-lila'
+              : 'from-pink-500 via-rose-500 to-amber-500 group-hover:from-pink-400 group-hover:to-amber-400 border-rose-700 shadow-tactile-pink';
+            const segmentFill = isPiano
+              ? 'from-purple-400 via-fuchsia-400 to-pink-400'
+              : 'from-pink-400 via-rose-400 to-amber-400';
+            const ringColor = isPiano ? '#c084fc' : '#fb7185';
+
+            return (
+              <button
+                key={mod.id}
+                type="button"
+                onClick={() => onSelectModule(mod.id)}
+                className={`group relative overflow-hidden text-left shadow-tactile-card rounded-[2rem] border-2 transition-all duration-300 hover:-translate-y-1.5 active:scale-[0.99] flex flex-col ${mod.accentBorder}`}
                 style={{
-                  backgroundColor: 'var(--surface-muted)',
-                  borderColor: 'var(--surface-border)',
-                  color: 'var(--text-secondary)'
+                  backgroundColor: 'var(--surface)',
+                  color: 'var(--text-primary)'
                 }}
               >
-                ✏️ {globalStats.drawingClasses}{' '}
-                {globalStats.drawingClasses === 1 ? 'clase de dibujo' : 'clases de dibujo'}
-              </span>
-            )}
-          </div>
+                {/* Full-Bleed Illustrated Cover */}
+                <div className="relative aspect-[16/10] w-full overflow-hidden">
+                  {mod.coverImage ? (
+                    <img
+                      src={mod.coverImage}
+                      alt={mod.title}
+                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                    />
+                  ) : (
+                    <div
+                      className={`w-full h-full bg-gradient-to-br ${mod.cardGradient} flex items-center justify-center text-6xl`}
+                    >
+                      {mod.emoji}
+                    </div>
+                  )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
-            {activeModules.map((mod) => {
-              const summary = mod.getSummary?.();
-              const isPiano = mod.id === 'piano';
-              const ctaGradient = isPiano
-                ? 'from-purple-500 via-violet-500 to-fuchsia-500 hover:from-purple-400 hover:to-fuchsia-400 border-purple-700 shadow-tactile-lila'
-                : 'from-pink-500 via-rose-500 to-amber-500 hover:from-pink-400 hover:to-amber-400 border-rose-700 shadow-tactile-pink';
-
-              return (
-                <button
-                  key={mod.id}
-                  type="button"
-                  onClick={() => onSelectModule(mod.id)}
-                  className={`group relative overflow-hidden text-left shadow-tactile-card rounded-3xl border-2 p-6 sm:p-7 transition-all duration-200 hover:-translate-y-1 active:scale-[0.99] flex flex-col justify-between min-h-[268px] ${mod.accentBorder}`}
-                  style={{
-                    backgroundColor: 'var(--surface)',
-                    color: 'var(--text-primary)'
-                  }}
-                >
-                  {/* Soft translucent pastel wash that works on both light and dark themes */}
+                  {/* Subtle bottom blend into footer */}
                   <div
                     aria-hidden="true"
-                    className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${mod.cardGradient} opacity-80 group-hover:opacity-100 transition-opacity`}
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent"
                   />
 
-                  <div className="relative z-10">
-                    <div className="flex items-start justify-between gap-3">
-                      <div
-                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl border-2 flex items-center justify-center text-4xl sm:text-5xl shadow-sm group-hover:scale-110 transition-transform duration-200"
-                        style={{
-                          backgroundColor: 'var(--surface-muted)',
-                          borderColor: 'var(--surface-border)'
-                        }}
-                      >
+                  {/* Subtle last-played visual sparkle */}
+                  {isLastVisited && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute top-3.5 left-3.5 w-9 h-9 rounded-full bg-[#140b29]/70 backdrop-blur-md border border-white/25 flex items-center justify-center shadow-lg"
+                    >
+                      <Sparkles className="w-4 h-4 text-amber-300" />
+                    </div>
+                  )}
+
+                  {/* Graphical Star Progress Ring (only when earned > 0) */}
+                  {progress && progress.starsEarned > 0 && (
+                    <div className="absolute top-3.5 right-3.5">
+                      <StarProgressRing
+                        ratio={starRatio}
+                        starsEarned={progress.starsEarned}
+                        strokeColor={ringColor}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Clean Minimal Footer: Title + Graphical Level Bars + Play Button */}
+                <div className="relative z-10 px-5 sm:px-6 py-4 flex items-center justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-2xl sm:text-3xl leading-none" aria-hidden="true">
                         {mod.emoji}
-                      </div>
-                      <div className="flex flex-col items-end gap-2">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-display font-bold uppercase tracking-wider ${mod.badgeClass}`}
-                        >
-                          {mod.category}
-                        </span>
-                        {summary && (
-                          <span
-                            className="px-3 py-1 rounded-full border text-xs font-display font-bold"
-                            style={{
-                              backgroundColor: 'var(--pill-bg)',
-                              borderColor: 'var(--pill-border)',
-                              color: 'var(--pill-text)'
-                            }}
-                          >
-                            {summary.value}
-                          </span>
-                        )}
-                      </div>
+                      </span>
+                      <h2 className="font-display font-bold text-2xl sm:text-3xl tracking-tight truncate">
+                        {mod.title}
+                      </h2>
                     </div>
 
-                    <div className="mt-5">
-                      <div className="flex items-baseline gap-2.5 flex-wrap">
-                        <h3 className="font-display font-bold text-2xl sm:text-3xl tracking-tight">
-                          {mod.title}
-                        </h3>
-                        <span
-                          className="text-sm font-bold"
-                          style={{ color: 'var(--text-secondary)' }}
-                        >
-                          {mod.subtitle}
-                        </span>
-                      </div>
-                      <p
-                        className="mt-2 text-sm sm:text-base font-semibold leading-relaxed"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        {mod.description}
-                      </p>
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {mod.highlights.map((chip) => (
-                        <span
-                          key={chip}
-                          className="px-2.5 py-1 rounded-full border text-xs font-bold"
-                          style={{
-                            backgroundColor: 'var(--surface-muted)',
-                            borderColor: 'var(--surface-border)',
-                            color: 'var(--text-primary)'
-                          }}
-                        >
-                          {chip}
-                        </span>
-                      ))}
-                    </div>
+                    {progress && progress.levelProgress.length > 0 && (
+                      <LevelSegmentsBar
+                        levels={progress.levelProgress}
+                        fillClass={segmentFill}
+                      />
+                    )}
                   </div>
 
-                  <div
-                    className="relative z-10 mt-6 pt-4 border-t flex items-center justify-between gap-3"
-                    style={{ borderColor: 'var(--surface-border)' }}
+                  <span
+                    aria-hidden="true"
+                    className={`btn-tactile w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br ${playBtnGradient} text-white flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110`}
                   >
-                    <span
-                      className="text-xs font-bold flex items-center gap-1"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      🐾 Suma ⭐ y 🐟
-                    </span>
-                    <span
-                      className={`btn-tactile inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-2xl bg-gradient-to-r ${ctaGradient} text-white font-display font-bold text-sm`}
-                    >
-                      <span>Entrar a {mod.title}</span>
-                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                    <Play className="w-6 h-6 fill-white translate-x-0.5" />
+                  </span>
+                </div>
+              </button>
+            );
+          })}
         </section>
 
-        {/* Upcoming Subjects Section */}
+        {/* Upcoming Visual Teaser Tiles — Art + Title + Lock Only */}
         {upcomingModules.length > 0 && (
-          <section aria-label="Próximas aulas" className="pt-1">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 px-1">
+          <section aria-label="Próximamente" className="space-y-3">
+            <div className="flex items-center gap-1.5 px-1">
+              <Sparkles className="w-4 h-4 text-purple-400" />
               <h2
-                className="font-display font-bold text-sm sm:text-base uppercase tracking-wider flex items-center gap-2"
-                style={{ color: 'var(--text-secondary)' }}
+                className="font-display font-bold text-xs uppercase tracking-widest"
+                style={{ color: 'var(--text-muted)' }}
               >
-                <Sparkles className="w-4 h-4 text-purple-400" />
-                Próximas aventuras
+                Próximamente
               </h2>
-              <span className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
-                ¡Se pueden sumar nuevas materias en cualquier momento!
-              </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-4 sm:gap-5">
               {upcomingModules.map((mod) => (
                 <div
                   key={mod.id}
-                  className={`shadow-tactile-card relative overflow-hidden rounded-3xl p-4 sm:p-5 border-2 flex items-center gap-4 opacity-90 ${mod.accentBorder}`}
-                  style={{
-                    backgroundColor: 'var(--surface)',
-                    color: 'var(--text-primary)'
-                  }}
+                  className="relative overflow-hidden rounded-3xl border-2 h-28 sm:h-36 flex items-end shadow-tactile-card select-none"
+                  style={{ borderColor: 'var(--surface-border)' }}
                 >
+                  {mod.coverImage ? (
+                    <img
+                      src={mod.coverImage}
+                      alt={mod.title}
+                      className="absolute inset-0 w-full h-full object-cover opacity-80 saturate-90"
+                    />
+                  ) : (
+                    <div
+                      className={`absolute inset-0 bg-gradient-to-br ${mod.cardGradient}`}
+                    />
+                  )}
                   <div
                     aria-hidden="true"
-                    className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${mod.cardGradient} opacity-60`}
+                    className="absolute inset-0 bg-gradient-to-t from-[#120924]/85 via-[#120924]/30 to-transparent"
                   />
-                  <div
-                    className="relative z-10 w-14 h-14 rounded-2xl border flex items-center justify-center text-3xl shrink-0"
-                    style={{
-                      backgroundColor: 'var(--surface-muted)',
-                      borderColor: 'var(--surface-border)'
-                    }}
+
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#120924]/65 backdrop-blur-md border border-white/20 flex items-center justify-center text-white/90"
                   >
-                    {mod.emoji}
-                  </div>
-                  <div className="relative z-10 min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-display font-bold text-lg">{mod.title}</h3>
-                      <span
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-display font-bold"
-                        style={{
-                          backgroundColor: 'var(--pill-bg)',
-                          borderColor: 'var(--pill-border)',
-                          color: 'var(--pill-text)'
-                        }}
-                      >
-                        <Lock className="w-3 h-3" />
-                        Próximamente
-                      </span>
-                    </div>
-                    <p
-                      className="text-xs sm:text-sm font-semibold mt-1 line-clamp-2"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      {mod.description}
-                    </p>
+                    <Lock className="w-3.5 h-3.5" />
+                  </span>
+
+                  <div className="relative z-10 px-4 py-3 flex items-center gap-2 text-white">
+                    <span className="text-xl leading-none" aria-hidden="true">
+                      {mod.emoji}
+                    </span>
+                    <h3 className="font-display font-bold text-base sm:text-xl tracking-tight drop-shadow">
+                      {mod.title}
+                    </h3>
                   </div>
                 </div>
               ))}
@@ -605,17 +583,12 @@ export function AcademyHub({ profile, onUpdateProfile, onSelectModule }: Academy
                 <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-purple-400 via-fuchsia-400 to-pink-400 flex items-center justify-center text-2xl shadow-tactile-lila border-2 border-white/70 shrink-0">
                   {draftAvatar}
                 </div>
-                <div>
-                  <h2
-                    id="academy-profile-modal-title"
-                    className="font-display text-lg sm:text-xl font-bold leading-tight"
-                  >
-                    Perfil de la Academia
-                  </h2>
-                  <p className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
-                    Personalizá tu nombre y tu emoji
-                  </p>
-                </div>
+                <h2
+                  id="academy-profile-modal-title"
+                  className="font-display text-lg sm:text-xl font-bold leading-tight"
+                >
+                  Tu Perfil
+                </h2>
               </div>
               <button
                 type="button"
@@ -662,7 +635,7 @@ export function AcademyHub({ profile, onUpdateProfile, onSelectModule }: Academy
                   className="text-xs font-display font-bold uppercase tracking-wider mb-2"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Elegí tu avatar
+                  Avatar
                 </div>
                 <div className="grid grid-cols-5 gap-2.5">
                   {AVATAR_OPTIONS.map((emoji) => {
