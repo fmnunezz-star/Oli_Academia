@@ -3,11 +3,15 @@ import {
   ArrowLeft,
   ArrowRight,
   Camera,
+  Check,
   CheckCircle2,
   Eye,
   EyeOff,
   FlipHorizontal2,
   Gift,
+  Highlighter,
+  History,
+  LayoutGrid,
   Lightbulb,
   Maximize2,
   Minimize2,
@@ -26,7 +30,7 @@ import {
 import { CatMascot } from '../../piano/components/CatMascot';
 import type { AccessoryId, CatId, CatMood } from '../../piano/types/music';
 import { compressPhotoFile } from '../storage';
-import type { DrawingLesson, PencilAction } from '../types';
+import type { DrawingLesson, DrawingStep, PencilAction } from '../types';
 import { DrawingStageSvg, parseViewBox } from './DrawingStageSvg';
 
 export interface LessonGuidePlayerProps {
@@ -80,6 +84,111 @@ const ACTION_BADGE: Record<
     className: 'bg-amber-400/20 border-amber-400/55'
   }
 };
+
+export type StepPhaseKey = 'guias' | 'boceto' | 'tinta' | 'color';
+
+export interface StepPhaseGroup {
+  key: StepPhaseKey;
+  number: number;
+  shortLabel: string;
+  fullLabel: string;
+  emoji: string;
+  startIndex: number;
+  endIndex: number;
+  stepIndices: number[];
+  activeTabClass: string;
+  progressGradient: string;
+  pillClass: string;
+}
+
+const PHASE_META: Record<
+  StepPhaseKey,
+  {
+    shortLabel: string;
+    fullLabel: string;
+    emoji: string;
+    activeTabClass: string;
+    progressGradient: string;
+    pillClass: string;
+  }
+> = {
+  guias: {
+    shortLabel: 'Guías',
+    fullLabel: 'Guías celestes',
+    emoji: '🩵',
+    activeTabClass: 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white border-sky-700 shadow-sm',
+    progressGradient: 'from-sky-400 to-cyan-400',
+    pillClass: 'bg-sky-500/15 border-sky-400/50'
+  },
+  boceto: {
+    shortLabel: 'Boceto',
+    fullLabel: 'Boceto lápiz',
+    emoji: '✏️',
+    activeTabClass:
+      'bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white border-pink-700 shadow-tactile-pink',
+    progressGradient: 'from-fuchsia-500 to-pink-500',
+    pillClass: 'bg-fuchsia-500/15 border-fuchsia-400/50'
+  },
+  tinta: {
+    shortLabel: 'Tinta',
+    fullLabel: 'Tinta y limpieza',
+    emoji: '🖋️',
+    activeTabClass:
+      'bg-gradient-to-r from-purple-500 to-violet-500 text-white border-purple-700 shadow-tactile-lila',
+    progressGradient: 'from-purple-500 to-violet-400',
+    pillClass: 'bg-purple-500/20 border-purple-400/55'
+  },
+  color: {
+    shortLabel: 'Color',
+    fullLabel: 'Color final',
+    emoji: '🎨',
+    activeTabClass:
+      'bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-white border-amber-600 shadow-sm',
+    progressGradient: 'from-amber-400 via-pink-400 to-purple-500',
+    pillClass: 'bg-amber-400/20 border-amber-400/55'
+  }
+};
+
+function actionToPhaseKey(action: PencilAction): StepPhaseKey {
+  switch (action) {
+    case 'suave':
+      return 'guias';
+    case 'normal':
+      return 'boceto';
+    case 'firme':
+    case 'goma':
+      return 'tinta';
+    case 'color':
+      return 'color';
+  }
+}
+
+export function buildStepPhases(steps: DrawingStep[]): StepPhaseGroup[] {
+  const groups: StepPhaseGroup[] = [];
+  for (let i = 0; i < steps.length; i++) {
+    const key = actionToPhaseKey(steps[i].action);
+    const prev = groups[groups.length - 1];
+    if (prev && prev.key === key) {
+      prev.endIndex = i;
+      prev.stepIndices.push(i);
+    } else {
+      const meta = PHASE_META[key];
+      groups.push({
+        key,
+        number: groups.length + 1,
+        ...meta,
+        startIndex: i,
+        endIndex: i,
+        stepIndices: [i]
+      });
+    }
+  }
+  return groups;
+}
+
+function formatStepRange(startIndex: number, endIndex: number): string {
+  return startIndex === endIndex ? `${startIndex + 1}` : `${startIndex + 1}–${endIndex + 1}`;
+}
 
 type ConfettiShape = 'paw' | 'star' | 'heart' | 'ribbon';
 
@@ -162,6 +271,10 @@ export function LessonGuidePlayer({
   const [stepIndex, setStepIndex] = useState(0);
   const [showGuides, setShowGuides] = useState(true);
   const [peekFinal, setPeekFinal] = useState(false);
+  const [highlightNew, setHighlightNew] = useState(true);
+  const [comparePrev, setComparePrev] = useState(false);
+  const [showAllThumbnails, setShowAllThumbnails] = useState(false);
+  const [viewedPhaseIdx, setViewedPhaseIdx] = useState(0);
   const [showTip, setShowTip] = useState(false);
   const [mirror, setMirror] = useState(initialMirror);
   const [wideSheet, setWideSheet] = useState(false);
@@ -184,6 +297,13 @@ export function LessonGuidePlayer({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    setStepIndex(0);
+    setPeekFinal(false);
+    setComparePrev(false);
+    setShowAllThumbnails(false);
+    setViewedPhaseIdx(0);
+    setShowTip(false);
+
     const rootEl = document.getElementById('root');
     if (rootEl) {
       if (typeof rootEl.scrollTo === 'function') {
@@ -224,15 +344,61 @@ export function LessonGuidePlayer({
     []
   );
 
+  const hasStepImages = Boolean(lesson.stepImages && lesson.stepImages.length > 0);
   const totalSteps = lesson.steps.length;
-  const currentStep = lesson.steps[stepIndex];
-  const isFirst = stepIndex === 0;
-  const isLast = stepIndex === totalSteps - 1;
+  const safeStepIndex = Math.max(0, Math.min(stepIndex, Math.max(0, totalSteps - 1)));
+  const currentStep = lesson.steps[safeStepIndex];
+  const isFirst = safeStepIndex === 0;
+  const isLast = safeStepIndex === totalSteps - 1;
   const actionMeta = ACTION_BADGE[currentStep.action];
   const previewPescaditos = 10 + selectedStars * 5;
   const [, , vbW, vbH] = useMemo(() => parseViewBox(lesson.viewBox), [lesson.viewBox]);
   const stageAspectRatio = `${vbW} / ${vbH}`;
   const stageAspectNum = (vbW / vbH).toFixed(4);
+
+  const phases = useMemo(() => buildStepPhases(lesson.steps), [lesson.steps]);
+  const usePhasedLayout = totalSteps > 12 && phases.length > 1;
+  const activePhaseIdx = useMemo(() => {
+    const idx = phases.findIndex(
+      (phase) => safeStepIndex >= phase.startIndex && safeStepIndex <= phase.endIndex
+    );
+    return idx >= 0 ? idx : 0;
+  }, [phases, safeStepIndex]);
+
+  // Snap the viewed phase tab back to the active step's phase whenever stepIndex changes
+  useEffect(() => {
+    setViewedPhaseIdx(activePhaseIdx);
+  }, [activePhaseIdx, safeStepIndex]);
+
+  const activePhase = phases[activePhaseIdx] ?? phases[0];
+  const safeViewedPhaseIdx = Math.min(viewedPhaseIdx, Math.max(0, phases.length - 1));
+  const viewedPhase = phases[safeViewedPhaseIdx] ?? activePhase;
+
+  const resolvedStepLegend = useMemo<[string, string, string]>(() => {
+    if (totalSteps <= 12) return stepLegend;
+    if (stepLegend.some((part) => part.includes(String(totalSteps)))) {
+      return stepLegend;
+    }
+    const guidePhase = phases.find((p) => p.key === 'guias');
+    const bocetoPhase = phases.find((p) => p.key === 'boceto');
+    const tintaPhase = phases.find((p) => p.key === 'tinta');
+    const colorPhase = phases.find((p) => p.key === 'color');
+
+    const part1 = guidePhase
+      ? `${formatStepRange(guidePhase.startIndex, guidePhase.endIndex)}. Guías`
+      : 'Guías celestes';
+    const midStart = bocetoPhase?.startIndex ?? tintaPhase?.startIndex;
+    const midEnd = tintaPhase?.endIndex ?? bocetoPhase?.endIndex;
+    const part2 =
+      midStart !== undefined && midEnd !== undefined
+        ? `${formatStepRange(midStart, midEnd)}. Boceto y tinta`
+        : 'Boceto y tinta';
+    const part3 = colorPhase
+      ? `${formatStepRange(colorPhase.startIndex, colorPhase.endIndex)}. Color`
+      : 'Color final';
+
+    return [part1, part2, part3];
+  }, [totalSteps, stepLegend, phases]);
 
   const catMood: CatMood = completedModalOpen
     ? 'celebrating'
@@ -260,31 +426,62 @@ export function LessonGuidePlayer({
     }, 2200);
   }, [enableFeedbackSounds]);
 
-  const goToStep = useCallback((idx: number) => {
-    setStepIndex(idx);
-    setShowTip(false);
-    setAnimKey((k) => k + 1);
+  const goToStep = useCallback(
+    (idx: number) => {
+      const clamped = Math.max(0, Math.min(idx, Math.max(0, totalSteps - 1)));
+      setStepIndex(clamped);
+      setComparePrev(false);
+      setPeekFinal(false);
+      setShowTip(false);
+      setAnimKey((k) => k + 1);
+    },
+    [totalSteps]
+  );
+
+  const handleToggleComparePrev = useCallback(() => {
+    setComparePrev((prev) => {
+      const next = !prev;
+      if (next) setPeekFinal(false);
+      return next;
+    });
+  }, []);
+
+  const handleTogglePeekFinal = useCallback(() => {
+    setPeekFinal((prev) => {
+      const next = !prev;
+      if (next) setComparePrev(false);
+      return next;
+    });
   }, []);
 
   const handleNext = useCallback(() => {
     if (!isLast) {
-      playStepSparkleFeedback(enableFeedbackSounds, stepIndex + 1);
-      goToStep(stepIndex + 1);
+      playStepSparkleFeedback(enableFeedbackSounds, safeStepIndex + 1);
+      goToStep(safeStepIndex + 1);
     } else {
       playCelebrationFanfareFeedback(selectedStars, enableFeedbackSounds);
       setCompletedModalOpen(true);
     }
-  }, [isLast, enableFeedbackSounds, stepIndex, goToStep, selectedStars]);
+  }, [isLast, enableFeedbackSounds, safeStepIndex, goToStep, selectedStars]);
 
   const handlePrev = useCallback(() => {
     if (!isFirst) {
-      goToStep(stepIndex - 1);
+      goToStep(safeStepIndex - 1);
     }
-  }, [isFirst, goToStep, stepIndex]);
+  }, [isFirst, goToStep, safeStepIndex]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (completedModalOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         handleNext();
@@ -445,33 +642,42 @@ export function LessonGuidePlayer({
       {/* Main Split Workspace (Visual-First, iPad Landscape Optimized) */}
       <main
         className={`flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 grid grid-cols-1 gap-4 items-start ${
-          wideSheet ? 'lg:grid-cols-1 max-w-4xl' : 'lg:grid-cols-[1.85fr_1fr]'
+          wideSheet ? 'lg:grid-cols-1 max-w-4xl' : 'lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]'
         }`}
       >
         {/* Left: Paper Desk */}
-        <section className="flex flex-col gap-3">
+        <section className="min-w-0 flex flex-col gap-3">
           <div className="surface-card relative rounded-3xl border-2 p-3 sm:p-4">
             {/* Compact Legend + Step Counter */}
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1">
-              {lesson.stepImages && lesson.stepImages.length > 0 ? (
+              {hasStepImages ? (
                 <div
                   className="flex items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs font-extrabold flex-wrap"
                   style={{ color: 'var(--text-secondary)' }}
                 >
+                  {highlightNew && (
+                    <span
+                      className="inline-flex items-center gap-1.5"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      <span className="w-3 h-3 rounded-full bg-gradient-to-r from-fuchsia-500 to-pink-500 ring-2 ring-pink-400/35 inline-block" />
+                      <span>Lo nuevo</span>
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-sky-400 inline-block" />
-                    <span>{stepLegend[0]}</span>
+                    <span>{resolvedStepLegend[0]}</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-slate-700 inline-block ring-1 ring-white/25" />
-                    <span>{stepLegend[1]}</span>
+                    <span>{resolvedStepLegend[1]}</span>
                   </span>
                   <span
                     className="inline-flex items-center gap-1.5"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     <span className="w-3 h-3 rounded-full bg-gradient-to-r from-pink-400 via-purple-400 to-amber-300 inline-block" />
-                    <span>{stepLegend[2]}</span>
+                    <span>{resolvedStepLegend[2]}</span>
                   </span>
                 </div>
               ) : (
@@ -505,7 +711,7 @@ export function LessonGuidePlayer({
                   color: 'var(--pill-text)'
                 }}
               >
-                Paso {stepIndex + 1} / {totalSteps}
+                Paso {safeStepIndex + 1} / {totalSteps}
               </span>
             </div>
 
@@ -521,67 +727,72 @@ export function LessonGuidePlayer({
               >
                 <DrawingStageSvg
                   lesson={lesson}
-                  currentStep={stepIndex}
+                  currentStep={safeStepIndex}
                   showGuides={showGuides}
                   peekFinal={peekFinal}
+                  highlightNew={highlightNew}
+                  comparePrev={comparePrev && safeStepIndex > 0}
                   mirror={mirror}
                   animKey={animKey}
                 />
               </div>
             </div>
 
-            {/* Illustrated Visual Step Strip (5x2 grid for 10-step lessons) */}
-            {lesson.stepImages && lesson.stepImages.length > 0 && (
-              <div
-                className={`mt-3 grid gap-1.5 sm:gap-2 ${
-                  lesson.stepImages.length >= 8 ? 'grid-cols-5' : 'grid-cols-4'
-                }`}
-              >
-                {lesson.stepImages.map((imgSrc, idx) => {
-                  const isActive = idx === stepIndex && !peekFinal;
-                  const isDone = idx < stepIndex;
-                  return (
-                    <button
-                      key={imgSrc}
-                      type="button"
-                      onClick={() => {
-                        setPeekFinal(false);
-                        goToStep(idx);
-                      }}
-                      className={`group relative aspect-[4/3] rounded-xl overflow-hidden border-2 bg-[#fffdf8] transition-all ${
-                        isActive
-                          ? 'border-pink-400 ring-2 ring-pink-400/50 scale-[1.03] shadow-md'
-                          : isDone
-                            ? 'border-emerald-400/60 opacity-90 hover:opacity-100'
-                            : 'border-white/15 opacity-75 hover:opacity-100'
-                      }`}
-                      title={`Paso ${idx + 1}: ${lesson.steps[idx]?.title ?? ''}`}
-                    >
-                      <img
-                        src={imgSrc}
-                        alt={`Paso ${idx + 1}`}
-                        className="w-full h-full object-cover"
-                      />
-                      <span
-                        className={`absolute top-1 left-1 w-5 h-5 rounded-full text-[10px] font-display font-bold flex items-center justify-center shadow ${
-                          isActive
-                            ? 'bg-gradient-to-r from-pink-500 to-purple-500 text-white'
-                            : isDone
-                              ? 'bg-emerald-500 text-white'
-                              : 'bg-[#1f1239]/80 text-white'
-                        }`}
-                      >
-                        {idx + 1}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Tactile Quick Sheet Controls */}
+            {/* Tactile Quick Sheet Controls (right below the drawing for instant iPad access) */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              {!(lesson.stepImages && lesson.stepImages.length > 0) ? (
+              {hasStepImages ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setHighlightNew((v) => !v)}
+                    aria-pressed={highlightNew}
+                    className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
+                      highlightNew
+                        ? 'bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white border-pink-700 shadow-tactile-pink'
+                        : 'hover:brightness-105'
+                    }`}
+                    style={
+                      highlightNew
+                        ? undefined
+                        : {
+                            backgroundColor: 'var(--surface-muted)',
+                            borderColor: 'var(--surface-border)',
+                            color: 'var(--text-secondary)'
+                          }
+                    }
+                    title="Resaltar en rosa lo nuevo que se suma en este paso"
+                  >
+                    <Highlighter className="w-4 h-4" />
+                    <span>Resaltar nuevo</span>
+                  </button>
+
+                  {safeStepIndex > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleToggleComparePrev}
+                      aria-pressed={comparePrev}
+                      className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
+                        comparePrev
+                          ? 'bg-sky-500 text-white border-sky-700 shadow-sm'
+                          : 'hover:brightness-105'
+                      }`}
+                      style={
+                        comparePrev
+                          ? undefined
+                          : {
+                              backgroundColor: 'var(--surface-muted)',
+                              borderColor: 'var(--surface-border)',
+                              color: 'var(--text-primary)'
+                            }
+                      }
+                      title="Comparar con el paso anterior para ver qué cambió"
+                    >
+                      <History className="w-4 h-4" />
+                      <span>{comparePrev ? `Viendo paso ${safeStepIndex}` : 'Comparar antes'}</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
                 <button
                   type="button"
                   onClick={() => setAnimKey((k) => k + 1)}
@@ -590,17 +801,10 @@ export function LessonGuidePlayer({
                   <RotateCcw className="w-4 h-4" />
                   <span>Repetir trazo</span>
                 </button>
-              ) : (
-                <span
-                  className="text-xs font-display font-bold px-1"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  ✨ Tocá cualquier paso arriba para comparar
-                </span>
               )}
 
               <div className="flex items-center gap-2">
-                {!(lesson.stepImages && lesson.stepImages.length > 0) && (
+                {!hasStepImages && (
                   <button
                     type="button"
                     onClick={() => setShowGuides((v) => !v)}
@@ -627,7 +831,8 @@ export function LessonGuidePlayer({
 
                 <button
                   type="button"
-                  onClick={() => setPeekFinal((v) => !v)}
+                  onClick={handleTogglePeekFinal}
+                  aria-pressed={peekFinal}
                   className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
                     peekFinal
                       ? 'bg-amber-400 text-amber-950 border-amber-600 shadow-sm'
@@ -648,41 +853,372 @@ export function LessonGuidePlayer({
                 </button>
               </div>
             </div>
+
+            {/* Illustrated Visual Step Strip (Phase-tabbed for > 12 steps, flat grid for <= 12 steps) */}
+            {hasStepImages && lesson.stepImages && (
+              <div
+                className="mt-3.5 pt-3 border-t"
+                style={{ borderColor: 'var(--surface-border)' }}
+              >
+                {usePhasedLayout && viewedPhase ? (
+                  <>
+                    {/* Phase Navigation Header + "Ver los 30" Toggle */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <span
+                        className="text-[11px] sm:text-xs font-display font-bold px-0.5"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {showAllThumbnails
+                          ? `Todos los ${totalSteps} pasos · Tocá cualquiera para saltar`
+                          : `${viewedPhase.emoji} Fase ${viewedPhase.number}: ${viewedPhase.fullLabel} (pasos ${formatStepRange(viewedPhase.startIndex, viewedPhase.endIndex)})`}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowAllThumbnails((v) => !v)}
+                        aria-pressed={showAllThumbnails}
+                        className={`btn-tactile inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-display font-bold transition-all ${
+                          showAllThumbnails
+                            ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white border-purple-700 shadow-sm'
+                            : 'hover:brightness-105'
+                        }`}
+                        style={
+                          showAllThumbnails
+                            ? undefined
+                            : {
+                                backgroundColor: 'var(--surface-muted)',
+                                borderColor: 'var(--surface-border)',
+                                color: 'var(--text-primary)'
+                              }
+                        }
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                        <span>{showAllThumbnails ? 'Ver por fases' : `Ver los ${totalSteps}`}</span>
+                      </button>
+                    </div>
+
+                    {/* 4 Tactile Phase Tabs */}
+                    <div
+                      className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-2.5"
+                      role="tablist"
+                      aria-label="Fases del paso a paso"
+                    >
+                      {phases.map((phase, pIdx) => {
+                        const isViewed = !showAllThumbnails && pIdx === safeViewedPhaseIdx;
+                        const isCompletedPhase = safeStepIndex > phase.endIndex;
+                        const isCurrentPhase = pIdx === activePhaseIdx;
+                        const stepsDoneInPhase = isCompletedPhase
+                          ? phase.stepIndices.length
+                          : isCurrentPhase
+                            ? safeStepIndex - phase.startIndex + 1
+                            : 0;
+                        const rangeText = formatStepRange(phase.startIndex, phase.endIndex);
+
+                        return (
+                          <button
+                            key={`${phase.key}-${phase.number}`}
+                            type="button"
+                            role="tab"
+                            aria-selected={isViewed}
+                            onClick={() => {
+                              setShowAllThumbnails(false);
+                              setViewedPhaseIdx(pIdx);
+                            }}
+                            className={`btn-tactile px-2.5 py-1.5 rounded-2xl border text-left transition-all flex flex-col gap-0.5 ${
+                              isViewed ? phase.activeTabClass : 'hover:brightness-105'
+                            }`}
+                            style={
+                              isViewed
+                                ? undefined
+                                : isCompletedPhase
+                                  ? {
+                                      backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                                      borderColor: 'rgba(16, 185, 129, 0.45)',
+                                      color: 'var(--text-primary)'
+                                    }
+                                  : isCurrentPhase
+                                    ? {
+                                        backgroundColor: 'var(--pill-bg)',
+                                        borderColor: 'var(--pill-border)',
+                                        color: 'var(--text-primary)'
+                                      }
+                                    : {
+                                        backgroundColor: 'var(--surface-muted)',
+                                        borderColor: 'var(--surface-border)',
+                                        color: 'var(--text-secondary)'
+                                      }
+                            }
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-display font-bold text-xs truncate">
+                                <span className="mr-1" aria-hidden="true">
+                                  {phase.emoji}
+                                </span>
+                                {phase.number}. {phase.shortLabel}
+                              </span>
+
+                              {isCompletedPhase ? (
+                                <span
+                                  className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                                    isViewed
+                                      ? 'bg-white/25 text-white'
+                                      : 'bg-emerald-500 text-white'
+                                  }`}
+                                  aria-label="Fase completada"
+                                >
+                                  <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                </span>
+                              ) : isCurrentPhase ? (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-display font-bold leading-none shrink-0 ${
+                                    isViewed ? 'bg-white/25 text-white' : ''
+                                  }`}
+                                  style={
+                                    isViewed
+                                      ? undefined
+                                      : {
+                                          backgroundColor: 'var(--surface)',
+                                          color: 'var(--accent-primary)'
+                                        }
+                                  }
+                                >
+                                  {stepsDoneInPhase}/{phase.stepIndices.length}
+                                </span>
+                              ) : null}
+                            </div>
+
+                            <span
+                              className={`text-[10px] font-bold leading-none ${
+                                isViewed ? 'text-white/85' : ''
+                              }`}
+                              style={isViewed ? undefined : { color: 'var(--text-muted)' }}
+                            >
+                              Pasos {rangeText}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Phase Thumbnails (6-10 cards) OR Expanded All-N Grid */}
+                  </>
+                ) : null}
+
+                <div
+                  className={`grid gap-1.5 sm:gap-2 ${
+                    usePhasedLayout
+                      ? showAllThumbnails
+                        ? 'grid-cols-3 sm:grid-cols-5 md:grid-cols-6'
+                        : viewedPhase && viewedPhase.stepIndices.length <= 6
+                          ? 'grid-cols-3 sm:grid-cols-6'
+                          : viewedPhase && viewedPhase.stepIndices.length === 8
+                            ? 'grid-cols-4'
+                            : 'grid-cols-3 sm:grid-cols-5'
+                      : lesson.stepImages.length >= 8
+                        ? 'grid-cols-5'
+                        : 'grid-cols-4'
+                  }`}
+                >
+                  {(usePhasedLayout && viewedPhase && !showAllThumbnails
+                    ? viewedPhase.stepIndices
+                    : lesson.stepImages.map((_, idx) => idx)
+                  ).map((idx) => {
+                    const imgSrc = lesson.stepImages?.[idx];
+                    if (!imgSrc) return null;
+                    const isActive = idx === safeStepIndex && !peekFinal && !comparePrev;
+                    const isComparingThis = comparePrev && idx === safeStepIndex - 1;
+                    const isDone = idx < safeStepIndex;
+
+                    return (
+                      <button
+                        key={`${imgSrc}-${idx}`}
+                        type="button"
+                        onClick={() => goToStep(idx)}
+                        className={`group relative aspect-[4/3] rounded-xl overflow-hidden border-2 bg-[#fffdf8] transition-all ${
+                          isActive
+                            ? 'border-pink-400 ring-2 ring-pink-400/50 scale-[1.03] shadow-md'
+                            : isComparingThis
+                              ? 'border-sky-400 ring-2 ring-sky-400/50 scale-[1.02] shadow-md'
+                              : isDone
+                                ? 'border-emerald-400/60 opacity-90 hover:opacity-100'
+                                : 'opacity-80 hover:opacity-100'
+                        }`}
+                        style={
+                          isActive || isComparingThis || isDone
+                            ? undefined
+                            : { borderColor: 'var(--surface-border)' }
+                        }
+                        title={`Paso ${idx + 1}: ${lesson.steps[idx]?.title ?? ''}`}
+                      >
+                        <img
+                          src={imgSrc}
+                          alt={`Paso ${idx + 1}`}
+                          loading={showAllThumbnails ? 'lazy' : undefined}
+                          className="w-full h-full object-cover"
+                        />
+                        <span
+                          className={`absolute top-1 left-1 min-w-[20px] h-5 px-1 rounded-full text-[10px] font-display font-bold flex items-center justify-center shadow ${
+                            isActive
+                              ? 'bg-gradient-to-r from-pink-500 to-purple-500 text-white'
+                              : isComparingThis
+                                ? 'bg-sky-500 text-white'
+                                : isDone
+                                  ? 'bg-emerald-500 text-white'
+                                  : 'bg-[#1f1239]/80 text-white'
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
         {/* Right: Clean, Minimal Step Panel */}
-        <section className="surface-card rounded-3xl border-2 p-4 sm:p-5 flex flex-col gap-4">
-          {/* Clickable Step Progress Bar */}
-          <div className="flex items-center gap-1">
-            {lesson.steps.map((st, idx) => {
-              const done = idx < stepIndex;
-              const active = idx === stepIndex;
-              return (
-                <button
-                  key={`${st.title}-${idx}`}
-                  type="button"
-                  onClick={() => goToStep(idx)}
-                  className={`h-2.5 flex-1 rounded-full transition-all ${
-                    active
-                      ? 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 scale-y-125 shadow-sm'
-                      : done
-                        ? 'bg-emerald-400 hover:bg-emerald-300'
-                        : 'hover:opacity-80'
-                  }`}
-                  style={
-                    active || done
-                      ? undefined
-                      : {
+        <section className="min-w-0 surface-card rounded-3xl border-2 p-4 sm:p-5 flex flex-col gap-4">
+          {/* Phase Pill + Step Counter + Adaptive Progress Bar */}
+          <div className="space-y-2">
+            {activePhase && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-display font-bold ${activePhase.pillClass}`}
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  <span aria-hidden="true">{activePhase.emoji}</span>
+                  <span>
+                    Fase {activePhase.number} · {activePhase.fullLabel}
+                  </span>
+                </span>
+
+                <span
+                  className="text-xs font-display font-bold"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  Paso {safeStepIndex + 1} de {totalSteps}
+                </span>
+              </div>
+            )}
+
+            {usePhasedLayout && activePhase ? (
+              <div className="space-y-2">
+                {/* 4 Clickable Phase Progress Segments (weighted by phase step count) */}
+                <div className="flex items-center gap-1.5" aria-label="Progreso por fases">
+                  {phases.map((phase, pIdx) => {
+                    const isCompletedPhase = safeStepIndex > phase.endIndex;
+                    const isCurrentPhase = pIdx === activePhaseIdx;
+                    const fillPct = isCompletedPhase
+                      ? 100
+                      : isCurrentPhase
+                        ? Math.round(
+                            ((safeStepIndex - phase.startIndex + 1) / phase.stepIndices.length) *
+                              100
+                          )
+                        : 0;
+
+                    return (
+                      <button
+                        key={`prog-${phase.key}-${phase.number}`}
+                        type="button"
+                        onClick={() => goToStep(phase.startIndex)}
+                        style={{
+                          flexGrow: phase.stepIndices.length,
                           backgroundColor: 'var(--surface-muted)',
-                          border: '1px solid var(--surface-border)'
+                          borderColor: isCurrentPhase
+                            ? 'var(--accent-primary)'
+                            : 'var(--surface-border)'
+                        }}
+                        className="relative h-3 flex-1 rounded-full overflow-hidden border transition-all hover:brightness-110"
+                        title={`Fase ${phase.number}: ${phase.fullLabel} (pasos ${formatStepRange(phase.startIndex, phase.endIndex)})`}
+                        aria-label={`Ir a Fase ${phase.number}: ${phase.fullLabel}`}
+                      >
+                        {fillPct > 0 && (
+                          <span
+                            className={`block h-full rounded-full transition-all duration-300 ${
+                              isCompletedPhase
+                                ? 'bg-emerald-400'
+                                : `bg-gradient-to-r ${phase.progressGradient}`
+                            }`}
+                            style={{ width: `${fillPct}%` }}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Clickable Step Dots for the Active Phase Only (6-10 roomy buttons, never 30 tiny slivers) */}
+                <div
+                  className="flex items-center gap-1"
+                  aria-label={`Pasos de la fase ${activePhase.shortLabel}`}
+                >
+                  {activePhase.stepIndices.map((idx) => {
+                    const st = lesson.steps[idx];
+                    const done = idx < safeStepIndex;
+                    const active = idx === safeStepIndex;
+                    return (
+                      <button
+                        key={`phase-dot-${idx}`}
+                        type="button"
+                        onClick={() => goToStep(idx)}
+                        className={`h-2 flex-1 rounded-full transition-all ${
+                          active
+                            ? `bg-gradient-to-r ${activePhase.progressGradient} scale-y-125 shadow-sm`
+                            : done
+                              ? 'bg-emerald-400 hover:bg-emerald-300'
+                              : 'hover:opacity-80'
+                        }`}
+                        style={
+                          active || done
+                            ? undefined
+                            : {
+                                backgroundColor: 'var(--surface-muted)',
+                                border: '1px solid var(--surface-border)'
+                              }
                         }
-                  }
-                  title={`Paso ${idx + 1}: ${st.title}`}
-                  aria-label={`Paso ${idx + 1}`}
-                />
-              );
-            })}
+                        title={`Paso ${idx + 1}: ${st?.title ?? ''}`}
+                        aria-label={`Paso ${idx + 1}`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              /* Classic Clickable Step Progress Bar (for <= 12 steps) */
+              <div className="flex items-center gap-1">
+                {lesson.steps.map((st, idx) => {
+                  const done = idx < safeStepIndex;
+                  const active = idx === safeStepIndex;
+                  return (
+                    <button
+                      key={`${st.title}-${idx}`}
+                      type="button"
+                      onClick={() => goToStep(idx)}
+                      className={`h-2.5 flex-1 rounded-full transition-all ${
+                        active
+                          ? 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-pink-500 scale-y-125 shadow-sm'
+                          : done
+                            ? 'bg-emerald-400 hover:bg-emerald-300'
+                            : 'hover:opacity-80'
+                      }`}
+                      style={
+                        active || done
+                          ? undefined
+                          : {
+                              backgroundColor: 'var(--surface-muted)',
+                              border: '1px solid var(--surface-border)'
+                            }
+                      }
+                      title={`Paso ${idx + 1}: ${st.title}`}
+                      aria-label={`Paso ${idx + 1}`}
+                    />
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Compact Kitten + Pencil Badge Row */}
@@ -740,13 +1276,13 @@ export function LessonGuidePlayer({
             </div>
           </div>
 
-          {/* Crisp Step Title & Short 1-Line Instruction */}
+          {/* Crisp Step Title & Short Instruction */}
           <div>
             <h2
               className="font-display text-xl sm:text-2xl font-bold leading-snug"
               style={{ color: 'var(--text-primary)' }}
             >
-              {stepIndex + 1}. {currentStep.title}
+              {safeStepIndex + 1}. {currentStep.title}
             </h2>
 
             <p
@@ -755,6 +1291,40 @@ export function LessonGuidePlayer({
             >
               {currentStep.instruction}
             </p>
+
+            {/* Subtle Visual Clarity Cue ("qué cambia en este paso") */}
+            {hasStepImages && safeStepIndex > 0 && !peekFinal && (comparePrev || highlightNew) && (
+              <div
+                className={`mt-2.5 rounded-xl border px-3 py-1.5 flex items-center gap-2 text-xs font-bold ${
+                  comparePrev
+                    ? 'bg-sky-500/15 border-sky-400/45'
+                    : currentStep.action === 'goma'
+                      ? 'bg-emerald-500/15 border-emerald-400/40'
+                      : 'bg-fuchsia-500/15 border-pink-400/40'
+                }`}
+                style={{ color: 'var(--text-primary)' }}
+              >
+                <span
+                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                    comparePrev
+                      ? 'bg-sky-400'
+                      : currentStep.action === 'goma'
+                        ? 'bg-emerald-400'
+                        : 'bg-gradient-to-r from-fuchsia-500 to-pink-500'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="leading-snug">
+                  {comparePrev
+                    ? `Comparando con el paso ${safeStepIndex}. Tocá "Viendo paso ${safeStepIndex}" para volver.`
+                    : currentStep.action === 'color'
+                      ? 'El borde brillante marca la zona nueva para pintar ahora.'
+                      : currentStep.action === 'goma'
+                        ? 'En verde suave ves las líneas guía que se limpian.'
+                        : 'En rosa brillante ves el trazo nuevo para copiar ahora.'}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Optional Collapsible Tip (hidden by default to avoid clutter) */}

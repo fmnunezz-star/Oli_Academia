@@ -1,5 +1,5 @@
-import React, { useId } from 'react';
-import type { DrawingAnnotation, DrawingLesson, DrawingStroke } from '../types';
+import React, { useEffect, useId, useState } from 'react';
+import type { DrawingAnnotation, DrawingLesson, DrawingStroke, PencilAction } from '../types';
 
 export interface DrawingStageSvgProps {
   lesson: DrawingLesson;
@@ -7,12 +7,393 @@ export interface DrawingStageSvgProps {
   currentStep: number;
   showGuides?: boolean;
   peekFinal?: boolean;
+  /** Highlight newly added strokes or colored areas vs. step N-1 (default: true) */
+  highlightNew?: boolean;
+  /** Temporarily show step N-1 so Oli can compare before vs. after */
+  comparePrev?: boolean;
   mirror?: boolean;
   /** Incrementing key to replay the active step's stroke draw animation */
   animKey?: number;
   /** Compact static thumbnail mode for lesson cards */
   preview?: boolean;
   className?: string;
+}
+
+export type DiffHighlightMode = 'stroke' | 'color' | 'goma';
+
+export interface StepDiffResult {
+  pixels: Uint8ClampedArray;
+  mode: DiffHighlightMode;
+  changedCount: number;
+}
+
+interface CachedDiffOverlay {
+  dataUrl: string;
+  mode: DiffHighlightMode;
+}
+
+const MAX_DIFF_CACHE_ENTRIES = 40;
+const DIFF_WORK_MAX_WIDTH = 560;
+const diffOverlayCache = new Map<string, CachedDiffOverlay | null>();
+const preloadedImageUrls = new Set<string>();
+
+function preloadStepImage(url?: string): void {
+  if (!url || typeof window === 'undefined' || typeof Image === 'undefined') return;
+  if (preloadedImageUrls.has(url)) return;
+  preloadedImageUrls.add(url);
+  try {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+  } catch {
+    // Ignore preload failures in restricted/headless environments
+  }
+}
+
+function loadImageSafe(src: string): Promise<HTMLImageElement | null> {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (img: HTMLImageElement | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(img);
+    };
+
+    try {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => finish(img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null);
+      img.onerror = () => finish(null);
+      img.src = src;
+      if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+        finish(img);
+      }
+    } catch {
+      finish(null);
+    }
+  });
+}
+
+/** Fast O(W*H) separable box blur used for silky stroke halos and smooth color contours. */
+function boxBlurFloat(
+  src: Float32Array,
+  w: number,
+  h: number,
+  radius: number
+): Float32Array {
+  const tmp = new Float32Array(w * h);
+  const dst = new Float32Array(w * h);
+  const windowSize = radius * 2 + 1;
+
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let sum = 0;
+    for (let kx = -radius; kx <= radius; kx++) {
+      const cx = kx < 0 ? 0 : kx >= w ? w - 1 : kx;
+      sum += src[row + cx];
+    }
+    for (let x = 0; x < w; x++) {
+      tmp[row + x] = sum / windowSize;
+      const removeX = x - radius;
+      const addX = x + radius + 1;
+      sum -= src[row + (removeX < 0 ? 0 : removeX)];
+      sum += src[row + (addX >= w ? w - 1 : addX)];
+    }
+  }
+
+  for (let x = 0; x < w; x++) {
+    let sum = 0;
+    for (let ky = -radius; ky <= radius; ky++) {
+      const cy = ky < 0 ? 0 : ky >= h ? h - 1 : ky;
+      sum += tmp[cy * w + x];
+    }
+    for (let y = 0; y < h; y++) {
+      dst[y * w + x] = sum / windowSize;
+      const removeY = y - radius;
+      const addY = y + radius + 1;
+      sum -= tmp[(removeY < 0 ? 0 : removeY) * w + x];
+      sum += tmp[(addY >= h ? h - 1 : addY) * w + x];
+    }
+  }
+
+  return dst;
+}
+
+/**
+ * Computes a pixel-accurate visual highlight overlay comparing step N against step N-1:
+ * - Guide / sketch / ink steps: tints newly darkened strokes vibrant magenta-pink with soft halo.
+ * - Coloring steps (or large fills): draws a silky magenta-violet glowing contour around newly
+ *   colored zones without hiding the real colors inside.
+ * - Eraser (`goma`) steps: highlights erased guide traces in gentle mint and any new ink in pink.
+ */
+export function computeStepDiffPixels(
+  prevData: Uint8ClampedArray,
+  currData: Uint8ClampedArray,
+  width: number,
+  height: number,
+  action: PencilAction
+): StepDiffResult {
+  const pixelCount = width * height;
+  const out = new Uint8ClampedArray(pixelCount * 4);
+
+  let colorCandidateCount = 0;
+  for (let i = 0; i < pixelCount; i++) {
+    const p = i * 4;
+    const r1 = prevData[p];
+    const g1 = prevData[p + 1];
+    const b1 = prevData[p + 2];
+    const r2 = currData[p];
+    const g2 = currData[p + 1];
+    const b2 = currData[p + 2];
+
+    const dr = r1 - r2;
+    const dg = g1 - g2;
+    const db = b1 - b2;
+    const maxDiff = Math.max(Math.abs(dr), Math.abs(dg), Math.abs(db));
+    if (maxDiff <= 16) continue;
+
+    const dlum = 0.299 * dr + 0.587 * dg + 0.114 * db;
+    const maxDrop = Math.max(0, dr, dg, db);
+    if (dlum > 6 || maxDrop > 16) {
+      colorCandidateCount++;
+    }
+  }
+
+  const colorRatio = colorCandidateCount / Math.max(1, pixelCount);
+  const mode: DiffHighlightMode =
+    action === 'color' || (action !== 'goma' && colorRatio > 0.065)
+      ? 'color'
+      : action === 'goma'
+        ? 'goma'
+        : 'stroke';
+
+  let changedCount = 0;
+
+  if (mode === 'color') {
+    const rawMask = new Float32Array(pixelCount);
+    for (let i = 0; i < pixelCount; i++) {
+      const p = i * 4;
+      const dr = prevData[p] - currData[p];
+      const dg = prevData[p + 1] - currData[p + 1];
+      const db = prevData[p + 2] - currData[p + 2];
+      const maxDiff = Math.max(Math.abs(dr), Math.abs(dg), Math.abs(db));
+      if (maxDiff <= 16) continue;
+      const dlum = 0.299 * dr + 0.587 * dg + 0.114 * db;
+      const maxDrop = Math.max(0, dr, dg, db);
+      if (dlum > 6 || maxDrop > 16) {
+        rawMask[i] = 1;
+      }
+    }
+
+    // Remove isolated 1-2px specks while preserving thin gold trims & sparkles
+    const closed = boxBlurFloat(rawMask, width, height, 1);
+    const clean = new Float32Array(pixelCount);
+    for (let i = 0; i < pixelCount; i++) {
+      if (closed[i] > 0.28) {
+        clean[i] = 1;
+        changedCount++;
+      }
+    }
+
+    if (changedCount < 12) {
+      return { pixels: out, mode, changedCount: 0 };
+    }
+
+    // Smooth parabolic contour peaking along the perimeter of newly colored zones
+    const blurred = boxBlurFloat(clean, width, height, 3);
+    for (let i = 0; i < pixelCount; i++) {
+      const b = blurred[i];
+      const edgeRaw = Math.min(1, Math.max(0, 4 * b * (1 - b)));
+      const edge = edgeRaw > 0 ? Math.pow(edgeRaw, 0.85) : 0;
+      const alpha = Math.min(1, edge * 0.72 + clean[i] * 0.045);
+      if (alpha <= 0.02) continue;
+
+      const p = i * 4;
+      out[p] = Math.round(217 + 19 * edge);
+      out[p + 1] = Math.round(70 - 10 * edge);
+      out[p + 2] = Math.round(239 - 65 * edge);
+      out[p + 3] = Math.round(alpha * 255);
+    }
+
+    return { pixels: out, mode, changedCount };
+  }
+
+  if (mode === 'goma') {
+    const erasedStrength = new Float32Array(pixelCount);
+    const strokeStrength = new Float32Array(pixelCount);
+
+    for (let i = 0; i < pixelCount; i++) {
+      const p = i * 4;
+      const dr = prevData[p] - currData[p];
+      const dg = prevData[p + 1] - currData[p + 1];
+      const db = prevData[p + 2] - currData[p + 2];
+      const dlum = 0.299 * dr + 0.587 * dg + 0.114 * db;
+      const maxDrop = Math.max(0, dr, dg, db);
+      const maxRise = Math.max(0, -dr, -dg, -db);
+
+      if (dlum > 18 || (maxDrop > 28 && dlum > 8)) {
+        const score = Math.max(dlum, maxDrop * 0.75);
+        const norm = Math.min(1, Math.max(0, (score - 14) / 68));
+        strokeStrength[i] = Math.pow(norm, 0.65);
+        changedCount++;
+      } else if (-dlum > 16 || (maxRise > 24 && -dlum > 6)) {
+        const score = Math.max(-dlum, maxRise * 0.75);
+        const norm = Math.min(1, Math.max(0, (score - 12) / 60));
+        erasedStrength[i] = Math.pow(norm, 0.7);
+        changedCount++;
+      }
+    }
+
+    if (changedCount < 12) {
+      return { pixels: out, mode, changedCount: 0 };
+    }
+
+    const erasedHalo = boxBlurFloat(erasedStrength, width, height, 2);
+    const strokeHalo = boxBlurFloat(strokeStrength, width, height, 2);
+
+    for (let i = 0; i < pixelCount; i++) {
+      const sAlpha = Math.min(1, Math.max(strokeStrength[i] * 0.94, strokeHalo[i] * 0.5));
+      const eAlpha = Math.min(1, Math.max(erasedStrength[i] * 0.62, erasedHalo[i] * 0.36));
+
+      if (sAlpha <= 0.02 && eAlpha <= 0.02) continue;
+
+      const p = i * 4;
+      if (sAlpha >= eAlpha) {
+        const core = strokeStrength[i] > 0.25;
+        out[p] = core ? 236 : 244;
+        out[p + 1] = core ? 58 : 114;
+        out[p + 2] = core ? 148 : 182;
+        out[p + 3] = Math.round(sAlpha * 255);
+      } else {
+        out[p] = 16;
+        out[p + 1] = 185;
+        out[p + 2] = 129;
+        out[p + 3] = Math.round(eAlpha * 255);
+      }
+    }
+
+    return { pixels: out, mode, changedCount };
+  }
+
+  // Stroke mode (guide / sketch / ink): highlight newly darkened lines in vibrant magenta-pink
+  const strength = new Float32Array(pixelCount);
+  for (let i = 0; i < pixelCount; i++) {
+    const p = i * 4;
+    const dr = prevData[p] - currData[p];
+    const dg = prevData[p + 1] - currData[p + 1];
+    const db = prevData[p + 2] - currData[p + 2];
+    const dlum = 0.299 * dr + 0.587 * dg + 0.114 * db;
+    const maxDrop = Math.max(0, dr, dg, db);
+
+    if (dlum > 16 || (maxDrop > 26 && dlum > 7)) {
+      const strokeScore = Math.max(dlum, maxDrop * 0.75);
+      const norm = Math.min(1, Math.max(0, (strokeScore - 13) / 68));
+      strength[i] = Math.pow(norm, 0.65);
+      changedCount++;
+    }
+  }
+
+  if (changedCount < 12) {
+    return { pixels: out, mode, changedCount: 0 };
+  }
+
+  const halo = boxBlurFloat(strength, width, height, 2);
+  for (let i = 0; i < pixelCount; i++) {
+    const s = strength[i];
+    const alpha = Math.min(1, Math.max(s * 0.94, halo[i] * 0.52));
+    if (alpha <= 0.02) continue;
+
+    const p = i * 4;
+    const isCore = s > 0.25;
+    out[p] = isCore ? 236 : 244;
+    out[p + 1] = isCore ? 58 : 114;
+    out[p + 2] = isCore ? 148 : 182;
+    out[p + 3] = Math.round(alpha * 255);
+  }
+
+  return { pixels: out, mode, changedCount };
+}
+
+function setCachedDiff(key: string, value: CachedDiffOverlay | null): void {
+  if (diffOverlayCache.has(key)) {
+    diffOverlayCache.delete(key);
+  } else if (diffOverlayCache.size >= MAX_DIFF_CACHE_ENTRIES) {
+    const oldestKey = diffOverlayCache.keys().next().value;
+    if (oldestKey !== undefined) diffOverlayCache.delete(oldestKey);
+  }
+  diffOverlayCache.set(key, value);
+}
+
+async function computeStepDiffDataUrl(
+  prevSrc: string,
+  currSrc: string,
+  action: PencilAction,
+  isCancelled?: () => boolean
+): Promise<CachedDiffOverlay | null> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return null;
+  }
+
+  const cacheKey = `${prevSrc}|${currSrc}|${action}`;
+  if (diffOverlayCache.has(cacheKey)) {
+    return diffOverlayCache.get(cacheKey) ?? null;
+  }
+
+  let scratchCanvas: HTMLCanvasElement | null = null;
+  try {
+    const [prevImg, currImg] = await Promise.all([loadImageSafe(prevSrc), loadImageSafe(currSrc)]);
+    if (isCancelled?.() || !prevImg || !currImg) return null;
+
+    const natW = currImg.naturalWidth || 880;
+    const natH = currImg.naturalHeight || 660;
+    const scale = Math.min(1, DIFF_WORK_MAX_WIDTH / natW);
+    const workW = Math.max(1, Math.round(natW * scale));
+    const workH = Math.max(1, Math.round(natH * scale));
+
+    // Reuse one offscreen canvas and zero its dimensions in finally so iPad Safari reclaims memory promptly
+    scratchCanvas = document.createElement('canvas');
+    scratchCanvas.width = workW;
+    scratchCanvas.height = workH;
+    const ctx = scratchCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+
+    ctx.drawImage(prevImg, 0, 0, workW, workH);
+    const prevData = ctx.getImageData(0, 0, workW, workH).data;
+
+    if (isCancelled?.()) return null;
+
+    ctx.clearRect(0, 0, workW, workH);
+    ctx.drawImage(currImg, 0, 0, workW, workH);
+    const currData = ctx.getImageData(0, 0, workW, workH).data;
+
+    const diff = computeStepDiffPixels(prevData, currData, workW, workH, action);
+    if (diff.changedCount < 12) {
+      setCachedDiff(cacheKey, null);
+      return null;
+    }
+
+    if (isCancelled?.()) return null;
+
+    const outImgData = ctx.createImageData(workW, workH);
+    outImgData.data.set(diff.pixels);
+    ctx.putImageData(outImgData, 0, 0);
+
+    const dataUrl = scratchCanvas.toDataURL('image/png');
+    const result: CachedDiffOverlay = { dataUrl, mode: diff.mode };
+    setCachedDiff(cacheKey, result);
+    return result;
+  } catch {
+    // Gracefully fall back to base image on jsdom / tainted canvas / decode failure
+    return null;
+  } finally {
+    if (scratchCanvas) {
+      scratchCanvas.width = 0;
+      scratchCanvas.height = 0;
+    }
+  }
 }
 
 export function parseViewBox(viewBox?: string): [number, number, number, number] {
@@ -91,11 +472,154 @@ function resolveAnnotationAnchor(
   return lx < tx ? 'end' : 'start';
 }
 
+interface IllustratedStepStageProps {
+  lesson: DrawingLesson;
+  stepImages: string[];
+  activeStep: number;
+  peekFinal: boolean;
+  highlightNew: boolean;
+  comparePrev: boolean;
+  mirror: boolean;
+  preview: boolean;
+  className: string;
+}
+
+function IllustratedStepStage({
+  lesson,
+  stepImages,
+  activeStep,
+  peekFinal,
+  highlightNew,
+  comparePrev,
+  mirror,
+  preview,
+  className
+}: IllustratedStepStageProps) {
+  const safeIdx = Math.max(0, Math.min(activeStep, stepImages.length - 1));
+  const finalSrc = lesson.coverImage ?? stepImages[stepImages.length - 1];
+  const isComparingPrev = !preview && !peekFinal && comparePrev && safeIdx > 0;
+  const displayIdx = isComparingPrev ? safeIdx - 1 : safeIdx;
+  const currentSrc = preview ? finalSrc : peekFinal ? finalSrc : stepImages[displayIdx];
+
+  const prevSrc = safeIdx > 0 ? stepImages[safeIdx - 1] : null;
+  const currStepSrc = stepImages[safeIdx];
+  const stepAction: PencilAction = lesson.steps[safeIdx]?.action ?? 'normal';
+  const shouldComputeHighlight =
+    !preview && !peekFinal && !isComparingPrev && highlightNew && safeIdx > 0 && Boolean(prevSrc);
+  const diffKey = shouldComputeHighlight && prevSrc ? `${prevSrc}|${currStepSrc}|${stepAction}` : null;
+
+  const [overlayState, setOverlayState] = useState<{
+    key: string;
+    dataUrl: string;
+    mode: DiffHighlightMode;
+  } | null>(() => {
+    if (!diffKey) return null;
+    const cached = diffOverlayCache.get(diffKey);
+    return cached ? { key: diffKey, dataUrl: cached.dataUrl, mode: cached.mode } : null;
+  });
+
+  // Preload adjacent steps & final image in background for instant zero-flicker 30-step transitions
+  useEffect(() => {
+    if (preview) return;
+    preloadStepImage(stepImages[safeIdx + 1]);
+    preloadStepImage(stepImages[safeIdx + 2]);
+    preloadStepImage(stepImages[safeIdx - 1]);
+    preloadStepImage(finalSrc);
+  }, [preview, stepImages, safeIdx, finalSrc]);
+
+  // Compute exact pixel diff highlight overlay against step N-1
+  useEffect(() => {
+    if (!diffKey || !prevSrc) {
+      return;
+    }
+
+    const cached = diffOverlayCache.get(diffKey);
+    if (cached !== undefined) {
+      setOverlayState(cached ? { key: diffKey, dataUrl: cached.dataUrl, mode: cached.mode } : null);
+      return;
+    }
+
+    let cancelled = false;
+    computeStepDiffDataUrl(prevSrc, currStepSrc, stepAction, () => cancelled).then((result) => {
+      if (cancelled) return;
+      if (result) {
+        setOverlayState({ key: diffKey, dataUrl: result.dataUrl, mode: result.mode });
+      } else {
+        setOverlayState(null);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [diffKey, prevSrc, currStepSrc, stepAction]);
+
+  const activeOverlay = diffKey && overlayState?.key === diffKey ? overlayState : null;
+
+  return (
+    <div
+      className={`relative w-full h-full overflow-hidden bg-[#fffaf2] select-none ${className}`}
+      role="img"
+      aria-label={`Guía de dibujo: ${lesson.title}`}
+    >
+      <div
+        className="relative w-full h-full"
+        style={{
+          transform: mirror && !preview ? 'scaleX(-1)' : undefined
+        }}
+      >
+        <img
+          key={lesson.id}
+          src={currentSrc}
+          alt={
+            preview
+              ? lesson.title
+              : isComparingPrev
+                ? `${lesson.title} — Comparando Paso ${safeIdx}: ${lesson.steps[safeIdx - 1]?.title ?? ''}`
+                : `${lesson.title} — Paso ${safeIdx + 1}: ${lesson.steps[safeIdx]?.title ?? ''}`
+          }
+          draggable={false}
+          className="w-full h-full object-cover"
+        />
+
+        {activeOverlay && (
+          <img
+            key={activeOverlay.key}
+            src={activeOverlay.dataUrl}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className={`pointer-events-none absolute inset-0 w-full h-full object-cover ${
+              activeOverlay.mode === 'color'
+                ? 'animate-pulse motion-reduce:animate-none'
+                : 'animate-fade-soft'
+            }`}
+          />
+        )}
+      </div>
+
+      {!preview && peekFinal && safeIdx < stepImages.length - 1 && (
+        <div className="pointer-events-none absolute top-3 left-3 px-3 py-1 rounded-full bg-[#2a174a]/85 backdrop-blur-md border border-amber-300/45 text-amber-200 font-display font-bold text-xs shadow-md">
+          ✨ Resultado final
+        </div>
+      )}
+
+      {isComparingPrev && (
+        <div className="pointer-events-none absolute top-3 left-3 px-3 py-1 rounded-full bg-[#152544]/88 backdrop-blur-md border border-sky-300/50 text-sky-100 font-display font-bold text-xs shadow-md">
+          ⏪ Viendo paso {safeIdx} (anterior)
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function DrawingStageSvg({
   lesson,
   currentStep,
   showGuides = true,
   peekFinal = false,
+  highlightNew = true,
+  comparePrev = false,
   mirror = false,
   animKey = 0,
   preview = false,
@@ -107,48 +631,32 @@ export function DrawingStageSvg({
   const lastStepIndex = Math.max(0, lesson.steps.length - 1);
   const activeStep = preview ? lastStepIndex : currentStep;
 
-  // Progressive illustrated sketchbook mode (Princess Storybook lessons)
+  // Progressive illustrated sketchbook mode (Anime & Princess lessons)
   if (lesson.stepImages && lesson.stepImages.length > 0) {
-    const safeIdx = Math.max(0, Math.min(activeStep, lesson.stepImages.length - 1));
-    const finalSrc = lesson.coverImage ?? lesson.stepImages[lesson.stepImages.length - 1];
-    const currentSrc = preview ? finalSrc : peekFinal ? finalSrc : lesson.stepImages[safeIdx];
-
     return (
-      <div
-        className={`relative w-full h-full overflow-hidden bg-[#fffaf2] select-none ${className}`}
-        role="img"
-        aria-label={`Guía de dibujo de cuento: ${lesson.title}`}
-      >
-        <img
-          key={`${lesson.id}-${preview ? 'preview' : peekFinal ? 'final' : safeIdx}-${animKey}`}
-          src={currentSrc}
-          alt={
-            preview
-              ? lesson.title
-              : `${lesson.title} — Paso ${safeIdx + 1}: ${lesson.steps[safeIdx]?.title ?? ''}`
-          }
-          draggable={false}
-          className={`w-full h-full object-cover ${preview ? '' : 'animate-fade-soft'}`}
-          style={{
-            transform: mirror && !preview ? 'scaleX(-1)' : undefined
-          }}
-        />
-
-        {!preview && peekFinal && safeIdx < lesson.stepImages.length - 1 && (
-          <div className="pointer-events-none absolute top-3 left-3 px-3 py-1 rounded-full bg-[#2a174a]/80 backdrop-blur-md border border-amber-300/45 text-amber-200 font-display font-bold text-xs shadow-md">
-            ✨ Resultado final
-          </div>
-        )}
-      </div>
+      <IllustratedStepStage
+        lesson={lesson}
+        stepImages={lesson.stepImages}
+        activeStep={activeStep}
+        peekFinal={peekFinal}
+        highlightNew={highlightNew}
+        comparePrev={comparePrev}
+        mirror={mirror}
+        preview={preview}
+        className={className}
+      />
     );
   }
 
+  const effectiveSvgStep =
+    !preview && !peekFinal && comparePrev && activeStep > 0 ? activeStep - 1 : activeStep;
+
   const visibleStrokes = lesson.strokes.filter((s) => {
-    if (s.step > activeStep) return false;
+    if (s.step > effectiveSvgStep) return false;
     if (s.kind === 'guide') {
       if (preview) return false;
       if (!showGuides) return false;
-      if (s.hideFromStep !== undefined && activeStep >= s.hideFromStep) return false;
+      if (s.hideFromStep !== undefined && effectiveSvgStep >= s.hideFromStep) return false;
     }
     return true;
   });
@@ -161,8 +669,8 @@ export function DrawingStageSvg({
   const visibleAnnotations =
     !preview && showGuides && lesson.annotations
       ? lesson.annotations.filter((ann) => {
-          if (ann.step > activeStep) return false;
-          if (ann.hideFromStep !== undefined && activeStep >= ann.hideFromStep) return false;
+          if (ann.step > effectiveSvgStep) return false;
+          if (ann.hideFromStep !== undefined && effectiveSvgStep >= ann.hideFromStep) return false;
           return true;
         })
       : [];
@@ -277,7 +785,8 @@ export function DrawingStageSvg({
 
         {/* Progressive visible strokes */}
         {visibleStrokes.map((stroke, idx) => {
-          const isCurrent = !preview && stroke.step === activeStep;
+          const isCurrent =
+            !preview && highlightNew && !comparePrev && stroke.step === effectiveSvgStep;
           const sw = getStrokeWidth(stroke);
 
           if (stroke.kind === 'shade') {
