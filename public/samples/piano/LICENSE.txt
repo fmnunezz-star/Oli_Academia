@@ -1,0 +1,5 @@
+Salamander Grand Piano V2 (Yamaha C5)
+Author: Alexander Holm
+Source: Tone.js Audio Samples (https://github.com/Tonejs/audio/tree/master/salamander)
+License: Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/

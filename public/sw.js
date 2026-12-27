@@ -1,4 +1,4 @@
-const CACHE_NAME = 'simply-olivia-v3';
+const CACHE_NAME = 'simply-olivia-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -31,6 +31,23 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Piano audio samples are immutable static assets: serve cache-first for instant offline playback on iPad.
+  if (url.pathname.includes('/samples/') || url.pathname.endsWith('.mp3')) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
 
   const isDocument =
     event.request.mode === 'navigate' ||
