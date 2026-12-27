@@ -15,7 +15,7 @@ function animeSteps(slug: string): { coverImage: string; stepImages: string[] } 
   };
 }
 
-/** Sección 5: Animales Anime (4 lecciones · 30 micro-pasos c/u) */
+/** Sección 5: Animales Anime (5 lecciones · 30 micro-pasos c/u) */
 export const ANIME_ANIMALES_LESSONS: DrawingLesson[] = [
   {
     id: 'anime-gatito',
@@ -920,6 +920,233 @@ export const ANIME_ANIMALES_LESSONS: DrawingLesson[] = [
         instruction:
           'Terminá pintando el degradado gris grafito en las puntas de las patitas del perrito y la sombra suave beige cálido en el piso.',
         tip: '¡Obra maestra nivel 10, Oli! Completaste toda la sección de Animales Anime: ¡sacale foto para Mi Galería!',
+        action: 'color'
+      }
+    ],
+    strokes: []
+  },
+  {
+    id: 'anime-nutria-estrellita',
+    code: 'A5e',
+    levelId: 'nivel-anime-animales',
+    order: 20,
+    title: 'Nutria con Estrellita',
+    subtitle: 'Nutria bebé chibi abrazando una estrellita dorada con ojitos brillantes y cola curva',
+    emoji: '🦦',
+    category: 'anime-animales',
+    difficulty: 'Base',
+    durationMinutes: 20,
+    materials: ANIME_MATERIALS,
+    ...animeSteps('nutria-estrellita'),
+    steps: [
+      {
+        title: 'Óvalo base de la cabeza',
+        instruction:
+          'Con lápiz celeste bien liviano trazá un óvalo horizontal gordito en la parte superior del centro de la hoja.',
+        tip: 'Hacé la cabeza un poquito más ancha que alta para darle el toque súper tierno de nutria bebé.',
+        action: 'suave'
+      },
+      {
+        title: 'Cruz central y línea de ojos',
+        instruction:
+          'Dibujá la línea vertical suave atravesando la cabeza hasta abajo y la línea horizontal curva a la altura de los ojos.',
+        tip: 'Esta cruz te ayuda a centrar el hociquito, la estrellita y las dos patitas.',
+        action: 'suave'
+      },
+      {
+        title: 'Óvalos guía de ojos y orejitas',
+        instruction:
+          'Sumá dos círculos iguales para los ojos sobre la línea horizontal y dos arquitos chiquitos a los costados para las orejas.',
+        tip: 'Las orejas de la nutria son bien redonditas y pequeñas, ubicadas bajito en los laterales.',
+        action: 'suave'
+      },
+      {
+        title: 'Cuerpo en pera sentadita',
+        instruction:
+          'Debajo de la cabeza trazá un óvalo grande y panzón apoyado sobre el piso para formar el cuerpo sentado.',
+        tip: 'Dejá que la cabeza y el cuerpo se superpongan apenitas para que parezca bien rechonchita.',
+        action: 'suave'
+      },
+      {
+        title: 'Estrella y bracitos en guía',
+        instruction:
+          'En el centro del pecho dibujá una estrellita de cinco puntas suave y dos óvalos chiquitos a los costados marcando los bracitos.',
+        tip: 'Mirá que las dos puntas del medio de la estrella queden justo donde apoyarán las patitas.',
+        action: 'suave'
+      },
+      {
+        title: 'Patitas traseras y cola curva',
+        instruction:
+          'Agregá dos óvalos abajo para las patitas sentadas y una curva larga y gruesa hacia la derecha para la cola.',
+        tip: 'Afilá suave la cola hacia la punta que vuelve a tocar la base del cuerpo.',
+        action: 'suave'
+      },
+      {
+        title: 'Ojos grandes con destellos',
+        instruction:
+          'Pasá al lápiz 2B y dibujá los ojos redonditos bien expresivos, con pupilas oscuras y estrellitas blancas de brillo.',
+        tip: 'Dejar dos o tres brillitos sin rellenar hace que la mirada brille como cristal.',
+        action: 'normal'
+      },
+      {
+        title: 'Cejitas, nariz, sonrisa y rubor',
+        instruction:
+          'Bocetá las dos cejitas en óvalo arriba, la naricita redondeada, la sonrisa abierta con lengua y las rayitas de rubor.',
+        tip: 'Hacé la boca con forma de doble curvita suave tipo "W" para darle una sonrisa feliz.',
+        action: 'normal'
+      },
+      {
+        title: 'Contorno peludito de la cabeza',
+        instruction:
+          'Repasá la cabeza con el mechoncito de tres puntas arriba y la línea peludita en las mejillas que separa el hocico claro.',
+        tip: 'Agregá dos o tres piquitos cortos en las mejillas para que el pelaje se vea mullido.',
+        action: 'normal'
+      },
+      {
+        title: 'Orejitas redondas y bigotes',
+        instruction:
+          'Definí el borde y los pliegues internos de ambas orejitas y trazá tres bigotes curvos saliendo de cada mejilla.',
+        tip: 'Mové la muñeca rápido y liviano para que los bigotes terminen bien finitos.',
+        action: 'normal'
+      },
+      {
+        title: 'Estrellita de cinco puntas',
+        instruction:
+          'Sobre la guía dibujá la estrella con puntas redondeadas y tiernas, dejando libre el espacio donde se apoyan los deditos.',
+        tip: 'Redondear las cinco puntas hace que la estrella combine con el estilo suave del personaje.',
+        action: 'normal'
+      },
+      {
+        title: 'Bracitos abrazando la estrella',
+        instruction:
+          'Bocetá los dos bracitos gorditos curvados hacia el pecho y los deditos redondeados sosteniendo firme cada lado de la estrella.',
+        tip: 'Dibujá tres curvitas cortas por pata para sugerir los dedos sin recargar el trazo.',
+        action: 'normal'
+      },
+      {
+        title: 'Cuerpo y pelaje de la pancita',
+        instruction:
+          'Definí los hombros, los flancos redonditos, la base sentada y la línea suave de pelitos separando la pancita crema.',
+        tip: 'Hacé trazos peluditos chiquitos en el borde izquierdo de la panza para darle textura.',
+        action: 'normal'
+      },
+      {
+        title: 'Patita trasera izquierda',
+        instruction:
+          'Bocetá la patita izquierda levantada con tres deditos redondos mirando al frente y las rayitas suaves entre cada dedo.',
+        tip: 'Fijate que los deditos queden juntitos arriba y la planta redondeada abajo.',
+        action: 'normal'
+      },
+      {
+        title: 'Patita trasera derecha',
+        instruction:
+          'Dibujá ahora la patita derecha en espejo, apoyada sobre la panza con sus deditos redondos hacia arriba.',
+        tip: 'Comparala con la izquierda para que tengan el mismo tamaño y ternura.',
+        action: 'normal'
+      },
+      {
+        title: 'Cola esponjosa curva',
+        instruction:
+          'Cerrá el boceto trazando el lomo de la cola gruesa y curva rodeando el costado derecho hasta apoyar detrás del pie.',
+        tip: 'Una cola bien ancha y fluida equilibra el peso de la nutria sentadita.',
+        action: 'normal'
+      },
+      {
+        title: 'Tinta en ojos y estrellitas',
+        instruction:
+          'Con microfibra negra repasá firme ambos ojos, rellená las pupilas y cuidá mucho dejar limpios los brillitos en estrella.',
+        tip: 'Girar la hoja un poquito te ayuda a redondear mejor el arco superior.',
+        action: 'firme'
+      },
+      {
+        title: 'Tinta en nariz, sonrisa y cejitas',
+        instruction:
+          'Entintá las cejas pequeñas, la naricita ovalada, la sonrisa abierta con su lengua y las rayitas diagonales del rubor.',
+        tip: 'Mantené las líneas del rubor bien finitas para que luzcan dulces al colorear.',
+        action: 'firme'
+      },
+      {
+        title: 'Tinta en cabeza, orejas y bigotes',
+        instruction:
+          'Repasá en negro el contorno completo de la cabeza, el mechón superior, las orejitas y los seis bigotes largos.',
+        tip: 'Asegurate de pasar los bigotes de un solo trazo seguro desde el cachete hacia afuera.',
+        action: 'firme'
+      },
+      {
+        title: 'Tinta en estrella y bracitos',
+        instruction:
+          'Entintá las curvas suaves de la estrellita de cinco puntas y los dos bracitos con sus deditos sosteniéndola.',
+        tip: 'Repasá primero las patitas y después conectá las líneas de la estrella detrás de ellas.',
+        action: 'firme'
+      },
+      {
+        title: 'Tinta en cuerpo y pancita',
+        instruction:
+          'Pasá a tinta el lomo, los costados rechonchos y las líneas peluditas suaves que enmarcan la pancita.',
+        tip: 'Dejá algunos tramos de la panza apenitas finos para que se vean suaves y algodonosos.',
+        action: 'firme'
+      },
+      {
+        title: 'Tinta en ambas patitas traseras',
+        instruction:
+          'Entintá la patita izquierda y la derecha con sus deditos redonditos y los pliegues internos bien definidos.',
+        tip: 'Marcá firmes los bordes externos que apoyan sobre el suelo.',
+        action: 'firme'
+      },
+      {
+        title: 'Tinta en la cola esponjosa',
+        instruction:
+          'Completá el entintado repasando la gran cola curva y el pequeño pliegue interior donde se une a la cadera.',
+        tip: 'Una sola línea curva continua hace que la cola se vea bien suave.',
+        action: 'firme'
+      },
+      {
+        title: 'Goma limpia sobre toda la hoja',
+        instruction:
+          'Esperá un ratito a que seque la tinta y borrá suavemente todas las guías celestes para dejar la nutria impecable.',
+        tip: 'Pasá la goma despacio alrededor de los bigotes para no arrugar el papel.',
+        action: 'goma'
+      },
+      {
+        title: 'Ojos verde agua, nariz y boca',
+        instruction:
+          'Pintá la parte inferior de los iris en verde agua suave, la nariz en marrón chocolate y el interior de la boca en coral rosado.',
+        tip: 'El contraste entre el verde agua y los brillos blancos le da magia a la mirada.',
+        action: 'color'
+      },
+      {
+        title: 'Rubor rosadito y pancita crema',
+        instruction:
+          'Coloreá el hocico, las mejillas inferiores y la pancita en crema clarito, y sumá rubor durazno rosado bajo los ojos.',
+        tip: 'Difuminá apenas los bordes del rubor para que quede bien tierno.',
+        action: 'color'
+      },
+      {
+        title: 'Base marrón clarito del pelaje',
+        instruction:
+          'Dá una capa pareja de marrón claro suave en la cabeza, orejas, bracitos, espalda, patitas y toda la cola.',
+        tip: 'Respetá la forma de la pancita crema y las dos cejitas claritas.',
+        action: 'color'
+      },
+      {
+        title: 'Sombras y luces del pelaje',
+        instruction:
+          'Agregá sombras suaves en marrón un poco más oscuro bajo la cabeza, brazos, cadera y cola, y dejá luz en la coronilla.',
+        tip: 'También rellená las cejitas ovaladas en crema para que resalten sobre la frente.',
+        action: 'color'
+      },
+      {
+        title: 'Estrellita amarilla brillante',
+        instruction:
+          'Pintá la estrella en amarillo pastel luminoso dejando un borde cálido dorado abajo y un brillo clarito arriba.',
+        tip: 'Ese degrade simple hace que la estrellita parezca brillar entre las manos de la nutria.',
+        action: 'color'
+      },
+      {
+        title: 'Sombra en el piso y toque final',
+        instruction:
+          'Terminá pintando la sombra ovalada beige suave debajo de la nutria y la cola para apoyarla en la hoja.',
+        tip: '¡Preciosa, Oli! Tu nutria con estrellita quedó digna de sticker.',
         action: 'color'
       }
     ],

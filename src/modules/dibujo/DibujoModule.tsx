@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Camera,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Download,
   Flame,
@@ -79,6 +80,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
   const [companion, setCompanion] = useState<AcademyCompanionSnapshot>(() => loadAcademyCompanion());
   const [activeStyleLineId, setActiveStyleLineId] = useState<DrawingStyleLineId>('anime');
   const [sectionFilter, setSectionFilter] = useState<SectionFilter>('todas');
+  const [expandedLevelIds, setExpandedLevelIds] = useState<Record<string, boolean>>({});
   const [activeLesson, setActiveLesson] = useState<DrawingLesson | null>(null);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
   const [badgesOpen, setBadgesOpen] = useState(false);
@@ -129,6 +131,40 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
     if (sectionFilter === 'todas') return lineLevels;
     return lineLevels.filter((level) => level.category === sectionFilter);
   }, [lineLevels, sectionFilter]);
+
+  const toggleLevelExpanded = useCallback((levelId: string) => {
+    setExpandedLevelIds((prev) => ({ ...prev, [levelId]: !prev[levelId] }));
+  }, []);
+
+  const allLevelsExpanded = useMemo(
+    () => visibleLevels.length > 0 && visibleLevels.every((l) => Boolean(expandedLevelIds[l.id])),
+    [visibleLevels, expandedLevelIds]
+  );
+
+  const handleToggleAllLevels = useCallback(() => {
+    setExpandedLevelIds((prev) => {
+      const everyOpen =
+        visibleLevels.length > 0 && visibleLevels.every((l) => Boolean(prev[l.id]));
+      const next = { ...prev };
+      for (const l of visibleLevels) {
+        next[l.id] = !everyOpen;
+      }
+      return next;
+    });
+  }, [visibleLevels]);
+
+  const handleSelectSectionFilter = useCallback(
+    (nextFilter: SectionFilter) => {
+      setSectionFilter(nextFilter);
+      if (nextFilter !== 'todas') {
+        const match = lineLevels.find((l) => l.category === nextFilter);
+        if (match) {
+          setExpandedLevelIds((prev) => ({ ...prev, [match.id]: true }));
+        }
+      }
+    },
+    [lineLevels]
+  );
 
   const nextLesson = useMemo(
     () =>
@@ -740,7 +776,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => setSectionFilter(opt.id)}
+                      onClick={() => handleSelectSectionFilter(opt.id)}
                       className={`btn-tactile px-4 py-2 rounded-full font-display font-bold text-xs sm:text-sm whitespace-nowrap border-2 flex items-center gap-1.5 ${
                         active
                           ? 'bg-gradient-to-r from-pink-500 to-purple-500 text-white border-purple-700 shadow-tactile-pink'
@@ -767,23 +803,69 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
               </section>
             )}
 
-            {/* ALWAYS-OPEN ART-FIRST VISUAL SECTIONS */}
-            <div className="space-y-8">
+            {/* COLLAPSIBLE PIANO-STYLE SECTIONS (closed by default) */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3 px-1">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-amber-400" />
+                  <h2
+                    className="font-display font-bold text-xs uppercase tracking-widest"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    Secciones ({visibleLevels.length})
+                  </h2>
+                </div>
+                {visibleLevels.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleToggleAllLevels}
+                    className="btn-tactile px-3 py-1.5 rounded-2xl border font-display font-bold text-xs flex items-center gap-1.5"
+                    style={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--surface-border)',
+                      color: 'var(--text-primary)'
+                    }}
+                  >
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                        allLevelsExpanded ? 'rotate-180' : ''
+                      }`}
+                    />
+                    <span>{allLevelsExpanded ? 'Cerrar' : 'Abrir todas'}</span>
+                  </button>
+                )}
+              </div>
+
               {visibleLevels.map((level) => {
                 const completedInLevel = level.lessons.filter((l) =>
                   Boolean(profile.progress[l.id])
                 ).length;
+                const progressPct = Math.round(
+                  (completedInLevel / Math.max(1, level.lessons.length)) * 100
+                );
+                const isExpanded = Boolean(expandedLevelIds[level.id]);
 
                 return (
                   <section
                     key={level.id}
                     aria-label={`${level.code} ${level.title}`}
-                    className="space-y-4"
+                    className={`storybook-card rounded-[1.75rem] border-2 overflow-hidden transition-all ${level.accentBorder}`}
                   >
-                    <div className="flex items-center justify-between gap-3 px-1">
-                      <div className="flex items-center gap-2.5 min-w-0">
+                    {/* Clickable Storybook Section Header */}
+                    <button
+                      type="button"
+                      onClick={() => toggleLevelExpanded(level.id)}
+                      aria-expanded={isExpanded}
+                      className={`w-full text-left px-4 sm:px-6 py-3.5 sm:py-4 bg-gradient-to-r ${level.gradient} flex items-center justify-between gap-3 transition-all hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300`}
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
                         <span
-                          className="text-2xl sm:text-3xl leading-none shrink-0"
+                          className="w-11 h-11 rounded-2xl border flex items-center justify-center text-2xl shadow-sm shrink-0"
+                          style={{
+                            backgroundColor: 'var(--surface)',
+                            borderColor: 'var(--surface-border)'
+                          }}
                           aria-hidden="true"
                         >
                           {level.emoji}
@@ -800,174 +882,207 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                             >
                               {level.code}
                             </span>
-                            <h2 className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-tight truncate">
+                            <h3 className="text-base sm:text-xl font-display font-bold leading-tight truncate">
                               {level.title}
-                            </h2>
+                            </h3>
                           </div>
-                          <p
-                            className="text-xs sm:text-sm font-semibold truncate"
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            {level.subtitle}
-                          </p>
+                          <div className="mt-1 flex items-center gap-2">
+                            <div className="w-24 sm:w-32 h-2 rounded-full bg-black/20 overflow-hidden shrink-0">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-pink-400 to-amber-300 transition-all duration-500"
+                                style={{ width: `${progressPct}%` }}
+                              />
+                            </div>
+                            <span
+                              className="font-display font-bold text-[11px] shrink-0"
+                              style={{ color: 'var(--text-secondary)' }}
+                            >
+                              {progressPct}%
+                            </span>
+                            <span
+                              className="hidden sm:inline text-xs font-semibold truncate"
+                              style={{ color: 'var(--text-secondary)' }}
+                            >
+                              · {level.subtitle}
+                            </span>
+                          </div>
                         </div>
                       </div>
 
-                      <span
-                        className="px-3 py-1 rounded-full border font-display font-bold text-xs shrink-0"
-                        style={{
-                          backgroundColor: 'var(--pill-bg)',
-                          borderColor: 'var(--pill-border)',
-                          color: 'var(--pill-text)'
-                        }}
-                      >
-                        {completedInLevel}/{level.lessons.length} ⭐
-                      </span>
-                    </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className="px-3 py-1 rounded-full border font-display font-bold text-xs shrink-0"
+                          style={{
+                            backgroundColor: 'var(--pill-bg)',
+                            borderColor: 'var(--pill-border)',
+                            color: 'var(--pill-text)'
+                          }}
+                        >
+                          {completedInLevel}/{level.lessons.length} ⭐
+                        </span>
+                        <span
+                          className="w-9 h-9 rounded-full border flex items-center justify-center shrink-0"
+                          style={{
+                            backgroundColor: 'var(--surface)',
+                            borderColor: 'var(--surface-border)'
+                          }}
+                        >
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform duration-200 ${
+                              isExpanded ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </span>
+                      </div>
+                    </button>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                      {level.lessons.map((lesson) => {
-                        const prog = profile.progress[lesson.id];
-                        const isCompleted = Boolean(prog);
+                    {isExpanded && (
+                      <div className="p-4 sm:p-5 space-y-5 animate-fade-soft">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                          {level.lessons.map((lesson) => {
+                            const prog = profile.progress[lesson.id];
+                            const isCompleted = Boolean(prog);
 
-                        return (
-                          <button
-                            key={lesson.id}
-                            type="button"
-                            onClick={() => setActiveLesson(lesson)}
-                            className="group relative overflow-hidden text-left storybook-card rounded-[2rem] border-2 border-pink-300/35 hover:border-pink-300/85 transition-all duration-300 hover:-translate-y-1.5 active:scale-[0.99] flex flex-col"
-                          >
-                            <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#fffdf8]">
-                              <DrawingStageSvg
-                                lesson={lesson}
-                                currentStep={lesson.steps.length - 1}
-                                preview
-                                className="transition-transform duration-500 ease-out group-hover:scale-105"
-                              />
+                            return (
+                              <button
+                                key={lesson.id}
+                                type="button"
+                                onClick={() => setActiveLesson(lesson)}
+                                className="group relative overflow-hidden text-left storybook-card rounded-[2rem] border-2 border-pink-300/35 hover:border-pink-300/85 transition-all duration-300 hover:-translate-y-1.5 active:scale-[0.99] flex flex-col"
+                              >
+                                <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#fffdf8]">
+                                  <DrawingStageSvg
+                                    lesson={lesson}
+                                    currentStep={lesson.steps.length - 1}
+                                    preview
+                                    className="transition-transform duration-500 ease-out group-hover:scale-105"
+                                  />
 
+                                  <div
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#21123a]/25 to-transparent"
+                                  />
+
+                                  {isCompleted && (
+                                    <div className="absolute top-3 right-3 flex items-center gap-0.5 px-2.5 py-1 rounded-full storybook-glass border shadow-lg">
+                                      {[1, 2, 3].map((n) => (
+                                        <Star
+                                          key={n}
+                                          className={`w-3.5 h-3.5 ${
+                                            n <= (prog?.stars ?? 0)
+                                              ? 'fill-amber-400 text-amber-400'
+                                              : 'text-white/25'
+                                          }`}
+                                        />
+                                      ))}
+                                    </div>
+                                  )}
+
+                                  <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full storybook-glass border text-white text-xs font-display font-bold tracking-wide shadow">
+                                    {lesson.code}
+                                  </span>
+                                </div>
+
+                                <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
+                                  <div className="min-w-0 flex-1 flex items-center gap-2">
+                                    <span
+                                      className="text-xl leading-none shrink-0"
+                                      aria-hidden="true"
+                                    >
+                                      {lesson.emoji}
+                                    </span>
+                                    <h3 className="font-display font-bold text-base sm:text-[17px] tracking-tight leading-snug line-clamp-2">
+                                      {lesson.title}
+                                    </h3>
+                                  </div>
+
+                                  <span
+                                    aria-hidden="true"
+                                    className="btn-tactile w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 via-rose-500 to-amber-400 border-rose-700 shadow-tactile-pink text-white flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110"
+                                  >
+                                    <Play className="w-4 h-4 fill-white translate-x-0.5" />
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {level.upcomingVariants && level.upcomingVariants.length > 0 && (
+                          <div className="pt-2 space-y-3">
+                            <div className="flex items-center gap-3 px-1">
                               <div
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#21123a]/25 to-transparent"
+                                className="h-px flex-1 border-t border-dashed"
+                                style={{ borderColor: 'var(--surface-border)' }}
                               />
-
-                              {isCompleted && (
-                                <div className="absolute top-3 right-3 flex items-center gap-0.5 px-2.5 py-1 rounded-full storybook-glass border shadow-lg">
-                                  {[1, 2, 3].map((n) => (
-                                    <Star
-                                      key={n}
-                                      className={`w-3.5 h-3.5 ${
-                                        n <= (prog?.stars ?? 0)
-                                          ? 'fill-amber-400 text-amber-400'
-                                          : 'text-white/25'
-                                      }`}
-                                    />
-                                  ))}
-                                </div>
-                              )}
-
-                              <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full storybook-glass border text-white text-xs font-display font-bold tracking-wide shadow">
-                                {lesson.code}
-                              </span>
-                            </div>
-
-                            <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
-                              <div className="min-w-0 flex-1 flex items-center gap-2">
-                                <span
-                                  className="text-xl leading-none shrink-0"
-                                  aria-hidden="true"
-                                >
-                                  {lesson.emoji}
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-display font-bold shrink-0">
+                                <Clock className="w-3.5 h-3.5" />
+                                <span>
+                                  Próximamente · {level.upcomingVariants.length} ideas para elegir
                                 </span>
-                                <h3 className="font-display font-bold text-base sm:text-[17px] tracking-tight leading-snug line-clamp-2">
-                                  {lesson.title}
-                                </h3>
-                              </div>
-
-                              <span
+                              </span>
+                              <div
                                 aria-hidden="true"
-                                className="btn-tactile w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 via-rose-500 to-amber-400 border-rose-700 shadow-tactile-pink text-white flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110"
-                              >
-                                <Play className="w-4 h-4 fill-white translate-x-0.5" />
-                              </span>
+                                className="h-px flex-1 border-t border-dashed"
+                                style={{ borderColor: 'var(--surface-border)' }}
+                              />
                             </div>
-                          </button>
-                        );
-                      })}
-                    </div>
 
-                    {level.upcomingVariants && level.upcomingVariants.length > 0 && (
-                      <div className="pt-2 space-y-3">
-                        <div className="flex items-center gap-3 px-1">
-                          <div
-                            aria-hidden="true"
-                            className="h-px flex-1 border-t border-dashed"
-                            style={{ borderColor: 'var(--surface-border)' }}
-                          />
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-display font-bold shrink-0">
-                            <Clock className="w-3.5 h-3.5" />
-                            <span>
-                              Próximamente · {level.upcomingVariants.length} ideas para elegir
-                            </span>
-                          </span>
-                          <div
-                            aria-hidden="true"
-                            className="h-px flex-1 border-t border-dashed"
-                            style={{ borderColor: 'var(--surface-border)' }}
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-4">
-                          {level.upcomingVariants.map((variant) => (
-                            <button
-                              key={variant.code}
-                              type="button"
-                              onClick={() =>
-                                setSelectedVariant({
-                                  variant,
-                                  sectionCode: level.code,
-                                  sectionTitle: level.title
-                                })
-                              }
-                              className="group relative overflow-hidden text-left storybook-card rounded-[1.5rem] border-2 border-dashed border-sky-400/35 hover:border-sky-300/80 transition-all duration-300 hover:-translate-y-1 active:scale-[0.99] flex flex-col"
-                              aria-label={`Ver vista previa de ${variant.code}: ${variant.title} (Próximamente)`}
-                            >
-                              <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#fffdf8]">
-                                <img
-                                  src={variant.coverImage}
-                                  alt={variant.title}
-                                  loading="lazy"
-                                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                                />
-
-                                <div
-                                  aria-hidden="true"
-                                  className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#21123a]/20 to-transparent"
-                                />
-
-                                <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full storybook-glass border text-white text-[11px] sm:text-xs font-display font-bold tracking-wide shadow">
-                                  {variant.code}
-                                </span>
-
-                                <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-950/75 backdrop-blur-md border border-sky-300/40 text-sky-100 text-[10px] sm:text-[11px] font-display font-bold shadow">
-                                  <Clock className="w-3 h-3 shrink-0" />
-                                  <span className="hidden sm:inline">Próximamente</span>
-                                </span>
-                              </div>
-
-                              <div className="px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2">
-                                <span
-                                  className="text-lg sm:text-xl leading-none shrink-0"
-                                  aria-hidden="true"
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-4">
+                              {level.upcomingVariants.map((variant) => (
+                                <button
+                                  key={variant.code}
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedVariant({
+                                      variant,
+                                      sectionCode: level.code,
+                                      sectionTitle: level.title
+                                    })
+                                  }
+                                  className="group relative overflow-hidden text-left storybook-card rounded-[1.5rem] border-2 border-dashed border-sky-400/35 hover:border-sky-300/80 transition-all duration-300 hover:-translate-y-1 active:scale-[0.99] flex flex-col"
+                                  aria-label={`Ver vista previa de ${variant.code}: ${variant.title} (Próximamente)`}
                                 >
-                                  {variant.emoji}
-                                </span>
-                                <h3 className="font-display font-bold text-xs sm:text-[15px] tracking-tight leading-snug line-clamp-2">
-                                  {variant.title}
-                                </h3>
-                              </div>
-                            </button>
-                          ))}
-                        </div>
+                                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#fffdf8]">
+                                    <img
+                                      src={variant.coverImage}
+                                      alt={variant.title}
+                                      loading="lazy"
+                                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                                    />
+
+                                    <div
+                                      aria-hidden="true"
+                                      className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#21123a]/20 to-transparent"
+                                    />
+
+                                    <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full storybook-glass border text-white text-[11px] sm:text-xs font-display font-bold tracking-wide shadow">
+                                      {variant.code}
+                                    </span>
+
+                                    <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-950/75 backdrop-blur-md border border-sky-300/40 text-sky-100 text-[10px] sm:text-[11px] font-display font-bold shadow">
+                                      <Clock className="w-3 h-3 shrink-0" />
+                                      <span className="hidden sm:inline">Próximamente</span>
+                                    </span>
+                                  </div>
+
+                                  <div className="px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2">
+                                    <span
+                                      className="text-lg sm:text-xl leading-none shrink-0"
+                                      aria-hidden="true"
+                                    >
+                                      {variant.emoji}
+                                    </span>
+                                    <h3 className="font-display font-bold text-xs sm:text-[15px] tracking-tight leading-snug line-clamp-2">
+                                      {variant.title}
+                                    </h3>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </section>
