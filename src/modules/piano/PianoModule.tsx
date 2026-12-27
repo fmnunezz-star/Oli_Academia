@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Award,
-  BookOpen,
   CheckCircle2,
   ChevronDown,
   Flame,
@@ -1100,7 +1099,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                     </span>
                     <h1 className="font-display font-bold text-xl sm:text-2xl mt-3 leading-tight">
                       {needsRecommendedTheory
-                        ? `📖 Empezá por la Clase de Teoría del Nivel ${recommendedCourse.order}`
+                        ? `🎹 Teoría en el Piano · Nivel ${recommendedCourse.order}`
                         : `${recommendedLesson.emoji ?? '🎹'} ${recommendedLesson.title}`}
                     </h1>
                     <p
@@ -1108,7 +1107,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {needsRecommendedTheory
-                        ? `Antes de tocar las canciones de este nivel, te explico en 2 minutos los conceptos clave con ejemplos sonoros (+${ECONOMY.THEORY_FIRST_COMPLETE_COINS} 🐟).`
+                        ? `Practicá directo en el piano (+${ECONOMY.THEORY_FIRST_COMPLETE_COINS} 🐟).`
                         : recommendedLesson.description}
                     </p>
                   </div>
@@ -1132,8 +1131,8 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                         onClick={() => setActiveTheoryCourseId(recommendedCourse.id)}
                         className="btn-tactile px-5 py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-fuchsia-500 hover:from-purple-400 hover:to-fuchsia-400 text-white border-purple-700 font-display font-bold text-sm sm:text-base shadow-tactile-lila flex items-center gap-2"
                       >
-                        <BookOpen className="w-5 h-5" />
-                        Abrir Clase de Teoría
+                        <Play className="w-5 h-5 fill-white" />
+                        Practicar Teoría
                       </button>
                       <button
                         type="button"
@@ -1145,8 +1144,8 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                           color: 'var(--text-primary)'
                         }}
                       >
-                        <Play className="w-4 h-4" />
-                        Ir directo a practicar
+                        <Music className="w-4 h-4" />
+                        Ir a canciones
                       </button>
                     </>
                   ) : (
@@ -1169,8 +1168,8 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                           color: 'var(--pill-text)'
                         }}
                       >
-                        <BookOpen className="w-4 h-4" />
-                        Repasar Teoría
+                        <Music className="w-4 h-4" />
+                        Practicar Teoría
                       </button>
                     </>
                   )}
@@ -1315,7 +1314,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                             </h2>
                             {theory && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/25 backdrop-blur-sm text-[10px] font-display font-bold text-white/95">
-                                {theoryDone ? '✓ Teoría lista' : '📖 Teoría'}
+                                {theoryDone ? '✓ Teoría lista' : '🎹 Teoría'}
                               </span>
                             )}
                           </div>
@@ -1353,7 +1352,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
 
                     {isExpanded && (
                       <div className="p-4 sm:p-5 space-y-4">
-                        {/* Interactive Theory Class Card */}
+                        {/* Interactive Piano Theory Card */}
                         {theory && (
                           <button
                             type="button"
@@ -1381,7 +1380,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                                   accessories={rewards.equippedAccessories}
                                   mood={theoryDone ? 'happy' : 'teacher'}
                                   size="xs"
-                                  label="Clase de teoría"
+                                  label="Teoría en el piano"
                                 />
                               </div>
                               <div className="min-w-0">
@@ -1391,7 +1390,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                                     style={{ color: 'var(--accent-primary)' }}
                                   >
                                     <GraduationCap className="w-3.5 h-3.5" />
-                                    Clase de Teoría · {theory.durationLabel}
+                                    Teoría en el Piano · {theory.exercises.length} ejercicios
                                   </span>
                                   {theoryDone ? (
                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-[var(--accent-mint)] text-[10px] font-black">
@@ -1406,18 +1405,18 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                                         color: 'var(--badge-amber-text)'
                                       }}
                                     >
-                                      Paso 1 · +{ECONOMY.THEORY_FIRST_COMPLETE_COINS} 🐟
+                                      +{ECONOMY.THEORY_FIRST_COMPLETE_COINS} 🐟
                                     </span>
                                   )}
                                 </div>
                                 <h3 className="font-display font-bold text-sm sm:text-base mt-0.5">
-                                  {theory.title}
+                                  {theory.emoji} {theory.title}
                                 </h3>
                                 <p
-                                  className="text-xs font-semibold mt-0.5"
+                                  className="text-xs font-extrabold mt-0.5 tracking-wide"
                                   style={{ color: 'var(--text-secondary)' }}
                                 >
-                                  {theory.subtitle}
+                                  {theory.symbolSummary}
                                 </p>
                               </div>
                             </div>
@@ -1429,8 +1428,8 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                                   : 'bg-gradient-to-r from-purple-500 to-fuchsia-500 text-white shadow-sm'
                               }`}
                             >
-                              <BookOpen className="w-4 h-4" />
-                              {theoryDone ? 'Repasar' : 'Ver Clase'}
+                              <Play className="w-4 h-4 fill-white" />
+                              {theoryDone ? 'Practicar' : 'Tocar'}
                             </span>
                           </button>
                         )}
@@ -2036,7 +2035,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
         )}
       </main>
 
-      {/* Theory Class Modal */}
+      {/* Interactive Piano Theory Modal (Zero-text hands-on practice) */}
       <TheoryClassModal
         module={activeTheoryModule}
         studentName={profile.settings.studentName}
@@ -2045,7 +2044,13 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
         }
         catId={rewards.equippedCatId}
         accessories={rewards.equippedAccessories}
+        keyEffectId={rewards.equippedEffectId}
         enableFeedbackSounds={profile.settings.enableFeedbackSounds}
+        settings={profile.settings}
+        micStatus={micStatus}
+        livePitch={livePitch}
+        lastTriggeredNote={lastTriggeredNote}
+        onOpenMicModal={() => setMicModalOpen(true)}
         onClose={() => setActiveTheoryCourseId(null)}
         onCompleteTheory={handleCompleteTheory}
         onStartFirstLesson={

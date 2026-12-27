@@ -19,6 +19,8 @@ interface SheetMusicViewProps {
   colorizeNotes: boolean;
   heardMidi?: number | null;
   compact?: boolean;
+  hideCallout?: boolean;
+  keySignature?: 'G' | 'F';
 }
 
 const LINE_GAP = 14; // pixels between staff lines
@@ -43,17 +45,23 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
   showFingerNumbers,
   colorizeNotes,
   heardMidi = null,
-  compact = false
+  compact = false,
+  hideCallout = false,
+  keySignature
 }) => {
   const isGrand = clef === 'grand';
   const viewWidth = 960;
-  const viewHeight = isGrand ? 256 : compact ? 174 : 200;
+  const viewHeight = isGrand ? (compact ? 226 : 256) : compact ? 168 : 200;
 
   // Bottom staff line Y positions
-  const trebleBottomY = isGrand ? 104 : compact ? 114 : 124;
-  const bassBottomY = isGrand ? 210 : compact ? 114 : 124;
+  const trebleBottomY = isGrand ? (compact ? 92 : 104) : compact ? 110 : 124;
+  const bassBottomY = isGrand ? (compact ? 188 : 210) : compact ? 110 : 124;
 
-  const getNoteY = (midi: number, hand?: 'right' | 'left'): { y: number; staff: 'treble' | 'bass' } => {
+  const getNoteY = (
+    midi: number,
+    hand?: 'right' | 'left',
+    preferFlat = false
+  ): { y: number; staff: 'treble' | 'bass'; step: number } => {
     const staff: 'treble' | 'bass' =
       clef === 'bass'
         ? 'bass'
@@ -62,9 +70,10 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
           : hand === 'left' || midi < 57
             ? 'bass'
             : 'treble';
-    const step = getStaffStep(midi, staff);
+    const rawStep = getStaffStep(midi, staff);
+    const step = preferFlat && isBlackKey(midi) ? rawStep + 1 : rawStep;
     const bottomY = staff === 'treble' ? trebleBottomY : bassBottomY;
-    return { y: bottomY - step * HALF_STEP, staff };
+    return { y: bottomY - step * HALF_STEP, staff, step };
   };
 
   // Compute total beats for measure barlines
@@ -133,7 +142,7 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
       }}
     >
       {/* Cute theme-aware target callout pill in top-right */}
-      {activeStep && (
+      {!hideCallout && activeStep && (
         <div
           className="absolute top-2 right-3 z-20 flex items-center gap-2 px-3 py-1 rounded-full text-xs sm:text-sm font-display font-bold shadow-sm border backdrop-blur-sm"
           style={{
@@ -219,17 +228,41 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
           </text>
         )}
 
+        {/* Optional Key Signature (G Major = F#, F Major = Bb) */}
+        {keySignature === 'G' && (clef === 'treble' || isGrand) && (
+          <text
+            x={72}
+            y={trebleBottomY - 4 * LINE_GAP + 6}
+            fontSize="21"
+            fontWeight="900"
+            fill="#9333ea"
+          >
+            ♯
+          </text>
+        )}
+        {keySignature === 'F' && (clef === 'treble' || isGrand) && (
+          <text
+            x={72}
+            y={trebleBottomY - 2 * LINE_GAP + 6}
+            fontSize="22"
+            fontWeight="900"
+            fill="#9333ea"
+          >
+            ♭
+          </text>
+        )}
+
         {/* Time Signature */}
         {(clef === 'treble' || isGrand) && (
           <g fill="#4c1d73" fontWeight="800" fontSize="22" textAnchor="middle">
-            <text x={92} y={trebleBottomY - 34}>{timeSignature[0]}</text>
-            <text x={92} y={trebleBottomY - 10}>{timeSignature[1]}</text>
+            <text x={keySignature ? 98 : 92} y={trebleBottomY - 34}>{timeSignature[0]}</text>
+            <text x={keySignature ? 98 : 92} y={trebleBottomY - 10}>{timeSignature[1]}</text>
           </g>
         )}
         {(clef === 'bass' || isGrand) && (
           <g fill="#4c1d73" fontWeight="800" fontSize="22" textAnchor="middle">
-            <text x={92} y={bassBottomY - 34}>{timeSignature[0]}</text>
-            <text x={92} y={bassBottomY - 10}>{timeSignature[1]}</text>
+            <text x={keySignature ? 98 : 92} y={bassBottomY - 34}>{timeSignature[0]}</text>
+            <text x={keySignature ? 98 : 92} y={bassBottomY - 10}>{timeSignature[1]}</text>
           </g>
         )}
 
@@ -308,11 +341,13 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
             const isEighth = step.duration <= 0.6;
             const isDotted = Math.abs(step.duration - 1.5) < 0.1 || Math.abs(step.duration - 3) < 0.1;
 
+            const preferFlat = keySignature === 'F' || Boolean(step.lyric?.includes('♭'));
+
             return (
               <g key={step.id}>
                 {/* Duration tail bar (subtle guide showing how long to hold) */}
                 {step.duration >= 1.5 && step.notes.map((n, nIdx) => {
-                  const { y } = getNoteY(n.midi, n.hand);
+                  const { y } = getNoteY(n.midi, n.hand, preferFlat);
                   const tailWidth = Math.max(18, step.duration * PIXELS_PER_BEAT - 22);
                   const noteCol = getNoteColor(n.midi).hex;
                   return (
@@ -336,10 +371,13 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
                 })}
 
                 {step.notes.map((n, nIdx) => {
-                  const { y, staff } = getNoteY(n.midi, n.hand);
-                  const stepPos = getStaffStep(n.midi, staff);
+                  const { y, staff, step: stepPos } = getNoteY(n.midi, n.hand, preferFlat);
                   const stemUp = stepPos < 4;
-                  const sharp = isBlackKey(n.midi);
+                  const isBlack = isBlackKey(n.midi);
+                  const showAccidental =
+                    isBlack &&
+                    !(keySignature === 'G' && n.midi % 12 === 6) &&
+                    !(keySignature === 'F' && n.midi % 12 === 10);
                   const baseColor = colorizeNotes ? getNoteColor(n.midi).hex : '#3b1d5e';
                   const fillColor =
                     status === 'hit'
@@ -368,8 +406,8 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
                         />
                       )}
 
-                      {/* Sharp accidental */}
-                      {sharp && (
+                      {/* Sharp or Flat accidental */}
+                      {showAccidental && (
                         <text
                           x={x - 22}
                           y={y + 6}
@@ -377,7 +415,7 @@ export const SheetMusicView: React.FC<SheetMusicViewProps> = ({
                           fontWeight="900"
                           fill={fillColor}
                         >
-                          ♯
+                          {preferFlat ? '♭' : '♯'}
                         </text>
                       )}
 
