@@ -48,8 +48,11 @@ export class PianoMicListener {
   private tracker = new PianoNoteTracker();
   private sensitivity: SensitivityPreset = 'normal';
   private noiseFloor = 0.003;
+  private expectedNotes: number[] | null = null;
   private expectedChord: number[] | null = null;
   private lastChordTriggerTime = 0;
+  private expectedAssistFrames = 0;
+  private lastExpectedAssistTime = 0;
   private midiAccess: MIDIAccess | null = null;
   private isPaused = false;
   private lastEmittedMidi: number | null = null;
@@ -67,19 +70,27 @@ export class PianoMicListener {
     }
   }
 
-  public setExpectedChord(midis: number[] | null) {
+  public setExpectedNotes(midis: number[] | null) {
+    this.expectedNotes = midis && midis.length > 0 ? midis : null;
     this.expectedChord = midis && midis.length > 1 ? midis : null;
+    this.expectedAssistFrames = 0;
+  }
+
+  public setExpectedChord(midis: number[] | null) {
+    this.setExpectedNotes(midis);
   }
 
   public setPaused(paused: boolean) {
     this.isPaused = paused;
     if (paused) {
       this.tracker.reset();
+      this.expectedAssistFrames = 0;
     }
   }
 
   public resetTracker() {
     this.tracker.reset();
+    this.expectedAssistFrames = 0;
   }
 
   public getStatus(): MicStatus {
@@ -382,6 +393,7 @@ export class PianoMicListener {
       });
 
       if (yin && tracked.activeMidi !== null) {
+        this.expectedAssistFrames = 0;
         this.emitPitchFrame(
           {
             midi: yin.midi,
@@ -400,7 +412,36 @@ export class PianoMicListener {
       }
 
       if (tracked.triggeredMidi !== null && yin) {
+        this.expectedAssistFrames = 0;
         this.emitTriggeredNotes([tracked.triggeredMidi], 'mic', yin.confidence);
+      } else if (
+        !yin &&
+        this.expectedNotes &&
+        this.expectedNotes.length === 1 &&
+        rms >= minRms * 1.35 &&
+        now - this.lastExpectedAssistTime > 260
+      ) {
+        // Overlap assist: when a previous piano note is still sustaining while the child strikes
+        // the next key (e.g. Mi5 -> Re#5 in Para Elisa), YIN can briefly return null; verify the
+        // expected note's narrow-band harmonics over 2 consecutive frames so legato never stalls.
+        const probe = detectChordPresent(
+          this.buffer,
+          this.ctx.sampleRate,
+          this.expectedNotes,
+          minRms
+        );
+        if (probe.matched && probe.score >= 0.58) {
+          this.expectedAssistFrames += 1;
+          if (this.expectedAssistFrames >= 2) {
+            this.expectedAssistFrames = 0;
+            this.lastExpectedAssistTime = now;
+            this.emitTriggeredNotes([...this.expectedNotes], 'mic', probe.score);
+          }
+        } else {
+          this.expectedAssistFrames = 0;
+        }
+      } else {
+        this.expectedAssistFrames = 0;
       }
 
       this.rafId = requestAnimationFrame(tick);

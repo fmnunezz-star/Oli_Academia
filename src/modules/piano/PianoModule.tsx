@@ -169,6 +169,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
   const seqRef = useRef(0);
   const petToggleRef = useRef(0);
   const petTimerRef = useRef<number | null>(null);
+  const userStoppedMicRef = useRef(false);
 
   const rewards = useMemo(() => ensureRewards(profile), [profile]);
   const equippedCat = CAT_MAP[rewards.equippedCatId] ?? CAT_MAP.lulu;
@@ -206,7 +207,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
     };
   }, []);
 
-  // Bind global micListener callbacks once
+  // Bind global micListener callbacks once & auto-start microphone by default
   useEffect(() => {
     micListener.setCallbacks({
       onStatusChange: (status, err) => {
@@ -223,7 +224,26 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
         setLastTriggeredNote({ midi: midis[0], midis, source, seq: seqRef.current });
       }
     });
+
+    // Auto-start mic on entry so Oli can play her real piano immediately
+    if (!userStoppedMicRef.current && micListener.getStatus() === 'idle') {
+      void micListener.start();
+    }
+
+    // Fallback: if Safari/Chrome waited for a user gesture before allowing mic/AudioContext,
+    // activate automatically on the very first tap anywhere in Oli Piano
+    const onFirstTap = () => {
+      if (!userStoppedMicRef.current && micListener.getStatus() === 'idle') {
+        pianoSynth.unlock();
+        void micListener.start();
+      }
+    };
+    window.addEventListener('pointerdown', onFirstTap, { passive: true });
+    window.addEventListener('touchstart', onFirstTap, { passive: true });
+
     return () => {
+      window.removeEventListener('pointerdown', onFirstTap);
+      window.removeEventListener('touchstart', onFirstTap);
       micListener.stop();
     };
   }, []);
@@ -290,11 +310,13 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
   }, []);
 
   const handleStartMic = useCallback(async () => {
+    userStoppedMicRef.current = false;
     pianoSynth.unlock();
     return micListener.start();
   }, []);
 
   const handleStopMic = useCallback(() => {
+    userStoppedMicRef.current = true;
     micListener.stop();
   }, []);
 
@@ -302,19 +324,30 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
     return micListener.calibrateNoiseFloor(1500);
   }, []);
 
-  const openLesson = useCallback((lesson: Lesson, mode: PlayMode = 'wait') => {
-    pianoSynth.unlock();
-    setLessonInitialMode(mode);
-    setActiveLesson(lesson);
-    setScreen('lesson');
+  const ensureMicActiveOnGesture = useCallback(() => {
+    if (!userStoppedMicRef.current && micListener.getStatus() === 'idle') {
+      void micListener.start();
+    }
   }, []);
+
+  const openLesson = useCallback(
+    (lesson: Lesson, mode: PlayMode = 'wait') => {
+      pianoSynth.unlock();
+      ensureMicActiveOnGesture();
+      setLessonInitialMode(mode);
+      setActiveLesson(lesson);
+      setScreen('lesson');
+    },
+    [ensureMicActiveOnGesture]
+  );
 
   const openFreePlay = useCallback(() => {
     pianoSynth.unlock();
+    ensureMicActiveOnGesture();
     const { nextProfile } = recordFreePlayVisit(profileRef.current);
     commitProfile(nextProfile);
     setScreen('freeplay');
-  }, [commitProfile]);
+  }, [commitProfile, ensureMicActiveOnGesture]);
 
   // Synchronous reward callbacks using profileRef (avoids React 18 batching bug)
   const handleLessonComplete = useCallback(
@@ -1187,6 +1220,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
                   type="button"
                   onClick={() => {
                     pianoSynth.unlock();
+                    ensureMicActiveOnGesture();
                     setScreen('game');
                   }}
                   className="btn-tactile surface-card p-4 rounded-3xl border-2 text-left flex items-center gap-3.5 transition-all group hover:scale-[1.01]"

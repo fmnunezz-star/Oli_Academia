@@ -280,16 +280,16 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.id, initialPlayMode]);
 
-  // Configure chord detector in micListener whenever activeStep changes
+  // Configure expected note / chord detector in micListener whenever activeStep changes
   useEffect(() => {
     if (playMode === 'demo' || completionState) {
-      micListener.setExpectedChord(null);
+      micListener.setExpectedNotes(null);
       return;
     }
-    if (activeStep && activeStep.notes.length > 1) {
-      micListener.setExpectedChord(activeStep.notes.map((n) => n.midi));
+    if (activeStep && activeStep.notes.length > 0) {
+      micListener.setExpectedNotes(activeStep.notes.map((n) => n.midi));
     } else {
-      micListener.setExpectedChord(null);
+      micListener.setExpectedNotes(null);
     }
   }, [activeStep, playMode, completionState]);
 
@@ -608,19 +608,29 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         setStreak(0);
 
         const targetMidi = step.notes[0].midi;
+        const isSameNoteWrongOctave = ((midi % 12) + 12) % 12 === ((targetMidi % 12) + 12) % 12;
         const dirHint =
           midi < targetMidi
-            ? 'un pasito más a la derecha →'
-            : 'un pasito más a la izquierda ←';
+            ? isSameNoteWrongOctave
+              ? 'una octava más a la derecha →'
+              : 'un pasito más a la derecha →'
+            : isSameNoteWrongOctave
+              ? 'una octava más a la izquierda ←'
+              : 'un pasito más a la izquierda ←';
 
-        if (nextStepMisses >= 3) {
+        if (isSameNoteWrongOctave) {
           setFeedback({
-            text: `${pickEncouragePhrase(settings.studentName, activeStepIndex + nextStepMisses)} Tocaste ${midiToSolfege(midi)} · Buscamos ${midiToSolfege(targetMidi)} (${dirHint})`,
+            text: `¡Esa es ${midiToSolfege(midi, true)}! Buscamos ${midiToSolfege(targetMidi, true)} (${dirHint})`,
+            tone: 'hint'
+          });
+        } else if (nextStepMisses >= 3) {
+          setFeedback({
+            text: `${pickEncouragePhrase(settings.studentName, activeStepIndex + nextStepMisses)} Tocaste ${midiToSolfege(midi, true)} · Buscamos ${midiToSolfege(targetMidi, true)} (${dirHint})`,
             tone: 'hint'
           });
         } else {
           setFeedback({
-            text: `Casi 🐱 Escuché ${midiToSolfege(midi)} · Probá ${midiToSolfege(targetMidi)} (${dirHint})`,
+            text: `Casi 🐱 Escuché ${midiToSolfege(midi, true)} · Probá ${midiToSolfege(targetMidi, true)} (${dirHint})`,
             tone: 'hint'
           });
         }
@@ -1094,7 +1104,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             <Mic className="w-3.5 h-3.5" />
             {micStatus === 'listening' ? (
               <span className="flex items-center gap-1.5">
-                <span>{livePitch ? midiToSolfege(livePitch.midi) : 'Mic ON'}</span>
+                <span>{livePitch ? midiToSolfege(livePitch.midi, true) : 'Mic ON'}</span>
                 <span className="w-8 h-2 bg-emerald-500/20 rounded-full overflow-hidden hidden sm:inline-block">
                   <span
                     className="block h-full bg-emerald-500"
@@ -1147,22 +1157,45 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     <span>{feedback.text}</span>
                   </div>
 
-                  {/* Empathetic 1-tap help after >=3 misses on the same step */}
-                  {stepMissCount >= 3 && activeStep && (
+                  {/* Empathetic 1-tap help after misses on the same step */}
+                  {stepMissCount >= 2 && activeStep && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={handlePlayHintNote}
-                        className="btn-tactile px-2.5 py-1 rounded-xl text-[11px] font-display font-bold border flex items-center gap-1"
-                        style={{
-                          backgroundColor: 'var(--pill-bg)',
-                          borderColor: 'var(--pill-border)',
-                          color: 'var(--pill-text)'
-                        }}
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                        Escuchar esta nota
-                      </button>
+                      {stepMissCount >= 3 && (
+                        <button
+                          type="button"
+                          onClick={handlePlayHintNote}
+                          className="btn-tactile px-2.5 py-1 rounded-xl text-[11px] font-display font-bold border flex items-center gap-1"
+                          style={{
+                            backgroundColor: 'var(--pill-bg)',
+                            borderColor: 'var(--pill-border)',
+                            color: 'var(--pill-text)'
+                          }}
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                          Escuchar esta nota
+                        </button>
+                      )}
+
+                      {!settings.octaveLenient && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onUpdateSettings({ octaveLenient: true });
+                            setFeedback({
+                              text: '🎹 ¡Octava flexible activada! Ahora acepta la nota en cualquier octava del teclado 💜',
+                              tone: 'info'
+                            });
+                          }}
+                          className="btn-tactile px-2.5 py-1 rounded-xl text-[11px] font-display font-bold border"
+                          style={{
+                            backgroundColor: 'var(--accent-primary-soft)',
+                            borderColor: 'var(--accent-primary)',
+                            color: 'var(--text-primary)'
+                          }}
+                        >
+                          🎹 Activar octava flexible
+                        </button>
+                      )}
 
                       {playMode === 'rhythm' && speed > 0.7 && (
                         <button

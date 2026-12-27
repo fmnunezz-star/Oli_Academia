@@ -133,28 +133,76 @@ export function detectPitchYin(
     }
   }
 
-  // Missing-fundamental guard (rare on small mics for very low notes C2-C3):
-  // Only drop down an octave if spectral energy actually exists at f0/2.
-  const doubleTau = bestTau * 2;
-  if (doubleTau + 2 <= maxTau) {
-    const fCandidate = sampleRate / bestTau;
-    const fHalf = fCandidate / 2;
-    if (fHalf >= minFreq) {
-      const magFund = goertzelMagnitude(buffer, sampleRate, fCandidate);
-      const magHalf = goertzelMagnitude(buffer, sampleRate, fHalf);
-      if (magHalf > magFund * 0.35 && cmndf[doubleTau] < Math.max(threshold, 0.24)) {
-        let localMinTau = doubleTau;
-        let localMinVal = cmndf[doubleTau];
-        for (let t = Math.max(minTau, doubleTau - 2); t <= Math.min(maxTau, doubleTau + 2); t++) {
-          if (cmndf[t] < localMinVal) {
-            localMinVal = cmndf[t];
-            localMinTau = t;
-          }
+  // Missing-fundamental / dominant-harmonic recovery (essential for 61-key electronic keyboards
+  // & small plastic speakers where 2nd harmonic [octave] or 3rd harmonic [octave+fifth, e.g. Mi->Si]
+  // can dip CMNDF below threshold before the true fundamental period T).
+  // Genuine high notes have near-zero energy at f/2, f/3, and non-integer sub-multiples (2f/3, 3f/2),
+  // whereas a lower fundamental with dominant 2nd/3rd harmonics has a deeper CMNDF valley at k*tau
+  // AND measurable energy at the fundamental and/or complementary lower harmonics.
+  const refineSubharmonic = (currentTau: number): number => {
+    const fCand = sampleRate / currentTau;
+    const bestCmndf = cmndf[currentTau];
+    const magCand = Math.max(goertzelMagnitude(buffer, sampleRate, fCand), 1e-7);
+
+    // Check k = 3 (e.g. Mi4 -> Si5 or Mi3 -> Si4) first, then k = 2 (octave up)
+    for (const k of [3, 2] as const) {
+      const targetTau = currentTau * k;
+      if (targetTau + 3 > maxTau) continue;
+      const fSub = fCand / k;
+      if (fSub < minFreq) continue;
+
+      let localMinTau = targetTau;
+      let localMinVal = cmndf[targetTau];
+      const searchRadius = Math.max(3, Math.round(k * 1.5));
+      for (
+        let t = Math.max(minTau, targetTau - searchRadius);
+        t <= Math.min(maxTau, targetTau + searchRadius);
+        t++
+      ) {
+        if (cmndf[t] < localMinVal) {
+          localMinVal = cmndf[t];
+          localMinTau = t;
         }
-        bestTau = localMinTau;
+      }
+
+      // True fundamental must have a genuinely clean CMNDF valley
+      if (localMinVal > Math.max(threshold, 0.28)) continue;
+
+      const fRefinedSub = sampleRate / localMinTau;
+      const magSub = goertzelMagnitude(buffer, sampleRate, fRefinedSub);
+      const subRatio = magSub / magCand;
+
+      if (k === 3) {
+        // For k=3, 2*fSub (= 2/3 * fCand) is NOT a harmonic of fCand, and fSub itself must be present!
+        const magSub2 = goertzelMagnitude(buffer, sampleRate, fRefinedSub * 2);
+        const sub2Ratio = magSub2 / magCand;
+        const hasSubEnergy = subRatio > 0.08 || (subRatio > 0.045 && sub2Ratio > 0.08);
+        const clearlyDeeper = localMinVal < bestCmndf * 0.85 || localMinVal < 0.08;
+        if (hasSubEnergy && clearlyDeeper) {
+          return localMinTau;
+        }
+      } else {
+        // For k=2, 3*fSub (= 1.5 * fCand) is NOT a harmonic of fCand!
+        const magSub3 = goertzelMagnitude(buffer, sampleRate, fRefinedSub * 3);
+        const sub3Ratio = magSub3 / magCand;
+        const hasSubEnergy =
+          subRatio > 0.10 ||
+          (subRatio > 0.03 && sub3Ratio > 0.07) ||
+          (subRatio > 0.015 && sub3Ratio > 0.22);
+        const periodicMatch = localMinVal < Math.max(bestCmndf * 1.12, 0.16);
+        const clearlyDeeper = localMinVal < bestCmndf * 0.88 || subRatio > 0.28;
+        if (hasSubEnergy && periodicMatch && clearlyDeeper) {
+          return localMinTau;
+        }
       }
     }
-  }
+
+    return currentTau;
+  };
+
+  // Run up to 2 passes (handles e.g. 4th harmonic -> 2nd -> fundamental on bass notes)
+  const pass1 = refineSubharmonic(bestTau);
+  bestTau = pass1 !== bestTau ? refineSubharmonic(pass1) : pass1;
 
   // Step 4: Parabolic interpolation for sub-sample precision
   let refinedTau = bestTau;
