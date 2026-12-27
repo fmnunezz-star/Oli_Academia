@@ -1,21 +1,33 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   CheckCircle2,
-  GraduationCap,
+  Mic,
   Play,
+  RotateCcw,
   Sparkles,
   Volume2,
   X
 } from 'lucide-react';
+import { MicStatus, micListener } from '../audio/micListener';
 import { pianoSynth } from '../audio/pianoSynth';
-import { TheoryAudioDemo, TheoryModule, TheoryVisual } from '../data/theory';
-import { isBlackKey, midiToSolfege } from '../music/noteUtils';
-import { AccessoryId, CatId, CatMood, TheoryRewardSummary } from '../types/music';
 import { CAT_MAP } from '../data/rewardsCatalog';
+import { TheoryModule, TheoryPracticeExercise } from '../data/theory';
+import { getNoteColor, midiToSolfege } from '../music/noteUtils';
+import {
+  AccessoryId,
+  CatId,
+  CatMood,
+  KeyEffectId,
+  PitchDetection,
+  SongStep,
+  TheoryRewardSummary,
+  UserSettings
+} from '../types/music';
 import { CatMascot } from './CatMascot';
+import { PianoKeyboard } from './PianoKeyboard';
+import { SheetMusicView } from './SheetMusicView';
 
 export interface TheoryClassModalProps {
   module: TheoryModule | null;
@@ -28,400 +40,451 @@ export interface TheoryClassModalProps {
   onStartFirstLesson?: () => void;
   catId?: CatId;
   accessories?: AccessoryId[];
+  keyEffectId?: KeyEffectId;
   enableFeedbackSounds?: boolean;
+  settings?: UserSettings;
+  micStatus?: MicStatus;
+  livePitch?: PitchDetection | null;
+  lastTriggeredNote?: { midi: number; seq: number } | null;
+  onOpenMicModal?: () => void;
 }
 
-const FINGER_LABELS = [
-  { num: 1, name: 'Pulgar', rightNote: 'Do', leftNote: 'Sol', color: 'from-rose-500 to-pink-500' },
-  { num: 2, name: 'Índice', rightNote: 'Re', leftNote: 'Fa', color: 'from-orange-500 to-amber-500' },
-  { num: 3, name: 'Mayor', rightNote: 'Mi', leftNote: 'Mi', color: 'from-emerald-500 to-teal-500' },
-  { num: 4, name: 'Anular', rightNote: 'Fa', leftNote: 'Re', color: 'from-sky-500 to-indigo-500' },
-  {
-    num: 5,
-    name: 'Meñique',
-    rightNote: 'Sol',
-    leftNote: 'Do',
-    color: 'from-violet-500 to-purple-600'
-  }
+const PC_KEY_MAP: Record<string, number> = {
+  z: 48,
+  x: 50,
+  c: 52,
+  v: 53,
+  b: 55,
+  n: 57,
+  m: 59,
+  a: 60,
+  w: 61,
+  s: 62,
+  e: 63,
+  d: 64,
+  f: 65,
+  t: 66,
+  g: 67,
+  y: 68,
+  h: 69,
+  u: 70,
+  j: 71,
+  k: 72,
+  o: 73,
+  l: 74,
+  p: 75
+};
+
+const FINGER_COLORS = [
+  'from-rose-500 to-pink-500',
+  'from-orange-500 to-amber-500',
+  'from-emerald-500 to-teal-500',
+  'from-sky-500 to-indigo-500',
+  'from-violet-500 to-purple-600'
 ];
 
-const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
+const FINGER_HEIGHTS_RIGHT = ['h-10', 'h-14', 'h-16', 'h-14', 'h-11'];
+const FINGER_HEIGHTS_LEFT = ['h-11', 'h-14', 'h-16', 'h-14', 'h-10'];
 
-const CONFETTI_PIECES = Array.from({ length: 22 }, (_, i) => {
-  const symbols = ['✨', '⭐', '🐾', '💜', '🎵', '💖', '🌟'];
+const CONFETTI_PIECES = Array.from({ length: 24 }, (_, i) => {
+  const symbols = ['✨', '⭐', '🐾', '💜', '🎵', '💖', '🌟', '🎹'];
   return {
     id: i,
     symbol: symbols[i % symbols.length],
     leftPct: 4 + ((i * 19) % 92),
-    delayMs: (i % 7) * 110,
-    durSec: 2.1 + (i % 4) * 0.35,
+    delayMs: (i % 7) * 100,
+    durSec: 2.0 + (i % 4) * 0.35,
     driftPx: (i % 2 === 0 ? 1 : -1) * (12 + (i % 5) * 7),
     sizeClass: i % 3 === 0 ? 'text-xl' : i % 3 === 1 ? 'text-base' : 'text-lg'
   };
 });
 
 /**
- * Maps legacy dark-mode Tailwind color hints from theory.ts into high-contrast
- * vivid badge gradients that look crisp on ALL themes (light pastel + dark starry).
+ * Compact, zero-prose visual concept bar rendered above the piano.
+ * Uses only musical symbols, finger numbers, beat dots, icons, and the live staff.
  */
-function getVividBadgeClasses(colorHint: string): string {
-  if (colorHint.includes('rose')) return 'bg-gradient-to-br from-rose-500 to-pink-500 text-white';
-  if (colorHint.includes('orange'))
-    return 'bg-gradient-to-br from-orange-500 to-amber-500 text-white';
-  if (colorHint.includes('amber'))
-    return 'bg-gradient-to-br from-amber-500 to-orange-500 text-white';
-  if (colorHint.includes('emerald'))
-    return 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white';
-  if (colorHint.includes('fuchsia') || colorHint.includes('purple'))
-    return 'bg-gradient-to-br from-fuchsia-500 to-purple-600 text-white';
-  if (colorHint.includes('indigo'))
-    return 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white';
-  return 'bg-gradient-to-br from-sky-500 to-blue-600 text-white';
-}
+const VisualConceptStage: React.FC<{
+  exercise: TheoryPracticeExercise;
+  activeStep: SongStep | undefined;
+  activeStepIndex: number;
+  currentBeat: number;
+  stepStatuses: Record<string, 'pending' | 'hit' | 'missed'>;
+  heardMidi: number | null;
+  demoBeatPulse: number | null;
+  colorizeNotes: boolean;
+  onPlayPreviewMidis: (midis: number[]) => void;
+}> = ({
+  exercise,
+  activeStep,
+  activeStepIndex,
+  currentBeat,
+  stepStatuses,
+  heardMidi,
+  demoBeatPulse,
+  colorizeNotes,
+  onPlayPreviewMidis
+}) => {
+  const cue = exercise.visualCue;
 
-const MiniTheoryKeyboard: React.FC<{
-  startMidi: number;
-  endMidi: number;
-  highlightMidis: number[];
-  labels?: Record<number, string>;
-}> = ({ startMidi, endMidi, highlightMidis, labels }) => {
-  const [pressedMidi, setPressedMidi] = useState<number | null>(null);
-  const whites: number[] = [];
-  const blacks: { midi: number; leftIndex: number }[] = [];
-
-  for (let m = startMidi; m <= endMidi; m++) {
-    if (!isBlackKey(m)) {
-      whites.push(m);
-    } else if (whites.length > 0) {
-      blacks.push({ midi: m, leftIndex: whites.length - 1 });
-    }
-  }
-
-  const playKey = (midi: number) => {
-    pianoSynth.unlock();
-    pianoSynth.playNote(midi, 0.7, 0.7);
-    setPressedMidi(midi);
-    window.setTimeout(() => setPressedMidi((cur) => (cur === midi ? null : cur)), 240);
-  };
-
-  return (
-    <div className="mx-auto max-w-lg rounded-2xl overflow-hidden shadow-md border-2 border-[var(--surface-border)] bg-[var(--piano-frame-dark)] p-1.5 pt-2.5">
-      {/* Mini decorative felt ribbon */}
-      <div
-        className="h-1.5 w-full rounded-full mb-1 opacity-90"
-        style={{ backgroundColor: 'var(--piano-felt)' }}
-      />
-      <div className="relative select-none h-32 sm:h-36">
-        <div className="flex h-full gap-0.5">
-          {whites.map((midi) => {
-            const highlighted = highlightMidis.includes(midi);
-            const active = pressedMidi === midi;
-            const label = labels?.[midi] ?? midiToSolfege(midi, false);
-            return (
-              <button
-                key={midi}
-                type="button"
-                onClick={() => playKey(midi)}
-                className={`flex-1 rounded-b-xl border transition-all flex flex-col items-center justify-end pb-2 text-[10px] sm:text-[11px] font-black shadow-sm ${
-                  active
-                    ? 'bg-fuchsia-300 border-fuchsia-500 text-purple-950 scale-[0.97]'
-                    : highlighted
-                      ? 'bg-gradient-to-b from-purple-50 via-purple-100 to-fuchsia-200 border-purple-500 text-purple-950 ring-2 ring-purple-400/60'
-                      : 'bg-white hover:bg-purple-50/70 border-purple-200 text-purple-900/75'
-                }`}
-              >
-                <span className="leading-tight px-0.5 text-center">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Black keys overlay */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[58%]">
-          {blacks.map(({ midi, leftIndex }) => {
-            const highlighted = highlightMidis.includes(midi);
-            const active = pressedMidi === midi;
-            const leftPct = ((leftIndex + 1) / whites.length) * 100;
-            const widthPct = (1 / whites.length) * 64;
-            return (
-              <button
-                key={midi}
-                type="button"
-                onClick={() => playKey(midi)}
-                style={{ left: `${leftPct - widthPct / 2}%`, width: `${widthPct}%` }}
-                className={`pointer-events-auto absolute top-0 h-full rounded-b-lg border transition-all flex items-end justify-center pb-1.5 text-[9px] sm:text-[10px] font-black ${
-                  active
-                    ? 'bg-pink-400 border-pink-200 text-purple-950 scale-[0.97]'
-                    : highlighted
-                      ? 'bg-gradient-to-b from-fuchsia-500 to-purple-700 border-fuchsia-200 text-white shadow-md'
-                      : 'bg-gradient-to-b from-[#3d235f] to-[#211038] hover:from-[#4c2c75] border-purple-900 text-purple-200'
-                }`}
-              >
-                {labels?.[midi] ?? ''}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </div>
+  const activeRightFingers = new Set(
+    (activeStep?.notes ?? [])
+      .filter((n) => n.hand !== 'left' && n.finger)
+      .map((n) => n.finger as number)
   );
-};
+  const activeLeftFingers = new Set(
+    (activeStep?.notes ?? [])
+      .filter((n) => n.hand === 'left' && n.finger)
+      .map((n) => n.finger as number)
+  );
 
-const VisualDiagram: React.FC<{ visual: TheoryVisual }> = ({ visual }) => {
-  const playAccidental = (midi: number) => {
-    pianoSynth.unlock();
-    pianoSynth.playNote(midi, 0.8, 0.72);
-  };
+  const staffView = exercise.clef ? (
+    <SheetMusicView
+      steps={exercise.steps}
+      clef={exercise.clef}
+      keySignature={exercise.keySignature}
+      timeSignature={exercise.timeSignature ?? [4, 4]}
+      currentBeat={currentBeat}
+      activeStepIndex={activeStepIndex}
+      stepStatuses={stepStatuses}
+      showNoteNames={
+        cue.kind === 'staff' ? Boolean(cue.showNoteNamesOnStaff) : !exercise.isChallenge
+      }
+      showFingerNumbers={exercise.showFingerNumbers}
+      colorizeNotes={colorizeNotes}
+      heardMidi={heardMidi}
+      compact
+      hideCallout
+    />
+  ) : null;
 
-  if (visual.type === 'keyboard') {
+  if (cue.kind === 'black-keys-pair') {
     return (
-      <div className="p-4 rounded-3xl bg-[var(--surface-muted)] border-2 border-[var(--surface-border)] space-y-3">
-        <MiniTheoryKeyboard
-          startMidi={visual.startMidi ?? 60}
-          endMidi={visual.endMidi ?? 72}
-          highlightMidis={visual.highlightMidis}
-          labels={visual.labels}
-        />
-        <p className="text-xs text-center text-[var(--text-secondary)] font-bold">
-          🎹 Tocá cualquier tecla para escucharla · {visual.caption}
-        </p>
+      <div className="flex flex-col items-center justify-center gap-3 py-2">
+        {/* Iconic 2-black-keys -> Do visual badge (zero prose!) */}
+        <div className="flex items-end gap-3 px-5 py-3 rounded-3xl bg-[var(--surface)] border-2 border-[var(--surface-border)] shadow-sm">
+          <div className="relative flex flex-col items-center">
+            <span className="text-lg leading-none mb-1 animate-bounce">🐾</span>
+            <div className="w-12 h-14 rounded-b-xl bg-gradient-to-b from-rose-100 to-rose-400 border-2 border-rose-500 flex items-end justify-center pb-1.5 font-display font-black text-sm text-rose-950 shadow-md">
+              Do
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center gap-1 pb-2">
+            <div className="flex items-start gap-1.5">
+              <div className="w-6 h-10 rounded-b-lg bg-gradient-to-b from-amber-400 to-amber-700 border-2 border-amber-200 shadow-md animate-pulse-soft" />
+              <div className="w-6 h-10 rounded-b-lg bg-gradient-to-b from-amber-400 to-amber-700 border-2 border-amber-200 shadow-md animate-pulse-soft" />
+            </div>
+            <span className="text-xs font-black text-amber-400">← 2</span>
+          </div>
+        </div>
+
+        {/* Visual target sequence pills (Do · Re · Mi) */}
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {exercise.steps.map((st, idx) => {
+            const stStatus = stepStatuses[st.id] ?? 'pending';
+            const isCur = idx === activeStepIndex;
+            const col = getNoteColor(st.notes[0].midi);
+            return (
+              <div
+                key={st.id}
+                className={`min-w-[3rem] px-3 py-1.5 rounded-2xl border-2 font-display font-black text-sm sm:text-base transition-all flex items-center justify-center gap-1 ${
+                  stStatus === 'hit'
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 scale-95'
+                    : isCur
+                      ? 'scale-110 shadow-md text-white border-white/70'
+                      : 'bg-[var(--surface)] border-[var(--surface-border)] text-[var(--text-secondary)] opacity-65'
+                }`}
+                style={
+                  isCur && stStatus !== 'hit'
+                    ? { backgroundColor: col.hex }
+                    : undefined
+                }
+              >
+                {stStatus === 'hit' ? '✓' : st.lyric ?? midiToSolfege(st.notes[0].midi)}
+              </div>
+            );
+          })}
+        </div>
       </div>
     );
   }
 
-  if (visual.type === 'fingers') {
-    if (visual.hand === 'both') {
-      const leftItems = [...FINGER_LABELS].reverse();
-      return (
-        <div className="p-4 rounded-3xl bg-[var(--surface-muted)] border-2 border-[var(--surface-border)] space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--surface-border)] space-y-2">
-              <div className="text-xs font-extrabold text-[var(--text-secondary)] text-center">
-                🤚 Mano Izquierda (espejo · 5 → 1)
-              </div>
-              <div className="grid grid-cols-5 gap-1.5">
-                {leftItems.map((f) => (
-                  <div
-                    key={`lh-${f.num}`}
-                    className={`p-2 rounded-xl bg-gradient-to-b ${f.color} text-white text-center shadow-sm border-b-4 border-black/15`}
-                  >
-                    <div className="font-display text-lg sm:text-xl font-bold leading-none">
-                      {f.num}
-                    </div>
-                    <div className="mt-1.5 px-1 py-0.5 rounded-lg bg-white/25 text-[11px] font-black">
-                      {f.leftNote}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+  if (cue.kind === 'hand') {
+    const renderHandPills = (side: 'left' | 'right') => {
+      const nums = side === 'left' ? [5, 4, 3, 2, 1] : [1, 2, 3, 4, 5];
+      const heights = side === 'left' ? FINGER_HEIGHTS_LEFT : FINGER_HEIGHTS_RIGHT;
+      const activeSet = side === 'left' ? activeLeftFingers : activeRightFingers;
 
-            <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--surface-border)] space-y-2">
-              <div className="text-xs font-extrabold text-[var(--text-secondary)] text-center">
-                ✋ Mano Derecha (1 → 5)
+      return (
+        <div className="flex items-end gap-1.5 sm:gap-2 px-3 py-2.5 rounded-2xl bg-[var(--surface)] border-2 border-[var(--surface-border)] shadow-sm">
+          <span className="text-xl self-center mr-1 select-none" aria-hidden="true">
+            {side === 'left' ? '🤚' : '✋'}
+          </span>
+          {nums.map((num, idx) => {
+            const active = activeSet.has(num);
+            return (
+              <div
+                key={`${side}-${num}`}
+                className={`w-9 sm:w-10 ${heights[idx]} rounded-t-full rounded-b-xl bg-gradient-to-b ${
+                  FINGER_COLORS[num - 1]
+                } flex items-center justify-center font-display font-black text-white text-base sm:text-lg transition-all border-2 ${
+                  active
+                    ? 'scale-110 -translate-y-1.5 border-white shadow-lg ring-4 ring-white/35'
+                    : 'opacity-45 border-black/15'
+                }`}
+              >
+                {num}
               </div>
-              <div className="grid grid-cols-5 gap-1.5">
-                {FINGER_LABELS.map((f) => (
-                  <div
-                    key={`rh-${f.num}`}
-                    className={`p-2 rounded-xl bg-gradient-to-b ${f.color} text-white text-center shadow-sm border-b-4 border-black/15`}
-                  >
-                    <div className="font-display text-lg sm:text-xl font-bold leading-none">
-                      {f.num}
-                    </div>
-                    <div className="mt-1.5 px-1 py-0.5 rounded-lg bg-white/25 text-[11px] font-black">
-                      {f.rightNote}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          <p className="text-xs text-center text-[var(--text-secondary)] font-bold">
-            {visual.caption}
-          </p>
+            );
+          })}
         </div>
       );
-    }
+    };
 
-    const items = visual.hand === 'left' ? [...FINGER_LABELS].reverse() : FINGER_LABELS;
     return (
-      <div className="p-4 rounded-3xl bg-[var(--surface-muted)] border-2 border-[var(--surface-border)] space-y-3">
-        <div className="grid grid-cols-5 gap-2">
-          {items.map((f) => (
-            <div
-              key={f.num}
-              className={`p-2.5 sm:p-3 rounded-2xl bg-gradient-to-b ${f.color} text-white text-center shadow-md border-b-4 border-black/15`}
-            >
-              <div className="font-display text-2xl sm:text-3xl font-bold leading-none">
-                {f.num}
-              </div>
-              <div className="text-[11px] font-extrabold opacity-95 mt-1 truncate">{f.name}</div>
-              <div className="mt-2 px-1.5 py-0.5 rounded-xl bg-white/25 backdrop-blur-sm text-xs font-black">
-                {visual.hand === 'left' ? f.leftNote : f.rightNote}
-              </div>
-            </div>
-          ))}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {(cue.hand === 'left' || cue.hand === 'both') && renderHandPills('left')}
+          {(cue.hand === 'right' || cue.hand === 'both') && renderHandPills('right')}
         </div>
-        <p className="text-xs text-center text-[var(--text-secondary)] font-bold">
-          {visual.caption}
-        </p>
+        {staffView}
       </div>
     );
   }
 
-  if (visual.type === 'rhythm') {
-    const rhythmGridCols =
-      visual.items.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3';
+  if (cue.kind === 'rhythm') {
+    const beatsPerBar = cue.timeSignature[0];
+    const activeBeatIdx =
+      demoBeatPulse !== null
+        ? demoBeatPulse % beatsPerBar
+        : Math.floor(currentBeat) % beatsPerBar;
+
     return (
-      <div className="p-4 rounded-3xl bg-[var(--surface-muted)] border-2 border-[var(--surface-border)] space-y-3">
-        <div className={`grid ${rhythmGridCols} gap-3`}>
-          {visual.items.map((item) => (
-            <div
-              key={item.name}
-              className="p-3.5 rounded-2xl bg-[var(--surface)] border-2 border-[var(--surface-border)] text-center flex flex-col items-center justify-center gap-1.5 shadow-sm"
-            >
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          {/* Animated pulsing beat dots */}
+          <div className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[var(--surface)] border-2 border-[var(--surface-border)]">
+            <span className="font-display font-black text-sm text-[var(--accent-primary)] mr-1">
+              {cue.timeSignature[0]}/{cue.timeSignature[1]}
+            </span>
+            {Array.from({ length: beatsPerBar }).map((_, bIdx) => {
+              const isCurrentBeat = bIdx === activeBeatIdx;
+              const isDownbeat = bIdx === 0;
+              return (
+                <span
+                  key={bIdx}
+                  className={`rounded-full transition-all flex items-center justify-center font-black text-[11px] ${
+                    isDownbeat ? 'w-7 h-7' : 'w-6 h-6'
+                  } ${
+                    isCurrentBeat
+                      ? 'bg-gradient-to-br from-fuchsia-500 to-purple-600 text-white scale-115 shadow-md ring-2 ring-fuchsia-300/60'
+                      : 'bg-[var(--surface-muted)] text-[var(--text-secondary)] border border-[var(--surface-border)]'
+                  }`}
+                >
+                  {bIdx + 1}
+                </span>
+              );
+            })}
+          </div>
+
+          {/* Pure figure symbol badges with beat dot counts */}
+          <div className="flex items-center gap-2">
+            {cue.figures.map((fig) => {
+              const isActiveFig = activeStep?.lyric === fig.symbol;
+              return (
+                <div
+                  key={fig.symbol}
+                  className={`px-3 py-1.5 rounded-2xl border-2 flex items-center gap-2 transition-all ${
+                    isActiveFig
+                      ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary)] scale-105 shadow-sm'
+                      : 'bg-[var(--surface)] border-[var(--surface-border)] opacity-80'
+                  }`}
+                >
+                  <span
+                    className={`w-8 h-8 rounded-xl bg-gradient-to-br ${fig.color} text-white text-lg font-black flex items-center justify-center shadow-sm`}
+                  >
+                    {fig.symbol}
+                  </span>
+                  <span className="flex items-center gap-0.5 text-[var(--accent-primary)] font-black text-xs">
+                    {fig.beats === 0.5
+                      ? '½'
+                      : fig.beats === 1.5
+                        ? '●·'
+                        : '●'.repeat(Math.min(4, Math.round(fig.beats)))}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        {staffView}
+      </div>
+    );
+  }
+
+  if (cue.kind === 'accidental') {
+    return (
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {cue.pairs.map((pair) => {
+            const isActivePair = activeStep?.notes.some((n) => n.midi === pair.midi);
+            return (
+              <button
+                key={pair.to}
+                type="button"
+                onClick={() => onPlayPreviewMidis([pair.midi])}
+                className={`btn-tactile px-3.5 py-2 rounded-2xl border-2 font-display font-black text-sm flex items-center gap-2 transition-all ${
+                  isActivePair
+                    ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white border-white/70 scale-105 shadow-md'
+                    : 'bg-[var(--surface)] border-[var(--surface-border)] text-[var(--text-primary)]'
+                }`}
+              >
+                <span className="opacity-75">{pair.from}</span>
+                <span>{pair.to.includes('♭') ? '←' : '→'}</span>
+                <span className="px-2 py-0.5 rounded-lg bg-black/25 text-white">{pair.to}</span>
+              </button>
+            );
+          })}
+        </div>
+        {staffView}
+      </div>
+    );
+  }
+
+  if (cue.kind === 'interval') {
+    return (
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {cue.badges.map((b) => {
+            const isCur = activeStep?.lyric === b.label || activeStep?.lyric === b.emoji;
+            return (
               <div
-                className={`w-14 h-14 rounded-2xl flex items-center justify-center text-3xl font-black shadow-md ${getVividBadgeClasses(item.color)}`}
+                key={b.label}
+                className={`px-3.5 py-1.5 rounded-2xl border-2 font-display font-black text-sm flex items-center gap-1.5 transition-all ${
+                  isCur
+                    ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white border-white/70 scale-105 shadow-md'
+                    : 'bg-[var(--surface)] border-[var(--surface-border)] text-[var(--text-primary)]'
+                }`}
               >
-                {item.symbol}
+                <span>{b.emoji}</span>
+                <span>{b.label}</span>
               </div>
-              <div className="font-display font-bold text-[var(--text-primary)] text-base mt-0.5">
-                {item.name}
-              </div>
-              <div className="text-xs font-extrabold text-[var(--accent-primary)]">
-                {item.beats}
-              </div>
-              <div className="text-xs font-extrabold text-[var(--pill-text)] bg-[var(--pill-bg)] border border-[var(--pill-border)] px-3 py-0.5 rounded-full">
-                “{item.clap}”
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
-        <p className="text-xs text-center text-[var(--text-secondary)] font-bold">
-          {visual.caption}
-        </p>
+        {staffView}
       </div>
     );
   }
 
-  if (visual.type === 'staff') {
+  if (cue.kind === 'mood-chords') {
     return (
-      <div className="p-4 rounded-3xl bg-[var(--surface-muted)] border-2 border-[var(--surface-border)] space-y-3">
-        {/* Crisp Musical Notebook Sheet Paper */}
-        {visual.clef === 'grand' ? (
-          <div className="flex items-stretch gap-2.5 px-4 py-3 rounded-2xl bg-[var(--sheet-bg)] border-2 border-[var(--sheet-border)] shadow-sm">
-            <div
-              className="flex items-center text-4xl sm:text-5xl text-purple-700/80 font-serif select-none leading-none pr-1 border-r-2 border-purple-900/45"
-              aria-hidden="true"
-            >
-              &#123;
-            </div>
-            <div className="flex-1 space-y-3">
-              <div className="flex items-center gap-3">
-                <div className="w-7 text-center text-3xl text-purple-700 font-serif select-none leading-none">
-                  𝄞
-                </div>
-                <div className="flex-1 space-y-1.5">
-                  {[0, 1, 2, 3, 4].map((line) => (
-                    <div key={`t-${line}`} className="h-[2px] w-full bg-purple-900/45 rounded-full" />
-                  ))}
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-7 text-center text-3xl text-indigo-700 font-serif select-none leading-none">
-                  𝄢
-                </div>
-                <div className="flex-1 space-y-1.5">
-                  {[0, 1, 2, 3, 4].map((line) => (
-                    <div key={`b-${line}`} className="h-[2px] w-full bg-purple-900/45 rounded-full" />
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-[var(--sheet-bg)] border-2 border-[var(--sheet-border)] shadow-sm">
-            <div className="text-3xl sm:text-4xl text-purple-700 font-serif select-none leading-none">
-              {visual.clef === 'bass' ? '𝄢' : '𝄞'}
-            </div>
-            <div className="flex-1 space-y-2">
-              {[0, 1, 2, 3, 4].map((line) => (
-                <div key={line} className="h-[2px] w-full bg-purple-900/45 rounded-full" />
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {visual.highlights.map((h) => (
-            <div
-              key={h.note}
-              className="px-3 py-2.5 rounded-2xl bg-[var(--surface)] border-2 border-[var(--surface-border)] flex items-center justify-between gap-2.5 shadow-sm"
-            >
-              <span
-                className={`px-2.5 py-1 rounded-xl text-xs font-black shrink-0 shadow-sm ${getVividBadgeClasses(h.color)}`}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {cue.badges.map((b) => {
+            const isCur = activeStep?.lyric?.startsWith(b.symbol) || activeStep?.lyric?.includes(b.emoji);
+            return (
+              <button
+                key={`${b.symbol}-${b.emoji}`}
+                type="button"
+                onClick={() => onPlayPreviewMidis(b.midis)}
+                className={`btn-tactile px-4 py-2 rounded-2xl border-2 font-display font-black text-base flex items-center gap-1.5 transition-all ${
+                  isCur
+                    ? 'bg-gradient-to-r from-purple-500 to-fuchsia-500 text-white border-white/75 scale-110 shadow-md'
+                    : 'bg-[var(--surface)] border-[var(--surface-border)] text-[var(--text-primary)] opacity-80'
+                }`}
               >
-                {h.note}
-              </span>
-              <span className="text-xs font-bold text-[var(--text-primary)] text-right leading-snug">
-                {h.position}
-              </span>
-            </div>
-          ))}
+                <span>{b.emoji}</span>
+                <span>{b.symbol}</span>
+              </button>
+            );
+          })}
         </div>
-        <p className="text-xs text-center text-[var(--text-secondary)] font-bold">
-          {visual.caption}
-        </p>
+        {staffView}
       </div>
     );
   }
 
-  // accidentals
-  const accGridCols =
-    visual.examples.length === 3
-      ? 'grid-cols-1 sm:grid-cols-3'
-      : visual.examples.length === 2
-        ? 'grid-cols-1 sm:grid-cols-2'
-        : 'grid-cols-2 sm:grid-cols-4';
-  return (
-    <div className="p-4 rounded-3xl bg-[var(--surface-muted)] border-2 border-[var(--surface-border)] space-y-3">
-      <div className={`grid ${accGridCols} gap-2.5`}>
-        {visual.examples.map((ex) => (
-          <button
-            key={ex.symbol}
-            type="button"
-            onClick={() => playAccidental(ex.midi)}
-            className="btn-tactile p-3.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)]/60 border-2 border-[var(--surface-border)] hover:border-[var(--accent-primary)] text-left transition-all"
-          >
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="min-w-[2.5rem] h-9 px-2 rounded-xl bg-gradient-to-br from-fuchsia-500 to-purple-600 text-white text-sm sm:text-base font-black whitespace-nowrap flex items-center justify-center shadow-sm">
-                {ex.symbol}
-              </span>
-              <Volume2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-            </div>
-            <div className="font-display font-bold text-sm text-[var(--text-primary)] mt-2">
-              {ex.name}
-            </div>
-            <div className="text-[11px] font-extrabold text-[var(--accent-primary)] mt-0.5">
-              {ex.rule}
-            </div>
-            <div className="text-[11px] font-semibold text-[var(--text-secondary)] mt-1 leading-snug">
-              {ex.example}
-            </div>
-          </button>
-        ))}
+  if (cue.kind === 'dynamics') {
+    return (
+      <div className="space-y-2.5">
+        <div className="flex items-end justify-center gap-3">
+          {cue.levels.map((lvl) => {
+            const isCur = activeStep?.lyric?.startsWith(lvl.symbol);
+            return (
+              <div
+                key={lvl.symbol}
+                className={`px-4 py-2 rounded-2xl border-2 flex items-end gap-2 transition-all ${
+                  isCur
+                    ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white border-white/75 scale-110 shadow-md'
+                    : 'bg-[var(--surface)] border-[var(--surface-border)] text-[var(--text-secondary)] opacity-75'
+                }`}
+              >
+                <span className="text-base">{lvl.emoji}</span>
+                <span className="font-serif italic font-black text-lg leading-none">
+                  {lvl.symbol}
+                </span>
+                <div className="flex items-end gap-0.5 h-5">
+                  {[1, 2, 3].map((bar) => (
+                    <span
+                      key={bar}
+                      className={`w-1.5 rounded-full transition-all ${
+                        bar === 1 ? 'h-2' : bar === 2 ? 'h-3.5' : 'h-5'
+                      } ${
+                        bar <= lvl.bars
+                          ? isCur
+                            ? 'bg-white'
+                            : 'bg-[var(--accent-primary)]'
+                          : 'bg-current opacity-20'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {staffView}
       </div>
-      <p className="text-xs text-center text-[var(--text-secondary)] font-bold">
-        🔊 Tocá cada tarjeta para escuchar esa nota clave · {visual.caption}
-      </p>
-    </div>
-  );
+    );
+  }
+
+  if (cue.kind === 'pedal') {
+    return (
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-center gap-3">
+          <div className="px-4 py-1.5 rounded-2xl bg-gradient-to-r from-sky-500/25 to-purple-500/25 border-2 border-sky-400/50 font-serif italic font-black text-base text-[var(--text-primary)] flex items-center gap-2">
+            <span>Ped.</span>
+            <span className="animate-pulse">☁️</span>
+          </div>
+          {cue.chordSymbols.map((ch, i) => {
+            const isFirstHalf = activeStepIndex < Math.ceil(exercise.steps.length / 2);
+            const isCur = (i === 0 && isFirstHalf) || (i === 1 && !isFirstHalf);
+            return (
+              <div
+                key={ch}
+                className={`px-3.5 py-1.5 rounded-2xl border-2 font-display font-black text-sm transition-all ${
+                  isCur
+                    ? 'bg-gradient-to-r from-purple-500 to-fuchsia-500 text-white border-white/75 scale-105 shadow-md'
+                    : 'bg-[var(--surface)] border-[var(--surface-border)] text-[var(--text-secondary)] opacity-65'
+                }`}
+              >
+                {ch}
+              </div>
+            );
+          })}
+        </div>
+        {staffView}
+      </div>
+    );
+  }
+
+  // Default: interactive live staff
+  return staffView;
 };
 
 export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
   module,
-  studentName,
   isCompleted,
   onClose,
   onCompleteTheory,
@@ -429,129 +492,464 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
   onStartFirstLesson,
   catId = 'lulu',
   accessories = [],
-  enableFeedbackSounds = true
+  keyEffectId = 'sparkles',
+  enableFeedbackSounds = true,
+  settings,
+  micStatus = 'idle',
+  livePitch = null,
+  lastTriggeredNote = null,
+  onOpenMicModal
 }) => {
-  const [stepIndex, setStepIndex] = useState(0); // 0..slides.length-1 = slides, slides.length = quiz
-  const [answers, setAnswers] = useState<Record<string, number>>({});
-  const [playingLabel, setPlayingLabel] = useState<string | null>(null);
-  const [lastQuizFeedback, setLastQuizFeedback] = useState<'idle' | 'correct' | 'wrong'>('idle');
-  const [justCompletedQuiz, setJustCompletedQuiz] = useState(false);
+  const [exerciseIdx, setExerciseIdx] = useState(0);
+  const [completedExerciseIds, setCompletedExerciseIds] = useState<Set<string>>(new Set());
+  const [activeStepIndex, setActiveStepIndex] = useState(0);
+  const [currentBeat, setCurrentBeat] = useState(0);
+  const [stepStatuses, setStepStatuses] = useState<Record<string, 'pending' | 'hit' | 'missed'>>({});
+  const [matchedChordNotes, setMatchedChordNotes] = useState<number[]>([]);
+  const [hitFlashMidis, setHitFlashMidis] = useState<number[]>([]);
+  const [demoMidis, setDemoMidis] = useState<number[]>([]);
+  const [demoBeatPulse, setDemoBeatPulse] = useState<number | null>(null);
+  const [isDemoPlaying, setIsDemoPlaying] = useState(false);
+  const [wrongMidi, setWrongMidi] = useState<number | null>(null);
+  const [directionHint, setDirectionHint] = useState<'left' | 'right' | null>(null);
+  const [stepMissCount, setStepMissCount] = useState(0);
+  const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
+  const [streak, setStreak] = useState(0);
+  const [exerciseJustCleared, setExerciseJustCleared] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
   const [rewardSummary, setRewardSummary] = useState<TheoryRewardSummary | null>(null);
+
   const awardedRef = useRef(false);
   const timersRef = useRef<number[]>([]);
+  const lastSeqRef = useRef<number>(-1);
+  const advancingRef = useRef(false);
 
-  const clearAudioTimers = () => {
+  const clearTimers = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
-    setPlayingLabel(null);
-  };
+    setDemoMidis([]);
+    setDemoBeatPulse(null);
+    setIsDemoPlaying(false);
+  }, []);
 
+  // Reset modal when opening a different course
   useEffect(() => {
-    setStepIndex(0);
-    setAnswers({});
-    setLastQuizFeedback('idle');
-    setJustCompletedQuiz(false);
+    clearTimers();
+    setExerciseIdx(0);
+    setCompletedExerciseIds(new Set());
+    setActiveStepIndex(0);
+    setCurrentBeat(0);
+    setStepStatuses({});
+    setMatchedChordNotes([]);
+    setHitFlashMidis([]);
+    setWrongMidi(null);
+    setDirectionHint(null);
+    setStepMissCount(0);
+    setSparkleNotes({});
+    setStreak(0);
+    setExerciseJustCleared(false);
+    setShowCelebration(false);
     setRewardSummary(null);
     awardedRef.current = false;
-    clearAudioTimers();
-    return () => clearAudioTimers();
-  }, [module?.courseId]);
+    advancingRef.current = false;
+    return () => {
+      clearTimers();
+      micListener.setExpectedChord(null);
+      micListener.setPaused(false);
+    };
+  }, [module?.courseId, clearTimers]);
 
-  if (!module) return null;
+  const exercises = module?.exercises ?? [];
+  const currentExercise: TheoryPracticeExercise | undefined = exercises[exerciseIdx];
+  const activeStep: SongStep | undefined = currentExercise?.steps[activeStepIndex];
 
   const completeCallback = onCompleteTheory ?? onComplete;
-  const safeStudentName = studentName.trim() || 'Oli';
-  const catName = CAT_MAP[catId]?.name ?? 'Lulú';
+  const feedbackSoundsEnabled = settings?.enableFeedbackSounds ?? enableFeedbackSounds;
+  const colorizeNotes = settings?.colorizeNotes ?? true;
+  const octaveLenient = settings?.octaveLenient ?? false;
 
-  const totalSteps = module.slides.length + 1; // slides + quiz
-  const isQuizStep = stepIndex >= module.slides.length;
-  const currentSlide = !isQuizStep ? module.slides[stepIndex] : null;
-  const allQuizCorrect = module.quiz.every((q) => answers[q.id] === q.correctIndex);
-
-  const quizCatMood: CatMood =
-    allQuizCorrect || justCompletedQuiz
-      ? 'celebrating'
-      : lastQuizFeedback === 'correct'
-        ? 'happy'
-        : lastQuizFeedback === 'wrong'
-          ? 'encouraging'
-          : 'teacher';
-
-  const playDemo = (demo: TheoryAudioDemo) => {
-    clearAudioTimers();
-    pianoSynth.unlock();
-    setPlayingLabel(demo.label);
-    let maxEnd = 450;
-    demo.steps.forEach((st) => {
-      const dur = st.durationSec ?? 0.6;
-      const vel = st.velocity ?? (st.midis.length > 1 ? 0.65 : 0.72);
-      maxEnd = Math.max(maxEnd, st.delayMs + dur * 1000);
-      const id = window.setTimeout(() => {
-        if (st.midis.length > 1) {
-          pianoSynth.playChord(st.midis, dur, vel);
-        } else if (st.midis.length === 1) {
-          pianoSynth.playNote(st.midis[0], dur, vel);
-        }
-      }, st.delayMs);
-      timersRef.current.push(id);
-    });
-    const endId = window.setTimeout(() => setPlayingLabel(null), maxEnd + 100);
-    timersRef.current.push(endId);
-  };
-
-  const triggerTheoryCompletion = () => {
-    if (awardedRef.current) return;
+  const triggerTheoryCompletion = useCallback(() => {
+    if (!module || awardedRef.current) return;
     awardedRef.current = true;
     const maybeSummary = completeCallback?.(module.courseId);
     if (maybeSummary && typeof maybeSummary === 'object') {
       setRewardSummary(maybeSummary);
     }
-  };
+  }, [completeCallback, module]);
 
-  const handleSelectAnswer = (questionId: string, optionIdx: number, correctIndex: number) => {
-    pianoSynth.unlock();
-    const isRight = optionIdx === correctIndex;
-    const nextAnswers = { ...answers, [questionId]: optionIdx };
-    setAnswers(nextAnswers);
-    setLastQuizFeedback(isRight ? 'correct' : 'wrong');
+  // Play interactive audio + visual demo for the current exercise
+  const playExerciseDemo = useCallback(
+    (ex: TheoryPracticeExercise) => {
+      clearTimers();
+      pianoSynth.unlock();
+      setIsDemoPlaying(true);
 
-    const nowAllCorrect = module.quiz.every((q) => nextAnswers[q.id] === q.correctIndex);
+      const bpm = ex.bpm ?? 80;
+      const msPerBeat = (60 / bpm) * 1000;
+      let maxEndMs = 450;
 
-    if (nowAllCorrect && !awardedRef.current) {
-      triggerTheoryCompletion();
-      setJustCompletedQuiz(true);
-      pianoSynth.playCelebrationFanfare(3, enableFeedbackSounds);
-      const chimeId = window.setTimeout(() => {
-        pianoSynth.playCoinChime(enableFeedbackSounds);
-      }, 720);
-      timersRef.current.push(chimeId);
+      ex.steps.forEach((st, idx) => {
+        const startMs = Math.round(st.beat * msPerBeat) + 120;
+        const durSec = ex.sustainSec ?? Math.max(0.28, (st.duration * msPerBeat) / 1000 * 0.92);
+        const vel = ex.stepVelocities?.[st.id] ?? (st.notes.length > 1 ? 0.64 : 0.72);
+        maxEndMs = Math.max(maxEndMs, startMs + Math.round(durSec * 1000));
+
+        const id = window.setTimeout(() => {
+          const midis = st.notes.map((note) => note.midi);
+          if (midis.length > 1) {
+            pianoSynth.playChord(midis, durSec, vel, false);
+          } else if (midis.length === 1) {
+            pianoSynth.playNote(midis[0], durSec, vel);
+          }
+          const acc = ex.accompanimentByStep?.[st.id];
+          if (acc) {
+            pianoSynth.playChord(acc.midis, acc.durationSec ?? 1.1, acc.velocity ?? 0.44, false);
+          }
+          if (ex.visualCue.kind === 'rhythm') {
+            pianoSynth.playMetronomeClick(Math.floor(st.beat) % ex.visualCue.timeSignature[0] === 0);
+            setDemoBeatPulse(Math.floor(st.beat));
+          }
+          // For challenges, let them hear the melody without giving away the keys visually
+          if (!ex.isChallenge) {
+            setDemoMidis(midis);
+          }
+          if (idx === ex.steps.length - 1) {
+            const clearKeyId = window.setTimeout(() => setDemoMidis([]), Math.min(550, durSec * 900));
+            timersRef.current.push(clearKeyId);
+          }
+        }, startMs);
+        timersRef.current.push(id);
+      });
+
+      const endId = window.setTimeout(() => {
+        setDemoMidis([]);
+        setDemoBeatPulse(null);
+        setIsDemoPlaying(false);
+      }, maxEndMs + 140);
+      timersRef.current.push(endId);
+    },
+    [clearTimers]
+  );
+
+  // Reset exercise state and auto-play a quick visual/audio demo when switching exercises
+  const selectExercise = useCallback(
+    (nextIdx: number) => {
+      if (!module) return;
+      const bounded = Math.max(0, Math.min(module.exercises.length - 1, nextIdx));
+      clearTimers();
+      setShowCelebration(false);
+      setExerciseIdx(bounded);
+      setActiveStepIndex(0);
+      setCurrentBeat(0);
+      setStepStatuses({});
+      setMatchedChordNotes([]);
+      setHitFlashMidis([]);
+      setWrongMidi(null);
+      setDirectionHint(null);
+      setStepMissCount(0);
+      setExerciseJustCleared(false);
+      advancingRef.current = false;
+      micListener.resetTracker();
+    },
+    [clearTimers, module]
+  );
+
+  // Auto-play demo when exercise changes (except on celebration screen)
+  useEffect(() => {
+    if (!currentExercise || showCelebration) return;
+    const id = window.setTimeout(() => {
+      playExerciseDemo(currentExercise);
+    }, 240);
+    timersRef.current.push(id);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [module?.courseId, exerciseIdx, showCelebration]);
+
+  // Pause mic during demo playback or celebration fanfare
+  useEffect(() => {
+    const shouldPause = isDemoPlaying || showCelebration || exerciseJustCleared;
+    micListener.setPaused(shouldPause);
+  }, [isDemoPlaying, showCelebration, exerciseJustCleared]);
+
+  // Configure chord detector in micListener for multi-note steps
+  useEffect(() => {
+    if (!activeStep || showCelebration || isDemoPlaying) {
+      micListener.setExpectedChord(null);
       return;
     }
-
-    if (enableFeedbackSounds) {
-      if (isRight) {
-        pianoSynth.playNote(72, 0.3, 0.55);
-        const id = window.setTimeout(() => pianoSynth.playNote(76, 0.45, 0.6), 110);
-        timersRef.current.push(id);
-      } else {
-        pianoSynth.playNote(55, 0.25, 0.4);
-      }
+    if (activeStep.notes.length > 1) {
+      micListener.setExpectedChord(activeStep.notes.map((n) => n.midi));
+    } else {
+      micListener.setExpectedChord(null);
     }
-  };
+  }, [activeStep, showCelebration, isDemoPlaying]);
+
+  // Smoothly track beat position for SheetMusicView
+  useEffect(() => {
+    if (!activeStep) return;
+    setCurrentBeat(activeStep.beat);
+  }, [activeStep]);
+
+  const triggerSparkles = useCallback((midis: number[]) => {
+    setSparkleNotes((prev) => {
+      const next = { ...prev };
+      for (const m of midis) {
+        next[m] = (next[m] ?? 0) + 1;
+      }
+      return next;
+    });
+  }, []);
+
+  // Evaluate any piano note played (touch, mic, or PC keyboard)
+  const evaluatePlayedMidi = useCallback(
+    (midi: number, playAudio: boolean) => {
+      if (!module || !currentExercise || !activeStep || showCelebration || advancingRef.current) {
+        return;
+      }
+
+      // Immediately interrupt demo if Olivia starts playing early
+      if (isDemoPlaying) {
+        clearTimers();
+      }
+
+      if (playAudio) {
+        pianoSynth.unlock();
+        const dur = currentExercise.sustainSec ?? 0.65;
+        const vel = currentExercise.stepVelocities?.[activeStep.id] ?? 0.72;
+        pianoSynth.playNote(midi, dur, vel);
+      }
+
+      // Free-choice composition jam mode (Level 10 Exercise 3)
+      if (currentExercise.freeChoiceMidis && currentExercise.freeChoiceMidis.length > 0) {
+        const isAllowed = currentExercise.freeChoiceMidis.some((allowed) =>
+          octaveLenient ? allowed % 12 === midi % 12 : allowed === midi
+        );
+        if (!isAllowed) {
+          setWrongMidi(midi);
+          const id = window.setTimeout(() => setWrongMidi(null), 260);
+          timersRef.current.push(id);
+          return;
+        }
+
+        const acc = currentExercise.accompanimentByStep?.[activeStep.id];
+        if (acc) {
+          pianoSynth.playChord(acc.midis, acc.durationSec ?? 1.2, acc.velocity ?? 0.45, false);
+        }
+
+        const nextStreak = streak + 1;
+        setStreak(nextStreak);
+        setWrongMidi(null);
+        setDirectionHint(null);
+        setHitFlashMidis([midi]);
+        triggerSparkles([midi]);
+        setStepStatuses((prev) => ({ ...prev, [activeStep.id]: 'hit' }));
+
+        const isLastStep = activeStepIndex >= currentExercise.steps.length - 1;
+        if (isLastStep) {
+          advancingRef.current = true;
+          setExerciseJustCleared(true);
+          const nextCompleted = new Set(completedExerciseIds);
+          nextCompleted.add(currentExercise.id);
+          setCompletedExerciseIds(nextCompleted);
+          pianoSynth.playSuccessSparkle(Math.max(4, nextStreak), feedbackSoundsEnabled);
+
+          const nextId = window.setTimeout(() => {
+            if (exerciseIdx >= module.exercises.length - 1) {
+              triggerTheoryCompletion();
+              setShowCelebration(true);
+              pianoSynth.playCelebrationFanfare(3, feedbackSoundsEnabled);
+              const chimeId = window.setTimeout(
+                () => pianoSynth.playCoinChime(feedbackSoundsEnabled),
+                720
+              );
+              timersRef.current.push(chimeId);
+            } else {
+              selectExercise(exerciseIdx + 1);
+            }
+          }, 900);
+          timersRef.current.push(nextId);
+        } else {
+          setActiveStepIndex((i) => i + 1);
+          const clearHitId = window.setTimeout(() => setHitFlashMidis([]), 260);
+          timersRef.current.push(clearHitId);
+        }
+        return;
+      }
+
+      // Standard single-note or chord matching
+      const matchesNote = (expectedMidi: number) =>
+        octaveLenient ? midi % 12 === expectedMidi % 12 : midi === expectedMidi;
+
+      const matchedExpected = activeStep.notes.find(
+        (note) => matchesNote(note.midi) && !matchedChordNotes.includes(note.midi)
+      );
+
+      if (matchedExpected) {
+        const nextMatched = [...matchedChordNotes, matchedExpected.midi];
+        setWrongMidi(null);
+        setDirectionHint(null);
+        setHitFlashMidis(nextMatched);
+        triggerSparkles([matchedExpected.midi]);
+
+        const allStepNotesHit = activeStep.notes.every((n) => nextMatched.includes(n.midi));
+        if (!allStepNotesHit) {
+          setMatchedChordNotes(nextMatched);
+          return;
+        }
+
+        // Complete the step!
+        const nextStreak = streak + 1;
+        setStreak(nextStreak);
+        setMatchedChordNotes([]);
+        setStepMissCount(0);
+        setStepStatuses((prev) => ({ ...prev, [activeStep.id]: 'hit' }));
+
+        const isLastStep = activeStepIndex >= currentExercise.steps.length - 1;
+        if (isLastStep) {
+          advancingRef.current = true;
+          setExerciseJustCleared(true);
+          const nextCompleted = new Set(completedExerciseIds);
+          nextCompleted.add(currentExercise.id);
+          setCompletedExerciseIds(nextCompleted);
+          pianoSynth.playSuccessSparkle(Math.max(4, nextStreak), feedbackSoundsEnabled);
+
+          const isFinalExercise = exerciseIdx >= module.exercises.length - 1;
+          const allDone = module.exercises.every((ex) => nextCompleted.has(ex.id));
+
+          const nextId = window.setTimeout(() => {
+            if (isFinalExercise || allDone) {
+              triggerTheoryCompletion();
+              setShowCelebration(true);
+              pianoSynth.playCelebrationFanfare(3, feedbackSoundsEnabled);
+              const chimeId = window.setTimeout(
+                () => pianoSynth.playCoinChime(feedbackSoundsEnabled),
+                720
+              );
+              timersRef.current.push(chimeId);
+            } else {
+              selectExercise(exerciseIdx + 1);
+            }
+          }, 850);
+          timersRef.current.push(nextId);
+        } else {
+          if (nextStreak % 3 === 0) {
+            pianoSynth.playSuccessSparkle(nextStreak, feedbackSoundsEnabled);
+          }
+          setActiveStepIndex((i) => i + 1);
+          const clearHitId = window.setTimeout(() => setHitFlashMidis([]), 240);
+          timersRef.current.push(clearHitId);
+        }
+      } else {
+        // Wrong key pressed -> pure visual feedback (no text!)
+        setStreak(0);
+        setStepMissCount((c) => c + 1);
+        setWrongMidi(midi);
+        const remainingTargets = activeStep.notes
+          .map((n) => n.midi)
+          .filter((m) => !matchedChordNotes.includes(m));
+        const nearestTarget = remainingTargets[0] ?? activeStep.notes[0].midi;
+        setDirectionHint(midi < nearestTarget ? 'right' : 'left');
+
+        const clearWrongId = window.setTimeout(() => setWrongMidi(null), 320);
+        timersRef.current.push(clearWrongId);
+      }
+    },
+    [
+      activeStep,
+      activeStepIndex,
+      clearTimers,
+      completedExerciseIds,
+      currentExercise,
+      exerciseIdx,
+      feedbackSoundsEnabled,
+      isDemoPlaying,
+      matchedChordNotes,
+      module,
+      octaveLenient,
+      selectExercise,
+      showCelebration,
+      streak,
+      triggerSparkles,
+      triggerTheoryCompletion
+    ]
+  );
+
+  // Live microphone / MIDI note listener
+  useEffect(() => {
+    if (!module || !lastTriggeredNote || lastTriggeredNote.seq === lastSeqRef.current) return;
+    lastSeqRef.current = lastTriggeredNote.seq;
+    evaluatePlayedMidi(lastTriggeredNote.midi, false);
+  }, [lastTriggeredNote, evaluatePlayedMidi, module]);
+
+  // PC keyboard support
+  useEffect(() => {
+    if (!module) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const midi = PC_KEY_MAP[e.key.toLowerCase()];
+      if (midi !== undefined) {
+        evaluatePlayedMidi(midi, true);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [module, evaluatePlayedMidi]);
+
+  const handlePlayPreviewMidis = useCallback((midis: number[]) => {
+    pianoSynth.unlock();
+    if (midis.length > 1) {
+      pianoSynth.playChord(midis, 0.95, 0.68, false);
+    } else if (midis.length === 1) {
+      pianoSynth.playNote(midis[0], 0.8, 0.72);
+    }
+    setDemoMidis(midis);
+    const id = window.setTimeout(() => setDemoMidis([]), 450);
+    timersRef.current.push(id);
+  }, []);
+
+  // Compute keyboard target notes (hidden on challenges until 2 misses so it genuinely tests the skill!)
+  const keyboardTargetNotes = useMemo(() => {
+    if (!currentExercise || !activeStep || showCelebration) return [];
+    if (currentExercise.freeChoiceMidis) return [];
+    const showHintAfterMisses = currentExercise.isChallenge && stepMissCount >= 2;
+    if (!currentExercise.showKeyGuides && !showHintAfterMisses) return [];
+    return activeStep.notes.filter((note) => !matchedChordNotes.includes(note.midi));
+  }, [activeStep, currentExercise, matchedChordNotes, showCelebration, stepMissCount]);
+
+  if (!module || !currentExercise) return null;
+
+  const catMood: CatMood = showCelebration || exerciseJustCleared
+    ? 'celebrating'
+    : isDemoPlaying
+      ? 'teacher'
+      : wrongMidi !== null
+        ? 'encouraging'
+        : streak >= 3
+          ? 'streak'
+          : streak > 0
+            ? 'happy'
+            : 'listening';
 
   const unlockedMilestoneCat = rewardSummary?.milestoneCatUnlocked
     ? CAT_MAP[rewardSummary.milestoneCatUnlocked]
     : null;
 
+  const handleClose = () => {
+    clearTimers();
+    micListener.setExpectedChord(null);
+    micListener.setPaused(false);
+    onClose();
+  };
+
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0c061c]/75 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#0c061c]/82 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="theory-modal-title"
+      aria-label={`Teoría en el Piano Nivel ${module.levelNumber}`}
     >
-      {/* Subtle CSS confetti & sparkle rain on quiz completion */}
-      {justCompletedQuiz && (
+      {/* Confetti celebration rain */}
+      {showCelebration && (
         <div
           className="pointer-events-none fixed inset-0 z-[60] overflow-hidden"
           aria-hidden="true"
@@ -575,426 +973,342 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
         </div>
       )}
 
-      <div className="relative w-full max-w-3xl surface-card bg-michi-pattern border-2 border-[var(--surface-border)] rounded-[2rem] overflow-hidden flex flex-col max-h-[93vh] animate-pop-bounce">
-        {/* Illustrated Music Notebook Header */}
+      <div className="relative w-full max-w-4xl surface-card bg-michi-pattern border-2 border-[var(--surface-border)] rounded-[2rem] overflow-hidden flex flex-col max-h-[95vh] animate-pop-bounce">
+        {/* Compact Icon & Symbol Header (ZERO prose text) */}
         <div
-          className="relative px-5 sm:px-6 pt-5 pb-4 border-b border-[var(--surface-border)]"
+          className="px-4 sm:px-6 py-3 border-b border-[var(--surface-border)] flex items-center justify-between gap-2.5"
           style={{
             background:
               'linear-gradient(135deg, var(--piano-frame-dark) 0%, var(--accent-solid) 58%, var(--accent-secondary) 100%)'
           }}
         >
-          {/* Decorative notebook binder dots */}
-          <div
-            className="pointer-events-none absolute top-1.5 inset-x-8 flex justify-between opacity-35"
-            aria-hidden="true"
-          >
-            {Array.from({ length: 10 }).map((_, i) => (
-              <span key={i} className="w-2.5 h-2.5 rounded-full bg-white shadow-inner" />
-            ))}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-white/25 backdrop-blur-sm border border-white/35 flex items-center justify-center text-xl shrink-0 shadow-sm">
+              {module.emoji}
+            </div>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-2.5 py-1 rounded-xl bg-black/25 border border-white/25 font-display font-black text-white text-sm shrink-0">
+                🎹 {module.levelNumber}
+              </span>
+              <span className="px-3 py-1 rounded-xl bg-white/20 border border-white/30 font-display font-black text-white text-sm sm:text-base truncate">
+                {currentExercise.emoji} {currentExercise.badge}
+              </span>
+              {(isCompleted || showCelebration) && (
+                <span
+                  className="w-7 h-7 rounded-full bg-emerald-400/35 border border-white/40 text-white flex items-center justify-center shrink-0"
+                  aria-label="Completada"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                </span>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-12 h-12 rounded-2xl bg-white/25 backdrop-blur-sm border border-white/35 flex items-center justify-center text-2xl shrink-0 shadow-sm">
-                {module.emoji}
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold text-white/90">
-                  <span className="inline-flex items-center gap-1 uppercase tracking-wider">
-                    <GraduationCap className="w-3.5 h-3.5" />
-                    Cuaderno de Música · Teoría
-                  </span>
-                  {(isCompleted || justCompletedQuiz) && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-400/30 border border-white/35 text-white">
-                      <CheckCircle2 className="w-3 h-3" /> Completada
-                    </span>
-                  )}
-                </div>
-                <h2
-                  id="theory-modal-title"
-                  className="font-display text-lg sm:text-2xl font-bold text-white truncate drop-shadow-sm"
-                >
-                  {module.title}
-                </h2>
-              </div>
-            </div>
-
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenMicModal && (
+              <button
+                type="button"
+                onClick={onOpenMicModal}
+                aria-label="Micrófono"
+                className={`w-10 h-10 rounded-full border flex items-center justify-center transition-all ${
+                  micStatus === 'listening'
+                    ? 'bg-emerald-500 border-emerald-200 text-white shadow-md animate-pulse-soft'
+                    : 'bg-white/20 hover:bg-white/30 border-white/30 text-white'
+                }`}
+              >
+                <Mic className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => {
-                clearAudioTimers();
-                onClose();
-              }}
-              className="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 border border-white/30 text-white flex items-center justify-center shrink-0 transition-colors"
-              aria-label="Cerrar clase"
+              onClick={handleClose}
+              aria-label="Cerrar"
+              className="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 border border-white/30 text-white flex items-center justify-center transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Pastel Paw / Pill Progress Bar */}
-        <div className="px-5 sm:px-6 py-3 flex items-center gap-2 bg-[var(--surface-muted)] border-b border-[var(--surface-border)]">
+        {/* Visual Exercise Progress Pills */}
+        <div className="px-4 sm:px-6 py-2.5 flex items-center gap-2 bg-[var(--surface-muted)] border-b border-[var(--surface-border)]">
           <div className="flex-1 flex items-center gap-1.5 sm:gap-2">
-            {Array.from({ length: totalSteps }).map((_, idx) => {
-              const active = idx === stepIndex;
-              const past = idx < stepIndex;
-              const isQuizDot = idx === module.slides.length;
+            {exercises.map((ex, idx) => {
+              const active = !showCelebration && idx === exerciseIdx;
+              const done = completedExerciseIds.has(ex.id);
               return (
                 <button
-                  key={idx}
+                  key={ex.id}
                   type="button"
-                  onClick={() => {
-                    clearAudioTimers();
-                    setStepIndex(idx);
-                  }}
-                  title={isQuizDot ? 'Mini-desafío' : `Página ${idx + 1}`}
-                  aria-label={isQuizDot ? 'Ir al mini-desafío' : `Ir a la página ${idx + 1}`}
-                  className={`h-6 rounded-full border transition-all flex items-center justify-center text-[11px] font-black ${
+                  onClick={() => selectExercise(idx)}
+                  aria-label={`Ejercicio ${idx + 1}`}
+                  className={`h-7 rounded-full border-2 transition-all flex items-center justify-center text-xs font-black gap-1 ${
                     active
-                      ? isQuizDot
+                      ? ex.isChallenge
                         ? 'flex-[1.5] bg-amber-400 border-amber-500 text-amber-950 shadow-sm'
                         : 'flex-[1.5] bg-[var(--accent-solid)] border-[var(--accent-primary)] text-white shadow-sm'
-                      : past
-                        ? 'flex-1 bg-[var(--accent-primary-soft)] border-[var(--pill-border)] text-[var(--pill-text)] hover:brightness-110'
+                      : done
+                        ? 'flex-1 bg-emerald-500/20 border-emerald-400/70 text-emerald-300'
                         : 'flex-1 bg-[var(--surface)] border-[var(--surface-border)] text-[var(--text-muted)] hover:border-[var(--accent-primary)]/50'
                   }`}
                 >
                   <span aria-hidden="true">
-                    {isQuizDot ? '⭐' : past ? '🐾' : active ? '🎵' : idx + 1}
+                    {done ? '🐾' : ex.isChallenge ? '⭐' : active ? '🎹' : idx + 1}
                   </span>
                 </button>
               );
             })}
           </div>
-          <span className="text-xs font-extrabold text-[var(--text-secondary)] bg-[var(--surface)] border border-[var(--surface-border)] px-3 py-1 rounded-full shrink-0">
-            {isQuizStep ? 'Desafío final' : `Página ${stepIndex + 1}/${module.slides.length}`}
-          </span>
         </div>
 
-        {/* Notebook Page Body */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-5">
-          {currentSlide ? (
-            <>
-              {/* Cat Teacher Speech Bubble */}
-              <div className="p-4 sm:p-5 rounded-3xl bg-[var(--accent-primary-soft)]/70 border-2 border-[var(--pill-border)] flex flex-col sm:flex-row items-center sm:items-start gap-3.5 shadow-sm">
-                <div className="shrink-0">
-                  <CatMascot
-                    catId={catId}
-                    accessories={accessories}
-                    mood="teacher"
-                    size="md"
-                    label={`Profe ${catName} explicando`}
-                  />
-                </div>
-                <div className="flex-1 bg-[var(--surface)] border border-[var(--surface-border)] rounded-2xl p-3.5 sm:p-4 shadow-sm">
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[var(--accent-primary)]">
-                    <span>🐾</span>
-                    <span>Profe {catName} te explica</span>
-                  </div>
-                  <p className="text-sm sm:text-base text-[var(--text-primary)] font-bold mt-1 leading-relaxed">
-                    {currentSlide.teacherMessage}
-                  </p>
-                </div>
-              </div>
+        {/* Main Interactive Piano Practice Body */}
+        {showCelebration ? (
+          <div className="flex-1 overflow-y-auto px-5 py-8 flex flex-col items-center justify-center gap-5">
+            <div className="relative">
+              <CatMascot
+                catId={catId}
+                accessories={accessories}
+                mood="celebrating"
+                size="lg"
+                label="Celebrando"
+              />
+            </div>
 
-              {/* Slide Heading & Numbered Notebook Bullets */}
-              <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface)] border-2 border-[var(--surface-border)] shadow-sm space-y-3">
-                <h3 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] leading-snug">
-                  {currentSlide.heading}
-                </h3>
-                <ul className="space-y-2.5">
-                  {currentSlide.bullets.map((b, i) => (
-                    <li
-                      key={i}
-                      className="flex items-start gap-3 text-sm sm:text-base text-[var(--text-primary)] font-semibold leading-snug"
-                    >
-                      <span
-                        className="w-6 h-6 rounded-full text-white flex items-center justify-center text-xs font-black shrink-0 mt-0.5 shadow-sm"
-                        style={{
-                          background:
-                            'linear-gradient(135deg, var(--accent-solid) 0%, var(--accent-secondary) 100%)'
-                        }}
-                      >
-                        {i + 1}
-                      </span>
-                      <span>{b}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            <div className="flex items-center gap-2 text-3xl sm:text-4xl animate-star-pop">
+              <span>⭐</span>
+              <span>🎹</span>
+              <span>⭐</span>
+            </div>
 
-              {/* Interactive Visual */}
-              {currentSlide.visual && <VisualDiagram visual={currentSlide.visual} />}
-
-              {/* Audio Demos */}
-              {currentSlide.audioDemos && currentSlide.audioDemos.length > 0 && (
-                <div className="flex flex-wrap gap-2.5">
-                  {currentSlide.audioDemos.map((demo) => {
-                    const isPlaying = playingLabel === demo.label;
-                    return (
-                      <button
-                        key={demo.label}
-                        type="button"
-                        onClick={() => playDemo(demo)}
-                        className={`btn-tactile px-4 py-2.5 rounded-2xl font-extrabold text-sm flex items-center gap-2 border-2 transition-all ${
-                          isPlaying
-                            ? 'bg-[var(--accent-solid)] text-white border-[var(--accent-primary)] shadow-tactile-lila'
-                            : 'bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] text-[var(--text-primary)] border-[var(--pill-border)]'
-                        }`}
-                      >
-                        <Volume2
-                          className={`w-4 h-4 ${isPlaying ? 'animate-pulse text-white' : 'text-[var(--accent-primary)]'}`}
-                        />
-                        <span>
-                          {demo.emoji ? `${demo.emoji} ` : ''}
-                          {demo.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+            {/* Pure Icon & Number Reward Chips */}
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {rewardSummary && rewardSummary.coinsEarned > 0 && (
+                <span className="animate-star-pop inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-amber-400 text-amber-950 font-display font-black text-lg shadow-md">
+                  +{rewardSummary.coinsEarned} 🐟
+                </span>
               )}
-            </>
-          ) : (
-            /* MINI QUIZ */
-            <div className="space-y-4">
-              {/* Cat Companion Quiz Header */}
-              <div className="p-4 sm:p-5 rounded-3xl bg-[var(--accent-secondary-soft)]/70 border-2 border-[var(--surface-border)] flex items-center gap-3.5">
-                <div className="shrink-0">
-                  <CatMascot
-                    catId={catId}
-                    accessories={accessories}
-                    mood={quizCatMood}
-                    size="md"
-                    label={`${catName} acompañando el desafío`}
-                  />
-                </div>
-                <div>
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)]">
-                    ¡A ver si quedó claro, {safeStudentName}!
-                  </h3>
-                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] font-semibold mt-0.5">
-                    {allQuizCorrect
-                      ? `¡Respondiste todo genial! ${catName} está saltando de alegría 💜`
-                      : `Respondé estas ${module.quiz.length} preguntitas rápidas con ${catName} para ganar tus Pescaditos 🐟.`}
-                  </p>
-                </div>
-              </div>
-
-              {module.quiz.map((q, qIdx) => {
-                const chosen = answers[q.id];
-                const isCorrect = chosen === q.correctIndex;
-                return (
-                  <div
-                    key={q.id}
-                    className="p-4 sm:p-5 rounded-3xl bg-[var(--surface)] border-2 border-[var(--surface-border)] space-y-3 shadow-sm"
-                  >
-                    <div className="font-display font-bold text-[var(--text-primary)] text-base sm:text-lg leading-snug">
-                      {qIdx + 1}. {q.prompt}
-                    </div>
-                    <div className="grid grid-cols-1 gap-2.5">
-                      {q.options.map((opt, optIdx) => {
-                        const selected = chosen === optIdx;
-                        const rightOption = optIdx === q.correctIndex;
-                        let style =
-                          'bg-[var(--surface-muted)] hover:bg-[var(--accent-primary-soft)]/60 border-[var(--surface-border)] text-[var(--text-primary)]';
-                        let letterStyle =
-                          'bg-[var(--surface)] border border-[var(--surface-border)] text-[var(--text-secondary)]';
-                        if (selected && rightOption) {
-                          style =
-                            'bg-emerald-500/15 border-emerald-500 text-[var(--text-primary)] shadow-md';
-                          letterStyle = 'bg-emerald-500 text-white border-emerald-500';
-                        } else if (selected && !rightOption) {
-                          style = 'bg-rose-500/15 border-rose-400 text-[var(--text-primary)]';
-                          letterStyle = 'bg-rose-500 text-white border-rose-500';
-                        }
-                        return (
-                          <button
-                            key={optIdx}
-                            type="button"
-                            onClick={() => handleSelectAnswer(q.id, optIdx, q.correctIndex)}
-                            className={`btn-tactile w-full min-h-[52px] px-4 py-3 rounded-2xl border-2 text-left text-sm sm:text-base font-extrabold transition-all flex items-center gap-3 ${style}`}
-                          >
-                            <span
-                              className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${letterStyle}`}
-                            >
-                              {OPTION_LETTERS[optIdx] ?? optIdx + 1}
-                            </span>
-                            <span className="leading-snug">{opt}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {chosen !== undefined && (
-                      <div
-                        className={`text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-2xl border ${
-                          isCorrect
-                            ? 'bg-emerald-500/15 border-emerald-400/60 text-[var(--text-primary)]'
-                            : 'bg-amber-400/20 border-amber-400/60 text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {isCorrect
-                          ? `🌟 ¡Sí, ${safeStudentName}! ${q.explanation}`
-                          : `🐾 ¡Casi! Tranquila, probá con otra opción que ya casi la tenés.`}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              {/* Festive Completion Card */}
-              {(allQuizCorrect || isCompleted) && (
-                <div
-                  className="p-5 sm:p-6 rounded-3xl bg-[var(--surface)] border-2 border-[var(--accent-primary)]/50 shadow-tactile-lila space-y-4 animate-pop-bounce"
-                  style={{
-                    backgroundImage:
-                      'linear-gradient(135deg, var(--accent-primary-soft) 0%, var(--accent-secondary-soft) 100%)'
-                  }}
+              {rewardSummary?.dailyGoalJustCompleted && (
+                <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-500 text-white font-display font-black text-base shadow-md">
+                  🎯 ✓
+                </span>
+              )}
+              {rewardSummary?.newlyUnlockedBadges.map((b) => (
+                <span
+                  key={b.id}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--surface)] border-2 border-amber-400/70 text-lg shadow-sm"
                 >
-                  <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-                    <div className="shrink-0">
-                      <CatMascot
-                        catId={catId}
-                        accessories={accessories}
-                        mood="celebrating"
-                        size="lg"
-                        label={`${catName} celebrando la clase completada`}
-                      />
-                    </div>
-                    <div className="flex-1 space-y-2">
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface)] border border-[var(--pill-border)] text-[var(--accent-primary)] text-xs font-extrabold">
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>¡Clase de Teoría completada! 🎉</span>
-                      </div>
-                      <h4 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] leading-tight">
-                        ¡Genia total, {safeStudentName}!
-                      </h4>
-                      <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)]">
-                        Ya dominás estos secretos musicales y podés pasar a tocar las canciones de
-                        este nivel.
-                      </p>
-
-                      {/* Rewards earned from TheoryRewardSummary (if returned) */}
-                      {rewardSummary && (
-                        <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                          {rewardSummary.coinsEarned > 0 && (
-                            <span className="animate-star-pop inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-400 text-amber-950 font-black text-sm shadow-sm">
-                              +{rewardSummary.coinsEarned} 🐟 Pescaditos
-                            </span>
-                          )}
-                          {rewardSummary.dailyGoalJustCompleted && (
-                            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-500 text-white font-extrabold text-xs shadow-sm">
-                              🎯 ¡Misión Diaria cumplida!
-                            </span>
-                          )}
-                          {rewardSummary.coinBreakdown.length > 1 &&
-                            rewardSummary.coinBreakdown.map((item, idx) => (
-                              <span
-                                key={idx}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--surface)] border border-[var(--surface-border)] text-[var(--text-secondary)] font-bold text-[11px]"
-                              >
-                                {item.label}: +{item.amount} 🐟
-                              </span>
-                            ))}
-                        </div>
-                      )}
-
-                      {rewardSummary && rewardSummary.newlyUnlockedBadges.length > 0 && (
-                        <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                          {rewardSummary.newlyUnlockedBadges.map((badge) => (
-                            <span
-                              key={badge.id}
-                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-2xl bg-[var(--surface)] border-2 border-amber-400/70 text-[var(--text-primary)] text-xs font-extrabold shadow-sm"
-                            >
-                              <span>{badge.emoji}</span>
-                              <span>¡Nueva medalla: {badge.title}!</span>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {unlockedMilestoneCat && (
-                        <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white text-xs font-extrabold shadow-md">
-                          <span>👑</span>
-                          <span>
-                            ¡Desbloqueaste a {unlockedMilestoneCat.name} en el Refugio!
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {onStartFirstLesson && (
-                    <div className="flex justify-center sm:justify-end pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerTheoryCompletion();
-                          clearAudioTimers();
-                          onClose();
-                          onStartFirstLesson();
-                        }}
-                        className="btn-tactile px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-emerald-700 text-white font-display font-bold text-base flex items-center gap-2 shadow-lg"
-                      >
-                        <Play className="w-4 h-4 fill-white" />
-                        Ir a practicar en el piano
-                      </button>
-                    </div>
-                  )}
-                </div>
+                  <span>{b.emoji}</span>
+                  <Sparkles className="w-4 h-4 text-amber-400" />
+                </span>
+              ))}
+              {unlockedMilestoneCat && (
+                <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white font-display font-black text-base shadow-md">
+                  👑 {unlockedMilestoneCat.emoji}
+                </span>
               )}
             </div>
-          )}
-        </div>
 
-        {/* Footer Controls */}
-        <div className="px-5 sm:px-6 py-4 bg-[var(--surface-muted)] border-t border-[var(--surface-border)] flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              clearAudioTimers();
-              setStepIndex((i) => Math.max(0, i - 1));
-            }}
-            disabled={stepIndex === 0}
-            className="btn-tactile px-4 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] disabled:opacity-40 border border-[var(--surface-border)] text-[var(--text-primary)] font-extrabold text-sm flex items-center gap-1.5"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Anterior
-          </button>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => selectExercise(0)}
+                aria-label="Repetir"
+                className="btn-tactile px-5 py-3 rounded-2xl bg-[var(--surface)] border-2 border-[var(--surface-border)] text-[var(--text-primary)] font-display font-black text-base flex items-center gap-2"
+              >
+                <RotateCcw className="w-5 h-5" />
+                <span>🎹</span>
+              </button>
 
-          {!isQuizStep ? (
+              {onStartFirstLesson ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerTheoryCompletion();
+                    handleClose();
+                    onStartFirstLesson();
+                  }}
+                  aria-label="Ir a la primera lección"
+                  className="btn-tactile px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-emerald-700 text-white font-display font-black text-lg flex items-center gap-2.5 shadow-lg"
+                >
+                  <Play className="w-5 h-5 fill-white" />
+                  <span>🎹</span>
+                  <ArrowRight className="w-5 h-5" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  aria-label="Terminar"
+                  className="btn-tactile px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-emerald-700 text-white font-display font-black text-lg flex items-center gap-2 shadow-lg"
+                >
+                  <CheckCircle2 className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex flex-col justify-between gap-2.5">
+            {/* Top Interactive Visual & Mascot Row */}
+            <div className="flex flex-col sm:flex-row items-center gap-2.5">
+              {/* Mascot + Big Replay Demo Button */}
+              <div className="flex sm:flex-col items-center gap-2 shrink-0">
+                <div className="relative">
+                  <CatMascot
+                    catId={catId}
+                    accessories={accessories}
+                    mood={catMood}
+                    size="sm"
+                    label="Mascota"
+                  />
+                  {exerciseJustCleared && (
+                    <span className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center text-base font-black shadow-lg animate-star-pop">
+                      ✓
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => playExerciseDemo(currentExercise)}
+                  aria-label="Escuchar demostración"
+                  className={`btn-tactile w-11 h-11 rounded-2xl border-2 flex items-center justify-center transition-all ${
+                    isDemoPlaying
+                      ? 'bg-fuchsia-500 border-white text-white shadow-tactile-lila scale-105'
+                      : 'bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] border-[var(--pill-border)] text-[var(--accent-primary)]'
+                  }`}
+                >
+                  <Volume2 className={`w-5 h-5 ${isDemoPlaying ? 'animate-pulse' : ''}`} />
+                </button>
+              </div>
+
+              {/* Pure Musical Visual Cue / Interactive Staff */}
+              <div className="flex-1 w-full min-w-0">
+                <VisualConceptStage
+                  exercise={currentExercise}
+                  activeStep={activeStep}
+                  activeStepIndex={activeStepIndex}
+                  currentBeat={currentBeat}
+                  stepStatuses={stepStatuses}
+                  heardMidi={livePitch?.midi ?? null}
+                  demoBeatPulse={demoBeatPulse}
+                  colorizeNotes={colorizeNotes}
+                  onPlayPreviewMidis={handlePlayPreviewMidis}
+                />
+              </div>
+            </div>
+
+            {/* Step Progress Dots + Directional Hint Arrow (ZERO text!) */}
+            <div className="flex items-center justify-center gap-2 min-h-[24px]">
+              {directionHint === 'left' && (
+                <span className="px-2.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/60 text-rose-300 font-black text-base animate-pulse">
+                  ←
+                </span>
+              )}
+
+              <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                {currentExercise.steps.map((st, idx) => {
+                  const status = stepStatuses[st.id] ?? 'pending';
+                  const isCur = idx === activeStepIndex;
+                  return (
+                    <span
+                      key={st.id}
+                      className={`rounded-full transition-all flex items-center justify-center font-black ${
+                        status === 'hit'
+                          ? 'w-5 h-5 bg-emerald-500 text-white text-[10px]'
+                          : isCur
+                            ? 'w-6 h-6 bg-[var(--accent-solid)] text-white text-xs ring-2 ring-fuchsia-300/60 scale-110'
+                            : 'w-3 h-3 bg-[var(--surface-border)]'
+                      }`}
+                    >
+                      {status === 'hit' ? '✓' : isCur ? '♪' : ''}
+                    </span>
+                  );
+                })}
+              </div>
+
+              {directionHint === 'right' && (
+                <span className="px-2.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/60 text-rose-300 font-black text-base animate-pulse">
+                  →
+                </span>
+              )}
+            </div>
+
+            {/* Full Interactive Piano Keyboard (Touch + Mic + PC Keyboard) */}
+            <div className="w-full">
+              <PianoKeyboard
+                minMidi={currentExercise.keyRange[0]}
+                maxMidi={currentExercise.keyRange[1]}
+                targetNotes={keyboardTargetNotes}
+                heardMidi={livePitch?.midi ?? null}
+                hitMidis={hitFlashMidis}
+                demoMidis={demoMidis}
+                spotlightMidis={currentExercise.spotlightMidis}
+                wrongMidi={wrongMidi}
+                showNoteNames={currentExercise.showKeyNoteNames}
+                hideBlackKeyNames={currentExercise.hideBlackKeyNames}
+                showFingerNumbers={currentExercise.showFingerNumbers}
+                colorizeNotes={colorizeNotes}
+                keyEffectId={keyEffectId}
+                sparkleNotes={sparkleNotes}
+                heightClass={currentExercise.clef === 'grand' ? 'h-32 sm:h-36' : 'h-40 sm:h-44'}
+                onKeyPress={(midi) => evaluatePlayedMidi(midi, true)}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Minimal Icon Footer Controls (ZERO text) */}
+        {!showCelebration && (
+          <div className="px-4 sm:px-6 py-3 bg-[var(--surface-muted)] border-t border-[var(--surface-border)] flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => selectExercise(exerciseIdx - 1)}
+              disabled={exerciseIdx === 0}
+              aria-label="Ejercicio anterior"
+              className="btn-tactile w-12 h-11 rounded-2xl bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] disabled:opacity-35 border border-[var(--surface-border)] text-[var(--text-primary)] flex items-center justify-center"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => selectExercise(exerciseIdx)}
+              aria-label="Reiniciar ejercicio"
+              className="btn-tactile w-12 h-11 rounded-2xl bg-[var(--surface)] hover:bg-[var(--accent-primary-soft)] border border-[var(--surface-border)] text-[var(--text-secondary)] flex items-center justify-center"
+            >
+              <RotateCcw className="w-5 h-5" />
+            </button>
+
             <button
               type="button"
               onClick={() => {
-                clearAudioTimers();
-                setStepIndex((i) => Math.min(totalSteps - 1, i + 1));
+                if (exerciseIdx >= exercises.length - 1) {
+                  triggerTheoryCompletion();
+                  setShowCelebration(true);
+                  pianoSynth.playCelebrationFanfare(3, feedbackSoundsEnabled);
+                } else {
+                  selectExercise(exerciseIdx + 1);
+                }
               }}
-              className="btn-tactile px-6 py-2.5 rounded-2xl text-white font-display font-bold text-sm sm:text-base flex items-center gap-2 shadow-tactile-lila border-[var(--piano-frame-dark)]"
+              aria-label={
+                exerciseIdx >= exercises.length - 1 ? 'Completar' : 'Siguiente ejercicio'
+              }
+              className="btn-tactile w-14 h-11 rounded-2xl text-white flex items-center justify-center shadow-tactile-lila border-[var(--piano-frame-dark)]"
               style={{
                 background:
-                  'linear-gradient(135deg, var(--accent-solid) 0%, var(--accent-secondary) 100%)'
+                  exerciseIdx >= exercises.length - 1
+                    ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
+                    : 'linear-gradient(135deg, var(--accent-solid) 0%, var(--accent-secondary) 100%)'
               }}
             >
-              {stepIndex === module.slides.length - 1 ? 'Ir al Mini-Desafío ⭐' : 'Siguiente'}
-              <ArrowRight className="w-4 h-4" />
+              {exerciseIdx >= exercises.length - 1 ? (
+                <CheckCircle2 className="w-5 h-5" />
+              ) : (
+                <ArrowRight className="w-5 h-5" />
+              )}
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                triggerTheoryCompletion();
-                clearAudioTimers();
-                onClose();
-              }}
-              className="btn-tactile px-6 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-emerald-700 text-white font-display font-bold text-sm sm:text-base flex items-center gap-2 shadow-lg"
-            >
-              <BookOpen className="w-4 h-4" />
-              Finalizar Clase
-            </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
