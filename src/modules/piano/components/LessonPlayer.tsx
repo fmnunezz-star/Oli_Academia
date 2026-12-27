@@ -506,8 +506,6 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         maxStreakRef.current = nextMaxStreak;
         const nextHits = notesHitCount + 1;
 
-        pianoSynth.playSuccessSparkle(nextStreak, settings.enableFeedbackSounds);
-
         const hitMidisList = step.notes.map((n) => n.midi);
         setStepStatuses((prev) => ({ ...prev, [step.id]: 'hit' }));
         setMatchedChordNotes([]);
@@ -583,7 +581,6 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       maxStreak,
       notesHitCount,
       playMode,
-      settings.enableFeedbackSounds,
       settings.octaveLenient,
       settings.studentName,
       stepMissCount,

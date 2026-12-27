@@ -138,8 +138,6 @@ export const NoteGame: React.FC<NoteGameProps> = ({
         const points = 10 + Math.min(15, nextStreak * 2);
         const nextScore = score + points;
 
-        pianoSynth.playSuccessSparkle(nextStreak, settings.enableFeedbackSounds);
-
         setScore(nextScore);
         setStreak(nextStreak);
         setMaxStreak(nextMaxStreak);
@@ -214,7 +212,6 @@ export const NoteGame: React.FC<NoteGameProps> = ({
       round,
       roundMissCount,
       score,
-      settings.enableFeedbackSounds,
       settings.octaveLenient,
       settings.studentName,
       streak,

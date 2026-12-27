@@ -62,7 +62,7 @@ const SETTING_TOGGLES: SettingToggleItem[] = [
     key: 'enableFeedbackSounds',
     emoji: '✨',
     title: 'Sonidos festivos y de Lulú',
-    desc: 'Controla destellos al acertar, fanfarrias de estrellas y maullidos o ronroneos de Lulú'
+    desc: 'Controla fanfarrias de estrellas, recompensas y maullidos o ronroneos de Lulú'
   }
 ];
 
