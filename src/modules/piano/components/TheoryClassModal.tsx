@@ -712,11 +712,11 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
         clearTimers();
       }
 
-      if (playAudio) {
+      if (playAudio && (settings?.enableGuidePianoOnTouch ?? true)) {
         pianoSynth.unlock();
         const dur = currentExercise.sustainSec ?? 0.65;
         const vel = currentExercise.stepVelocities?.[activeStep.id] ?? 0.72;
-        pianoSynth.playNote(midi, dur, vel);
+        pianoSynth.playNote(midi, dur, vel, true);
       }
 
       // Free-choice composition jam mode (Level 10 Exercise 3)
@@ -751,7 +751,6 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
           const nextCompleted = new Set(completedExerciseIds);
           nextCompleted.add(currentExercise.id);
           setCompletedExerciseIds(nextCompleted);
-          pianoSynth.playSuccessSparkle(Math.max(4, nextStreak), feedbackSoundsEnabled);
 
           const nextId = window.setTimeout(() => {
             if (exerciseIdx >= module.exercises.length - 1) {
@@ -811,7 +810,6 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
           const nextCompleted = new Set(completedExerciseIds);
           nextCompleted.add(currentExercise.id);
           setCompletedExerciseIds(nextCompleted);
-          pianoSynth.playSuccessSparkle(Math.max(4, nextStreak), feedbackSoundsEnabled);
 
           const isFinalExercise = exerciseIdx >= module.exercises.length - 1;
           const allDone = module.exercises.every((ex) => nextCompleted.has(ex.id));
@@ -832,9 +830,6 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
           }, 850);
           timersRef.current.push(nextId);
         } else {
-          if (nextStreak % 3 === 0) {
-            pianoSynth.playSuccessSparkle(nextStreak, feedbackSoundsEnabled);
-          }
           setActiveStepIndex((i) => i + 1);
           const clearHitId = window.setTimeout(() => setHitFlashMidis([]), 240);
           timersRef.current.push(clearHitId);
@@ -867,6 +862,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
       module,
       octaveLenient,
       selectExercise,
+      settings?.enableGuidePianoOnTouch,
       showCelebration,
       streak,
       triggerSparkles,
