@@ -3,9 +3,12 @@ import {
   ArrowLeft,
   Eye,
   Flame,
+  Gauge,
   Lightbulb,
   Mic,
+  Minus,
   Play,
+  Plus,
   RotateCcw,
   Sparkles,
   Square,
@@ -79,6 +82,22 @@ const PRAISE_PHRASES = [
   '¡Hermoso!'
 ];
 
+const MIN_SPEED = 0.3;
+const MAX_SPEED = 1.2;
+
+const SPEED_PRESETS = [
+  { value: 0.4, emoji: '🐢', label: 'Muy lento' },
+  { value: 0.6, emoji: '🐣', label: 'Lento' },
+  { value: 0.75, emoji: '🎵', label: 'Práctica' },
+  { value: 1.0, emoji: '🎹', label: 'Normal' },
+  { value: 1.15, emoji: '🚀', label: 'Rápido' }
+] as const;
+
+function clampSpeed(val: number): number {
+  const clamped = Math.max(MIN_SPEED, Math.min(MAX_SPEED, val));
+  return Math.round(clamped * 20) / 20;
+}
+
 export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   lesson,
   nextLesson,
@@ -96,6 +115,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 }) => {
   const [playMode, setPlayMode] = useState<PlayMode>('wait');
   const [speed, setSpeed] = useState<number>(1);
+  const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
   const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [currentBeat, setCurrentBeat] = useState(0);
   const [stepStatuses, setStepStatuses] = useState<Record<string, 'pending' | 'hit' | 'missed'>>({});
@@ -121,6 +141,27 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const targetBeatRef = useRef<number>(0);
   const demoPlayedStepsRef = useRef<Set<string>>(new Set());
   const lastMetronomeBeatRef = useRef<number>(-1);
+  const speedRef = useRef<number>(speed);
+  const speedMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    speedRef.current = speed;
+  }, [speed]);
+
+  useEffect(() => {
+    if (!speedMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (speedMenuRef.current && !speedMenuRef.current.contains(e.target as Node)) {
+        setSpeedMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handleClickOutside);
+    return () => window.removeEventListener('mousedown', handleClickOutside);
+  }, [speedMenuOpen]);
+
+  const effectiveBpm = Math.max(20, Math.round(lesson.bpm * speed));
+  const speedPct = Math.round(speed * 100);
+  const speedEmoji = speed <= 0.55 ? '🐢' : speed < 0.95 ? '🐣' : speed > 1.05 ? '🚀' : '🎵';
 
   const activeStep = lesson.steps[activeStepIndex];
 
@@ -223,13 +264,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
     let raf = 0;
     let lastTs = performance.now();
-    const beatsPerSec = (lesson.bpm * speed) / 60;
     const lastStep = lesson.steps[lesson.steps.length - 1];
     const endBeat = lastStep ? lastStep.beat + lastStep.duration + 0.5 : 4;
 
     const tick = (now: number) => {
       const dtSec = Math.min(0.1, (now - lastTs) / 1000);
       lastTs = now;
+      const beatsPerSec = (lesson.bpm * speedRef.current) / 60;
       beatRef.current += dtSec * beatsPerSec;
       const b = beatRef.current;
       setCurrentBeat(b);
@@ -307,7 +348,6 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     maxStreak,
     playMode,
     settings.metronomeEnabled,
-    speed,
     triggerLessonComplete
   ]);
 
@@ -582,15 +622,117 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
         {/* Right: Speed, View, Mic Status, Restart */}
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Speed toggle */}
-          <button
-            type="button"
-            onClick={() => setSpeed((s) => (s === 1 ? 0.6 : s === 0.6 ? 0.8 : 1))}
-            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-sky-300 border border-slate-700"
-            title="Cambiar velocidad"
-          >
-            {Math.round(speed * 100)}%
-          </button>
+          {/* Speed control: inline - / % / + stepper + dropdown presets & slider */}
+          <div ref={speedMenuRef} className="relative">
+            <div className="flex items-center bg-slate-800/90 rounded-xl border border-slate-700 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setSpeed((s) => clampSpeed(s - 0.1))}
+                disabled={speed <= MIN_SPEED}
+                className="px-2 py-1.5 hover:bg-slate-700 disabled:opacity-35 text-slate-200 transition-colors"
+                title="Bajar velocidad (-10%)"
+                aria-label="Bajar velocidad"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSpeedMenuOpen((o) => !o)}
+                className={`px-2 py-1.5 text-xs font-extrabold flex items-center gap-1 border-x border-slate-700/80 transition-colors ${
+                  speed < 1
+                    ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
+                    : 'text-sky-300 hover:bg-slate-700'
+                }`}
+                title="Elegir velocidad de práctica"
+              >
+                <span>{speedEmoji}</span>
+                <span>{speedPct}%</span>
+                <span className="hidden lg:inline text-[10px] text-slate-400 font-bold">
+                  ({effectiveBpm} BPM)
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSpeed((s) => clampSpeed(s + 0.1))}
+                disabled={speed >= MAX_SPEED}
+                className="px-2 py-1.5 hover:bg-slate-700 disabled:opacity-35 text-slate-200 transition-colors"
+                title="Subir velocidad (+10%)"
+                aria-label="Subir velocidad"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {speedMenuOpen && (
+              <div className="absolute right-0 mt-2 w-72 sm:w-80 p-4 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl z-50 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-sm font-black text-white">
+                    <Gauge className="w-4 h-4 text-sky-400" />
+                    Velocidad
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-xs font-black">
+                    {speedPct}% · {effectiveBpm} BPM
+                  </span>
+                </div>
+
+                {/* Smooth Slider (30% - 120%) */}
+                <div className="space-y-1">
+                  <input
+                    type="range"
+                    min={30}
+                    max={120}
+                    step={5}
+                    value={speedPct}
+                    onChange={(e) => setSpeed(clampSpeed(Number(e.target.value) / 100))}
+                    className="w-full accent-sky-400 cursor-pointer h-2 rounded-lg"
+                    aria-label="Selector de velocidad"
+                  />
+                  <div className="flex justify-between text-[10px] font-bold text-slate-400">
+                    <span>🐢 30%</span>
+                    <span>60%</span>
+                    <span>100%</span>
+                    <span>120% 🚀</span>
+                  </div>
+                </div>
+
+                {/* Quick Presets */}
+                <div className="grid grid-cols-5 gap-1.5">
+                  {SPEED_PRESETS.map((preset) => {
+                    const active = Math.abs(speed - preset.value) < 0.01;
+                    return (
+                      <button
+                        key={preset.value}
+                        type="button"
+                        onClick={() => {
+                          setSpeed(preset.value);
+                          setSpeedMenuOpen(false);
+                        }}
+                        className={`py-2 px-1 rounded-xl text-center border transition-all ${
+                          active
+                            ? 'bg-sky-500 text-white border-sky-300 shadow-md'
+                            : 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700'
+                        }`}
+                      >
+                        <div className="text-sm leading-none">{preset.emoji}</div>
+                        <div className="text-[11px] font-black mt-1">
+                          {Math.round(preset.value * 100)}%
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <p className="text-[11px] text-slate-400 leading-snug">
+                  Se aplica en vivo en <strong className="text-slate-200">Ritmo</strong> y{' '}
+                  <strong className="text-slate-200">Demo</strong>. En{' '}
+                  <strong className="text-slate-200">Modo Espera</strong> el piano siempre espera a
+                  tu ritmo.
+                </p>
+              </div>
+            )}
+          </div>
 
           {/* View mode cycle */}
           <button
