@@ -230,7 +230,8 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
     // activate or resume automatically on the very first tap anywhere in Oli Piano
     const onFirstTap = () => {
       if (userStoppedMicRef.current) return;
-      if (micListener.getStatus() === 'idle') {
+      const status = micListener.getStatus();
+      if (status === 'idle' || status === 'error') {
         void micListener.start();
       } else if (micListener.isAudioContextSuspended()) {
         micListener.primeFromGesture();
@@ -331,7 +332,8 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
   const ensureMicActiveOnGesture = useCallback(() => {
     if (!userStoppedMicRef.current) {
       micListener.primeFromGesture();
-      if (micListener.getStatus() === 'idle') {
+      const status = micListener.getStatus();
+      if (status === 'idle' || status === 'error') {
         void micListener.start();
       }
     }

@@ -31,6 +31,13 @@ import { THEME_MAP } from './themes';
 export type { AchievementBadge };
 
 const STORAGE_KEY = 'simply-olivia-profile-v1';
+const CURRENT_MIC_SETTINGS_VERSION = 2;
+
+export const DEFAULT_NOISE_FLOOR = 0.0004;
+
+interface PersistedUserProfile extends UserProfile {
+  micSettingsVersion?: number;
+}
 
 export const DEFAULT_SETTINGS: UserSettings = {
   studentName: 'Olivia',
@@ -40,7 +47,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   viewMode: 'both',
   keyboardLayoutMode: 'oli-49',
   sensitivity: 'normal',
-  noiseFloor: 0.0012,
+  noiseFloor: DEFAULT_NOISE_FLOOR,
   micTransposeSemitones: 0,
   micVoiceFilter: true,
   octaveLenient: false,
@@ -277,25 +284,50 @@ export function loadProfile(todayIso: string = getTodayIso()): UserProfile {
         rewards: createDefaultRewards(todayIso)
       };
     }
-    const parsed = JSON.parse(raw) as Partial<UserProfile>;
+    const parsed = JSON.parse(raw) as Partial<PersistedUserProfile>;
+    const { micSettingsVersion, ...parsedProfile } = parsed;
+    const needsMicSettingsMigration = (micSettingsVersion ?? 0) < CURRENT_MIC_SETTINGS_VERSION;
+    const rawSettings: UserSettings = {
+      ...DEFAULT_SETTINGS,
+      ...(parsedProfile.settings ?? {})
+    };
+    const migratedSettings: UserSettings = needsMicSettingsMigration
+      ? {
+          ...rawSettings,
+          // Reset legacy static broadband noiseFloor (0.005, 0.0025, 0.0012, or noisy room p80 snapshots)
+          // so Volume-1 keyboards work immediately with the adaptive spectral floor.
+          noiseFloor: DEFAULT_NOISE_FLOOR,
+          // Legacy users often chose 'ruidoso' trying to suppress voices before Crystal Pitch-Lock;
+          // reset once to 'normal' (which now handles Volume 1..6) while keeping 'suave' intact.
+          sensitivity: rawSettings.sensitivity === 'ruidoso' ? 'normal' : rawSettings.sensitivity
+        }
+      : {
+          ...rawSettings,
+          noiseFloor:
+            typeof rawSettings.noiseFloor === 'number' && Number.isFinite(rawSettings.noiseFloor)
+              ? Math.max(0.00005, Math.min(0.01, rawSettings.noiseFloor))
+              : DEFAULT_NOISE_FLOOR
+        };
+
     const merged: UserProfile = {
       ...DEFAULT_PROFILE,
-      ...parsed,
-      rewards: parsed.rewards,
-      settings: {
-        ...DEFAULT_SETTINGS,
-        ...(parsed.settings ?? {})
-      },
-      progress: parsed.progress ?? {},
-      completedTheoryIds: Array.isArray(parsed.completedTheoryIds)
-        ? parsed.completedTheoryIds
+      ...parsedProfile,
+      rewards: parsedProfile.rewards,
+      settings: migratedSettings,
+      progress: parsedProfile.progress ?? {},
+      completedTheoryIds: Array.isArray(parsedProfile.completedTheoryIds)
+        ? parsedProfile.completedTheoryIds
         : [],
-      customSongs: Array.isArray(parsed.customSongs) ? parsed.customSongs : []
+      customSongs: Array.isArray(parsedProfile.customSongs) ? parsedProfile.customSongs : []
     };
     const rewards = ensureRewards(merged, todayIso);
     const hydrated: UserProfile = { ...merged, rewards };
     // Persist one-time migrations cleanly
-    if (!parsed.rewards?.retroactiveBonusGranted || !parsed.rewards?.darkDefaultMigrated) {
+    if (
+      !parsedProfile.rewards?.retroactiveBonusGranted ||
+      !parsedProfile.rewards?.darkDefaultMigrated ||
+      needsMicSettingsMigration
+    ) {
       saveProfile(hydrated);
     }
     return hydrated;
@@ -309,7 +341,11 @@ export function loadProfile(todayIso: string = getTodayIso()): UserProfile {
 
 export function saveProfile(profile: UserProfile): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    const payload: PersistedUserProfile = {
+      ...profile,
+      micSettingsVersion: CURRENT_MIC_SETTINGS_VERSION
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {
     // ignore storage quota errors
   }

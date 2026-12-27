@@ -45,7 +45,7 @@ export interface TheoryClassModalProps {
   settings?: UserSettings;
   micStatus?: MicStatus;
   livePitch?: PitchDetection | null;
-  lastTriggeredNote?: { midi: number; seq: number } | null;
+  lastTriggeredNote?: { midi: number; midis?: number[]; seq: number } | null;
   onOpenMicModal?: () => void;
 }
 
@@ -700,9 +700,10 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
     });
   }, []);
 
-  // Evaluate any piano note played (touch, mic, or PC keyboard)
-  const evaluatePlayedMidi = useCallback(
-    (midi: number, playAudio: boolean) => {
+  // Evaluate any piano note(s) played (touch, mic, MIDI, or PC keyboard — supports simultaneous chords!)
+  const evaluatePlayedMidis = useCallback(
+    (playedMidis: number[], playAudio: boolean) => {
+      if (playedMidis.length === 0) return;
       if (!module || !currentExercise || !activeStep || showCelebration || advancingRef.current) {
         return;
       }
@@ -716,16 +717,22 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
         pianoSynth.unlock();
         const dur = currentExercise.sustainSec ?? 0.65;
         const vel = currentExercise.stepVelocities?.[activeStep.id] ?? 0.72;
-        pianoSynth.playNote(midi, dur, vel, true);
+        if (playedMidis.length > 1) {
+          pianoSynth.playChord(playedMidis, dur, vel, true);
+        } else {
+          pianoSynth.playNote(playedMidis[0], dur, vel, true);
+        }
       }
 
       // Free-choice composition jam mode (Level 10 Exercise 3)
       if (currentExercise.freeChoiceMidis && currentExercise.freeChoiceMidis.length > 0) {
-        const isAllowed = currentExercise.freeChoiceMidis.some((allowed) =>
-          octaveLenient ? allowed % 12 === midi % 12 : allowed === midi
+        const matchedAllowed = playedMidis.filter((m) =>
+          currentExercise.freeChoiceMidis!.some((allowed) =>
+            octaveLenient ? allowed % 12 === m % 12 : allowed === m
+          )
         );
-        if (!isAllowed) {
-          setWrongMidi(midi);
+        if (matchedAllowed.length === 0) {
+          setWrongMidi(playedMidis[0]);
           const id = window.setTimeout(() => setWrongMidi(null), 260);
           timersRef.current.push(id);
           return;
@@ -740,8 +747,8 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
         setStreak(nextStreak);
         setWrongMidi(null);
         setDirectionHint(null);
-        setHitFlashMidis([midi]);
-        triggerSparkles([midi]);
+        setHitFlashMidis(matchedAllowed);
+        triggerSparkles(matchedAllowed);
         setStepStatuses((prev) => ({ ...prev, [activeStep.id]: 'hit' }));
 
         const isLastStep = activeStepIndex >= currentExercise.steps.length - 1;
@@ -775,20 +782,24 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
         return;
       }
 
-      // Standard single-note or chord matching
-      const matchesNote = (expectedMidi: number) =>
-        octaveLenient ? midi % 12 === expectedMidi % 12 : midi === expectedMidi;
+      // Standard single-note or simultaneous-chord matching
+      const matchesNote = (playedMidi: number, expectedMidi: number) =>
+        octaveLenient ? playedMidi % 12 === expectedMidi % 12 : playedMidi === expectedMidi;
 
-      const matchedExpected = activeStep.notes.find(
-        (note) => matchesNote(note.midi) && !matchedChordNotes.includes(note.midi)
+      const newlyMatchedTargets = activeStep.notes.filter(
+        (note) =>
+          !matchedChordNotes.includes(note.midi) &&
+          playedMidis.some((m) => matchesNote(m, note.midi))
       );
 
-      if (matchedExpected) {
-        const nextMatched = [...matchedChordNotes, matchedExpected.midi];
+      if (newlyMatchedTargets.length > 0) {
+        const nextMatched = Array.from(
+          new Set([...matchedChordNotes, ...newlyMatchedTargets.map((n) => n.midi)])
+        );
         setWrongMidi(null);
         setDirectionHint(null);
         setHitFlashMidis(nextMatched);
-        triggerSparkles([matchedExpected.midi]);
+        triggerSparkles(newlyMatchedTargets.map((n) => n.midi));
 
         const allStepNotesHit = activeStep.notes.every((n) => nextMatched.includes(n.midi));
         if (!allStepNotesHit) {
@@ -835,7 +846,14 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
           timersRef.current.push(clearHitId);
         }
       } else {
+        // Ignore notes that were already part of the current partially-matched chord
+        const alreadyMatchedHit = playedMidis.some((m) =>
+          matchedChordNotes.some((matched) => matchesNote(m, matched))
+        );
+        if (alreadyMatchedHit) return;
+
         // Wrong key pressed -> pure visual feedback (no text!)
+        const midi = playedMidis[0];
         setStreak(0);
         setStepMissCount((c) => c + 1);
         setWrongMidi(midi);
@@ -870,12 +888,21 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
     ]
   );
 
-  // Live microphone / MIDI note listener
+  const evaluatePlayedMidi = useCallback(
+    (midi: number, playAudio: boolean) => evaluatePlayedMidis([midi], playAudio),
+    [evaluatePlayedMidis]
+  );
+
+  // Live microphone / MIDI note listener (supports simultaneous chords via midis[])
   useEffect(() => {
     if (!module || !lastTriggeredNote || lastTriggeredNote.seq === lastSeqRef.current) return;
     lastSeqRef.current = lastTriggeredNote.seq;
-    evaluatePlayedMidi(lastTriggeredNote.midi, false);
-  }, [lastTriggeredNote, evaluatePlayedMidi, module]);
+    const batch =
+      lastTriggeredNote.midis && lastTriggeredNote.midis.length > 0
+        ? lastTriggeredNote.midis
+        : [lastTriggeredNote.midi];
+    evaluatePlayedMidis(batch, false);
+  }, [lastTriggeredNote, evaluatePlayedMidis, module]);
 
   // PC keyboard support
   useEffect(() => {
