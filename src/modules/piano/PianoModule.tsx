@@ -229,11 +229,14 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
     }
 
     // Fallback: if Safari/Chrome waited for a user gesture before allowing mic/AudioContext,
-    // activate automatically on the very first tap anywhere in Oli Piano
+    // activate or resume automatically on the very first tap anywhere in Oli Piano
     const onFirstTap = () => {
-      if (!userStoppedMicRef.current && micListener.getStatus() === 'idle') {
+      if (userStoppedMicRef.current) return;
+      if (micListener.getStatus() === 'idle') {
         pianoSynth.unlock();
         void micListener.start();
+      } else if (micListener.isAudioContextSuspended()) {
+        micListener.primeFromGesture();
       }
     };
     window.addEventListener('pointerdown', onFirstTap, { passive: true });
@@ -246,10 +249,15 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
     };
   }, []);
 
-  // Sync sensitivity & noise floor with micListener
+  // Sync sensitivity, noise floor, and keyboard transpose alignment with micListener
   useEffect(() => {
     micListener.setSensitivity(profile.settings.sensitivity, profile.settings.noiseFloor);
-  }, [profile.settings.sensitivity, profile.settings.noiseFloor]);
+    micListener.setTransposeSemitones(profile.settings.micTransposeSemitones ?? 0);
+  }, [
+    profile.settings.sensitivity,
+    profile.settings.noiseFloor,
+    profile.settings.micTransposeSemitones
+  ]);
 
   const commitProfile = useCallback((next: UserProfile) => {
     profileRef.current = next;

@@ -231,6 +231,52 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
               Ayudas y sonidos
             </div>
+
+            {/* Piano de Oli 49-key layout switch */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.keyboardLayoutMode !== 'auto'}
+              onClick={() =>
+                onUpdate({
+                  keyboardLayoutMode: settings.keyboardLayoutMode === 'auto' ? 'oli-49' : 'auto'
+                })
+              }
+              className={`w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border-2 text-left transition-all ${
+                settings.keyboardLayoutMode !== 'auto'
+                  ? 'bg-[var(--accent-primary-soft)]/55 border-[var(--accent-primary)]/45'
+                  : 'bg-[var(--surface-muted)] border-[var(--surface-border)] hover:border-[var(--accent-primary)]/35'
+              }`}
+            >
+              <div className="flex items-start gap-3 min-w-0">
+                <span className="text-lg leading-none mt-0.5 shrink-0" aria-hidden="true">
+                  🎹
+                </span>
+                <div className="min-w-0">
+                  <div className="font-extrabold text-sm text-[var(--text-primary)] leading-snug">
+                    Teclado de Oli (49 teclas · Do2 a Do6)
+                  </div>
+                  <div className="text-xs font-medium text-[var(--text-secondary)] mt-0.5 leading-snug">
+                    Muestra las mismas 4 octavas exactas de su piano real en todas las canciones
+                  </div>
+                </div>
+              </div>
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border-2 p-0.5 transition-colors duration-200 ${
+                  settings.keyboardLayoutMode !== 'auto'
+                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)]'
+                    : 'bg-[var(--surface)] border-[var(--surface-border)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
+                    settings.keyboardLayoutMode !== 'auto' ? 'translate-x-6' : 'translate-x-0'
+                  }`}
+                />
+              </span>
+            </button>
+
             {SETTING_TOGGLES.map((item) => {
               const checked = settings[item.key];
               return (

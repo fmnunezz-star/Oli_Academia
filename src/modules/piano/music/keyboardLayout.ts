@@ -1,4 +1,29 @@
+import { KeyboardLayoutMode } from '../types/music';
 import { isBlackKey } from './noteUtils';
+
+/**
+ * Oli's exact 49-key electronic keyboard range:
+ * 4 full octaves starting on Do2 (MIDI 36) through Do6 (MIDI 84) — 29 white keys + 20 black keys,
+ * with Middle C (Do4, MIDI 60) dead center!
+ */
+export const OLI_49_KEY_RANGE: readonly [number, number] = [36, 84];
+
+/**
+ * Resolve displayed keyboard range for any lesson, game, or freeplay stage.
+ * - `'oli-49'` (default): Always mirrors Oli's exact 49-key piano (`Do2..Do6`), expanding only
+ *   if a custom imported MIDI contains notes outside `36..84`.
+ * - `'auto'`: Zooms in on the specific song's `lessonRange`.
+ */
+export function resolveKeyboardRange(
+  lessonRange: [number, number],
+  mode: KeyboardLayoutMode = 'oli-49'
+): [number, number] {
+  if (mode === 'auto') return lessonRange;
+  return [
+    Math.min(OLI_49_KEY_RANGE[0], lessonRange[0]),
+    Math.max(OLI_49_KEY_RANGE[1], lessonRange[1])
+  ];
+}
 
 export interface KeyRect {
   midi: number;

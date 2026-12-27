@@ -499,10 +499,11 @@ export const NoteGame: React.FC<NoteGameProps> = ({
 
         {/* Touch Piano (without highlighting target so Olivia truly guesses!) */}
         <PianoKeyboard
-          minMidi={48}
-          maxMidi={76}
+          minMidi={settings.keyboardLayoutMode === 'auto' ? 48 : 36}
+          maxMidi={settings.keyboardLayoutMode === 'auto' ? 76 : 84}
           targetNotes={[]}
           heardMidi={livePitch?.midi ?? null}
+          heardMidis={livePitch?.activeMidis ?? []}
           hitMidis={hitFlash}
           wrongMidis={wrongFlash}
           keyEffectId={keyEffectId}
