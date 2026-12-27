@@ -69,6 +69,20 @@ function getYesterdayIso(todayIso?: string): string {
   return getTodayIso(base);
 }
 
+// Migrate removed legacy light theme IDs saved in older profiles without losing purchases
+const LEGACY_THEME_MIGRATION: Record<string, ThemeId> = {
+  'lila-sueno': 'noche-estrellas',
+  'frutilla-pastel': 'cerezo-nocturno',
+  'menta-durazno': 'bosque-aurora',
+  'arcoiris-michi': 'noche-dorada'
+};
+
+function normalizeThemeId(rawId: string | undefined): ThemeId | undefined {
+  if (!rawId) return undefined;
+  const mapped = LEGACY_THEME_MIGRATION[rawId] ?? rawId;
+  return THEME_MAP[mapped as ThemeId] ? (mapped as ThemeId) : undefined;
+}
+
 export function createDefaultRewards(todayIso: string = getTodayIso()): RewardsState {
   return {
     coins: 0,
@@ -79,7 +93,7 @@ export function createDefaultRewards(todayIso: string = getTodayIso()): RewardsS
     equippedAccessories: [],
     unlockedEffects: ['sparkles'],
     equippedEffectId: 'sparkles',
-    unlockedThemes: ['noche-estrellas', 'lila-sueno'],
+    unlockedThemes: ['noche-estrellas', 'oceano-zafiro'],
     equippedThemeId: 'noche-estrellas',
     celebratedBadgeIds: [],
     dailyGoal: {
@@ -156,12 +170,14 @@ export function ensureRewards(
     ])
   ).filter((id) => Boolean(KEY_EFFECT_MAP[id]));
 
+  const rawUnlockedThemes = Array.isArray(raw?.unlockedThemes)
+    ? raw.unlockedThemes
+        .map((id) => normalizeThemeId(id))
+        .filter((id): id is ThemeId => Boolean(id))
+    : [];
+
   const unlockedThemes: ThemeId[] = Array.from(
-    new Set<ThemeId>([
-      'noche-estrellas',
-      'lila-sueno',
-      ...(Array.isArray(raw?.unlockedThemes) ? raw.unlockedThemes : [])
-    ])
+    new Set<ThemeId>(['noche-estrellas', 'oceano-zafiro', ...rawUnlockedThemes])
   ).filter((id) => Boolean(THEME_MAP[id]));
 
   const equippedCatId: CatId =
@@ -176,14 +192,10 @@ export function ensureRewards(
       ? raw.equippedEffectId
       : 'sparkles';
 
-  const needsDarkDefaultMigration =
-    !raw?.darkDefaultMigrated &&
-    (!raw?.equippedThemeId || raw.equippedThemeId === 'lila-sueno');
-
-  const equippedThemeId: ThemeId = needsDarkDefaultMigration
-    ? 'noche-estrellas'
-    : raw?.equippedThemeId && unlockedThemes.includes(raw.equippedThemeId)
-      ? raw.equippedThemeId
+  const normalizedEquippedTheme = normalizeThemeId(raw?.equippedThemeId);
+  const equippedThemeId: ThemeId =
+    normalizedEquippedTheme && unlockedThemes.includes(normalizedEquippedTheme)
+      ? normalizedEquippedTheme
       : 'noche-estrellas';
 
   const rawDaily = raw?.dailyGoal;
@@ -322,10 +334,20 @@ export function loadProfile(todayIso: string = getTodayIso()): UserProfile {
     };
     const rewards = ensureRewards(merged, todayIso);
     const hydrated: UserProfile = { ...merged, rewards };
+    const hasLegacyTheme =
+      Boolean(
+        parsedProfile.rewards?.equippedThemeId &&
+          parsedProfile.rewards.equippedThemeId in LEGACY_THEME_MIGRATION
+      ) ||
+      Boolean(
+        parsedProfile.rewards?.unlockedThemes?.some((id) => id in LEGACY_THEME_MIGRATION)
+      );
+
     // Persist one-time migrations cleanly
     if (
       !parsedProfile.rewards?.retroactiveBonusGranted ||
       !parsedProfile.rewards?.darkDefaultMigrated ||
+      hasLegacyTheme ||
       needsMicSettingsMigration
     ) {
       saveProfile(hydrated);

@@ -65,8 +65,8 @@ describe('academyCompanion bridge', () => {
         equippedCatId: 'michi',
         unlockedAccessories: ['bow'],
         equippedAccessories: ['bow'],
-        unlockedThemes: Array.from(new Set([...rewards.unlockedThemes, 'frutilla-pastel'])),
-        equippedThemeId: 'frutilla-pastel'
+        unlockedThemes: Array.from(new Set([...rewards.unlockedThemes, 'cerezo-nocturno'])),
+        equippedThemeId: 'cerezo-nocturno'
       }
     };
 
@@ -74,15 +74,15 @@ describe('academyCompanion bridge', () => {
     expect(saved.catId).toBe('michi');
     expect(saved.equippedCat.name).toBe('Michi');
     expect(saved.accessories).toEqual(['bow']);
-    expect(saved.themeId).toBe('frutilla-pastel');
+    expect(saved.themeId).toBe('cerezo-nocturno');
     expect(saved.coins).toBe(80);
     expect(saved.canAffordNewItem).toBe(true);
 
     const reloaded = loadAcademyCompanion();
     expect(reloaded.catId).toBe('michi');
     expect(reloaded.accessories).toEqual(['bow']);
-    expect(reloaded.themeId).toBe('frutilla-pastel');
-    expect(applyCurrentAcademyTheme()).toBe('frutilla-pastel');
+    expect(reloaded.themeId).toBe('cerezo-nocturno');
+    expect(applyCurrentAcademyTheme()).toBe('cerezo-nocturno');
   });
 
   it('grants Pescaditos for first drawing completion and replay, persisting to wallet', () => {

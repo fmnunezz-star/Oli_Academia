@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ALL_LESSONS } from './curriculum';
-import { ECONOMY } from './rewardsCatalog';
+import { ECONOMY, THEMES } from './rewardsCatalog';
 import {
   canAffordAnyLockedItem,
   computeBadges,
@@ -44,7 +44,7 @@ describe('storage rewards & gamification system', () => {
     });
   });
 
-  it('initializes a fresh profile with Lulú, Noche de Estrellas (plus free Sueño Lila), sparkles, and 14 total badges', () => {
+  it('initializes a fresh profile with Lulú, Noche de Estrellas (plus free Océano Zafiro), sparkles, and 14 total badges', () => {
     const profile = loadProfile('2026-12-27');
     const rewards = ensureRewards(profile, '2026-12-27');
 
@@ -52,20 +52,22 @@ describe('storage rewards & gamification system', () => {
     expect(rewards.equippedCatId).toBe('lulu');
     expect(rewards.unlockedCats).toEqual(['lulu']);
     expect(rewards.equippedThemeId).toBe('noche-estrellas');
-    expect(rewards.unlockedThemes).toEqual(['noche-estrellas', 'lila-sueno']);
+    expect(rewards.unlockedThemes).toEqual(['noche-estrellas', 'oceano-zafiro']);
     expect(rewards.darkDefaultMigrated).toBe(true);
     expect(rewards.equippedEffectId).toBe('sparkles');
     expect(rewards.dailyGoal.date).toBe('2026-12-27');
     expect(canAffordAnyLockedItem(profile)).toBe(false);
+    expect(THEMES).toHaveLength(5);
+    expect(THEMES.every((t) => t.isDark)).toBe(true);
 
     const badges = computeBadges(profile);
     expect(badges).toHaveLength(14);
     expect(badges.every((b) => !b.unlocked)).toBe(true);
   });
 
-  it('migrates previous default lila-sueno profiles to noche-estrellas once while preserving custom choices', () => {
-    // Case 1: Saved profile using old default lila-sueno without darkDefaultMigrated
-    const oldDefaultProfile: UserProfile = {
+  it('migrates removed legacy light themes to equivalent dark themes while preserving custom dark choices', () => {
+    // Case 1: Saved profile using old default lila-sueno
+    const oldDefaultProfile = {
       ...DEFAULT_PROFILE,
       rewards: {
         ...DEFAULT_PROFILE.rewards!,
@@ -73,38 +75,40 @@ describe('storage rewards & gamification system', () => {
         equippedThemeId: 'lila-sueno',
         darkDefaultMigrated: undefined
       }
-    };
+    } as unknown as UserProfile;
     localStorage.setItem('simply-olivia-profile-v1', JSON.stringify(oldDefaultProfile));
 
     const migrated = loadProfile('2026-12-27');
     expect(migrated.rewards?.equippedThemeId).toBe('noche-estrellas');
-    expect(migrated.rewards?.unlockedThemes).toEqual(['noche-estrellas', 'lila-sueno']);
+    expect(migrated.rewards?.unlockedThemes).toEqual(['noche-estrellas', 'oceano-zafiro']);
     expect(migrated.rewards?.darkDefaultMigrated).toBe(true);
 
-    // If user explicitly switches back to Sueño Lila after migration, keep their choice across reloads
-    const switchedBack = equipRewardItem(migrated, 'theme', 'lila-sueno');
-    expect(switchedBack.rewards?.equippedThemeId).toBe('lila-sueno');
+    // Switching to another free dark theme persists across reloads
+    const switchedDark = equipRewardItem(migrated, 'theme', 'oceano-zafiro');
+    expect(switchedDark.rewards?.equippedThemeId).toBe('oceano-zafiro');
     const reloaded = loadProfile('2026-12-27');
-    expect(reloaded.rewards?.equippedThemeId).toBe('lila-sueno');
+    expect(reloaded.rewards?.equippedThemeId).toBe('oceano-zafiro');
 
-    // Case 2: Saved profile with another chosen theme (frutilla-pastel) preserves that theme
-    const customThemeProfile: UserProfile = {
+    // Case 2: Saved profile with removed paid light theme (frutilla-pastel) maps to cerezo-nocturno
+    const legacyPaidProfile = {
       ...DEFAULT_PROFILE,
       rewards: {
         ...DEFAULT_PROFILE.rewards!,
-        unlockedThemes: ['lila-sueno', 'frutilla-pastel'],
+        unlockedThemes: ['lila-sueno', 'frutilla-pastel', 'menta-durazno', 'arcoiris-michi'],
         equippedThemeId: 'frutilla-pastel',
-        darkDefaultMigrated: undefined
+        darkDefaultMigrated: true
       }
-    };
-    localStorage.setItem('simply-olivia-profile-v1', JSON.stringify(customThemeProfile));
+    } as unknown as UserProfile;
+    localStorage.setItem('simply-olivia-profile-v1', JSON.stringify(legacyPaidProfile));
 
     const preserved = loadProfile('2026-12-27');
-    expect(preserved.rewards?.equippedThemeId).toBe('frutilla-pastel');
+    expect(preserved.rewards?.equippedThemeId).toBe('cerezo-nocturno');
     expect(preserved.rewards?.unlockedThemes).toEqual([
       'noche-estrellas',
-      'lila-sueno',
-      'frutilla-pastel'
+      'oceano-zafiro',
+      'cerezo-nocturno',
+      'bosque-aurora',
+      'noche-dorada'
     ]);
     expect(preserved.rewards?.darkDefaultMigrated).toBe(true);
   });
@@ -345,7 +349,7 @@ describe('storage rewards & gamification system', () => {
       ...profile,
       rewards: { ...profile.rewards!, coins: 10 }
     };
-    const failed = unlockRewardItem(brokeProfile, 'theme', 'frutilla-pastel');
+    const failed = unlockRewardItem(brokeProfile, 'theme', 'cerezo-nocturno');
     expect(failed.ok).toBe(false);
     expect(failed.reason).toBe('insufficient_coins');
   });

@@ -27,52 +27,52 @@ export const THEMES: ThemeDefinition[] = [
     pianoFelt: '#A855F7'
   },
   {
-    id: 'lila-sueno',
-    name: 'Sueño Lila',
-    emoji: '💜',
-    description: 'Lavanda luminoso, crema suave y toques violeta pastel: versión clara y dulce.',
+    id: 'oceano-zafiro',
+    name: 'Océano Zafiro',
+    emoji: '🌊',
+    description: 'Azul zafiro profundo con burbujitas celestes y reflejos de luna sobre el mar.',
     price: 0,
-    isDark: false,
-    previewColors: ['#FAF5FF', '#E9D5FF', '#A855F7'],
-    accentHex: '#9333EA',
-    laneBg: '#2E1F47',
-    pianoFelt: '#C084FC'
+    isDark: true,
+    previewColors: ['#091A2E', '#123354', '#38BDF8'],
+    accentHex: '#38BDF8',
+    laneBg: '#081526',
+    pianoFelt: '#22D3EE'
   },
   {
-    id: 'frutilla-pastel',
-    name: 'Frutilla Pastel',
-    emoji: '🍓',
-    description: 'Crema tibio, rosa frutilla y detalles dulces como un cupcake de música.',
+    id: 'cerezo-nocturno',
+    name: 'Cerezo Nocturno',
+    emoji: '🌸',
+    description: 'Terciopelo borgoña nocturno con pétalos de cerezo y brillos rosa cálido.',
     price: 60,
-    isDark: false,
-    previewColors: ['#FFF8F5', '#FBCFE8', '#EC4899'],
-    accentHex: '#EC4899',
-    laneBg: '#3A1F3E',
-    pianoFelt: '#F472B6'
+    isDark: true,
+    previewColors: ['#240F1F', '#4A1D3D', '#F472B6'],
+    accentHex: '#F472B6',
+    laneBg: '#1D0C19',
+    pianoFelt: '#FB7185'
   },
   {
-    id: 'menta-durazno',
-    name: 'Menta y Durazno',
-    emoji: '🍑',
-    description: 'Fresco, suave y primaveral con hojitas menta y brillo durazno.',
+    id: 'bosque-aurora',
+    name: 'Bosque Aurora',
+    emoji: '🌲',
+    description: 'Bosque nocturno esmeralda iluminado con luciérnagas doradas y luz de aurora.',
     price: 75,
-    isDark: false,
-    previewColors: ['#F0FDF9', '#FED7AA', '#10B981'],
-    accentHex: '#10B981',
-    laneBg: '#1D3338',
-    pianoFelt: '#34D399'
+    isDark: true,
+    previewColors: ['#09211C', '#123D34', '#34D399'],
+    accentHex: '#34D399',
+    laneBg: '#071B17',
+    pianoFelt: '#10B981'
   },
   {
-    id: 'arcoiris-michi',
-    name: 'Arcoíris Michi',
-    emoji: '🌈',
-    description: 'Pasteles multicolor alegres y brillantes para grandes estrellas del piano.',
+    id: 'noche-dorada',
+    name: 'Noche Dorada',
+    emoji: '✨',
+    description: 'Cacao oscuro y destellos de oro tibio como un teatro mágico a la luz de las velas.',
     price: 100,
-    isDark: false,
-    previewColors: ['#FDF4FF', '#FDE68A', '#38BDF8'],
-    accentHex: '#D946EF',
-    laneBg: '#2A1E4D',
-    pianoFelt: '#F472B6'
+    isDark: true,
+    previewColors: ['#1C1510', '#3D2B1B', '#FBBF24'],
+    accentHex: '#FBBF24',
+    laneBg: '#16100C',
+    pianoFelt: '#FB923C'
   }
 ];
 
@@ -90,5 +90,10 @@ export function getThemeById(id: ThemeId): ThemeDefinition {
 
 export function applyThemeToDocument(themeId: ThemeId): void {
   if (typeof document === 'undefined') return;
-  document.documentElement.setAttribute('data-theme', themeId);
+  const resolved = getThemeById(themeId);
+  document.documentElement.setAttribute('data-theme', resolved.id);
+  const metaThemeColor = document.querySelector?.('meta[name="theme-color"]');
+  if (metaThemeColor) {
+    metaThemeColor.setAttribute('content', resolved.previewColors[0]);
+  }
 }

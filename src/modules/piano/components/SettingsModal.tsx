@@ -80,8 +80,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const showThemeSection = Boolean(onSelectTheme || unlockedThemes || onOpenRewards);
   const effectiveUnlocked: ThemeId[] =
-    unlockedThemes && unlockedThemes.length > 0 ? unlockedThemes : ['lila-sueno'];
-  const activeThemeId: ThemeId = equippedThemeId ?? effectiveUnlocked[0] ?? 'lila-sueno';
+    unlockedThemes && unlockedThemes.length > 0 ? unlockedThemes : ['noche-estrellas'];
+  const activeThemeId: ThemeId = equippedThemeId ?? effectiveUnlocked[0] ?? 'noche-estrellas';
   const availableThemes = THEMES.filter((t) => effectiveUnlocked.includes(t.id));
   const lockedThemesCount = Math.max(0, THEMES.length - availableThemes.length);
 
@@ -197,7 +197,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         {theme.emoji} {theme.name}
                       </span>
                       {isActive && (
-                        <span className="w-4 h-4 rounded-full bg-[var(--accent-primary)] text-white flex items-center justify-center">
+                        <span className="w-4 h-4 rounded-full bg-[var(--accent-solid)] text-white flex items-center justify-center">
                           <Check className="w-2.5 h-2.5 stroke-[3]" />
                         </span>
                       )}

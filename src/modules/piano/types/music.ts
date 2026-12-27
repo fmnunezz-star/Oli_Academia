@@ -99,11 +99,11 @@ export type AccessoryId =
 export type AccessorySlot = 'head' | 'face' | 'neck' | 'back';
 export type KeyEffectId = 'sparkles' | 'paws' | 'hearts' | 'bubbles' | 'notes' | 'rainbow';
 export type ThemeId =
-  | 'lila-sueno'
-  | 'frutilla-pastel'
-  | 'menta-durazno'
   | 'noche-estrellas'
-  | 'arcoiris-michi';
+  | 'oceano-zafiro'
+  | 'cerezo-nocturno'
+  | 'bosque-aurora'
+  | 'noche-dorada';
 export type CatMood =
   | 'idle'
   | 'listening'
