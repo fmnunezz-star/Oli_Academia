@@ -19,6 +19,7 @@ function animeSteps(slug: string): { coverImage: string; stepImages: string[] } 
 export const ANIME_PELOS_LESSONS: DrawingLesson[] = [
   {
     id: 'anime-bob-viento',
+    code: 'A3a',
     levelId: 'nivel-anime-pelos',
     order: 7,
     title: 'Bob Corto al Viento',
@@ -245,6 +246,7 @@ export const ANIME_PELOS_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-coletas-gemelas',
+    code: 'A3b',
     levelId: 'nivel-anime-pelos',
     order: 8,
     title: 'Coletas Gemelas con Moños',
@@ -471,6 +473,7 @@ export const ANIME_PELOS_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-pelo-largo-trenza',
+    code: 'A3c',
     levelId: 'nivel-anime-pelos',
     order: 9,
     title: 'Pelo Largo con Trenza y Estrella',
@@ -697,6 +700,7 @@ export const ANIME_PELOS_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-rodetes-dobles',
+    code: 'A3d',
     levelId: 'nivel-anime-pelos',
     order: 10,
     title: 'Rodetes Dobles con Flequillo',

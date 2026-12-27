@@ -64,7 +64,30 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 5 secciones / 18 cl
       }
     }
 
+    // Verify unique code prefixes on style lines and unique section codes matching prefix
+    const prefixes = DRAWING_STYLE_LINES.map((l) => l.codePrefix);
+    expect(new Set(prefixes).size).toBe(prefixes.length);
+    for (const p of prefixes) {
+      expect(p).toMatch(/^[A-Z]$/);
+    }
+
+    const levelCodes = DRAWING_LEVELS.map((l) => l.code);
+    expect(new Set(levelCodes).size).toBe(levelCodes.length);
+    const levelCodeById = new Map<string, string>();
+    for (const level of DRAWING_LEVELS) {
+      const line = DRAWING_STYLE_LINES.find((s) => s.id === level.styleLine);
+      expect(line, `Missing style line for ${level.id}`).toBeDefined();
+      expect(level.code).toMatch(new RegExp(`^${line!.codePrefix}[1-9]\\d*$`));
+      levelCodeById.set(level.id, level.code);
+    }
+
+    const lessonCodes = ALL_DRAWING_LESSONS.map((l) => l.code);
+    expect(new Set(lessonCodes).size).toBe(lessonCodes.length);
+
     for (const lesson of ALL_DRAWING_LESSONS) {
+      const expectedLevelCode = levelCodeById.get(lesson.levelId);
+      expect(expectedLevelCode, `Missing level code for ${lesson.id}`).toBeDefined();
+      expect(lesson.code).toMatch(new RegExp(`^${expectedLevelCode}[a-z]+$`));
       expect(lesson.steps).toHaveLength(30);
       expect(lesson.stepImages).toBeDefined();
       expect(lesson.stepImages).toHaveLength(30);

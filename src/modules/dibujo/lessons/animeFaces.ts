@@ -19,6 +19,7 @@ function animeSteps(slug: string): { coverImage: string; stepImages: string[] } 
 export const ANIME_CARAS_LESSONS: DrawingLesson[] = [
   {
     id: 'anime-rostro-frontal',
+    code: 'A1a',
     levelId: 'nivel-anime-caras',
     order: 1,
     title: 'Rostro Anime Frontal',
@@ -245,6 +246,7 @@ export const ANIME_CARAS_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-ojos-brillantes',
+    code: 'A1b',
     levelId: 'nivel-anime-caras',
     order: 2,
     title: 'Ojos Anime Brillantes',
@@ -471,6 +473,7 @@ export const ANIME_CARAS_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-rostro-tres-cuartos',
+    code: 'A1c',
     levelId: 'nivel-anime-caras',
     order: 3,
     title: 'Rostro Anime en 3/4',
@@ -701,6 +704,7 @@ export const ANIME_CARAS_LESSONS: DrawingLesson[] = [
 export const ANIME_EXPRESIONES_LESSONS: DrawingLesson[] = [
   {
     id: 'anime-sonrisa-picara',
+    code: 'A2a',
     levelId: 'nivel-anime-expresiones',
     order: 4,
     title: 'Sonrisa Pícara ("Heh")',
@@ -927,6 +931,7 @@ export const ANIME_EXPRESIONES_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-mirada-estrellitas',
+    code: 'A2b',
     levelId: 'nivel-anime-expresiones',
     order: 5,
     title: 'Mirada de Estrellitas',
@@ -1153,6 +1158,7 @@ export const ANIME_EXPRESIONES_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-cara-sorpresa',
+    code: 'A2c',
     levelId: 'nivel-anime-expresiones',
     order: 6,
     title: 'Cara de Sorpresa Cómic',

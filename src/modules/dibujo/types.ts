@@ -14,6 +14,8 @@ export type DrawingCategory =
 
 export interface DrawingStyleLine {
   id: DrawingStyleLineId;
+  /** Short 1-letter prefix for section & lesson codes (e.g. "A", "P", "R") */
+  codePrefix: string;
   title: string;
   shortTitle: string;
   subtitle: string;
@@ -76,6 +78,8 @@ export interface DrawingStep {
 
 export interface DrawingLesson {
   id: string;
+  /** Short unique lesson code (e.g. "A1a", "A2b", "P1c") */
+  code: string;
   levelId: string;
   order: number;
   title: string;
@@ -98,6 +102,8 @@ export interface DrawingLesson {
 
 export interface DrawingLevel {
   id: string;
+  /** Short section code combining style line prefix and section number (e.g. "A1", "A2", "P1") */
+  code: string;
   styleLine: DrawingStyleLineId;
   number: number;
   title: string;

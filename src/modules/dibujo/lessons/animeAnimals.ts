@@ -19,6 +19,7 @@ function animeSteps(slug: string): { coverImage: string; stepImages: string[] } 
 export const ANIME_ANIMALES_LESSONS: DrawingLesson[] = [
   {
     id: 'anime-gatito',
+    code: 'A5a',
     levelId: 'nivel-anime-animales',
     order: 15,
     title: 'Gatito Anime con Moñito',
@@ -245,6 +246,7 @@ export const ANIME_ANIMALES_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-perrito-esponjoso',
+    code: 'A5b',
     levelId: 'nivel-anime-animales',
     order: 16,
     title: 'Perrito Esponjoso (Estilo Bond)',
@@ -471,6 +473,7 @@ export const ANIME_ANIMALES_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-conejito-flores',
+    code: 'A5c',
     levelId: 'nivel-anime-animales',
     order: 17,
     title: 'Conejito Anime con Flores',
@@ -697,6 +700,7 @@ export const ANIME_ANIMALES_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-chica-con-perrito',
+    code: 'A5d',
     levelId: 'nivel-anime-animales',
     order: 18,
     title: 'Chica Anime con su Perrito',

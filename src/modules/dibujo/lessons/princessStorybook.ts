@@ -11,6 +11,7 @@ function cuentoSteps(slug: string): { coverImage: string; stepImages: string[] }
 export const PRINCESS_STORYBOOK_LESSONS: DrawingLesson[] = [
   {
     id: 'cuentos-princesa-estrellas',
+    code: 'P1a',
     levelId: 'nivel-cuentos',
     order: 1,
     title: 'Princesita de las Estrellas',
@@ -237,6 +238,7 @@ export const PRINCESS_STORYBOOK_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'cuentos-gatito-corona',
+    code: 'P1b',
     levelId: 'nivel-cuentos',
     order: 2,
     title: 'Gatito con Corona Real',
@@ -463,6 +465,7 @@ export const PRINCESS_STORYBOOK_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'cuentos-castillo-nubes',
+    code: 'P1c',
     levelId: 'nivel-cuentos',
     order: 3,
     title: 'Castillo de Nubes y Luna',
@@ -689,6 +692,7 @@ export const PRINCESS_STORYBOOK_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'cuentos-hada-flores',
+    code: 'P1d',
     levelId: 'nivel-cuentos',
     order: 4,
     title: 'Hada de las Flores',
@@ -915,6 +919,7 @@ export const PRINCESS_STORYBOOK_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'cuentos-unicornio-cuento',
+    code: 'P1e',
     levelId: 'nivel-cuentos',
     order: 5,
     title: 'Unicornio de Cuento',
@@ -1141,6 +1146,7 @@ export const PRINCESS_STORYBOOK_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'cuentos-princesa-gatito',
+    code: 'P1f',
     levelId: 'nivel-cuentos',
     order: 6,
     title: 'Princesita y su Gatito',

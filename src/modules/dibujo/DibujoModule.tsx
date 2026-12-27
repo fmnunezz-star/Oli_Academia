@@ -56,13 +56,18 @@ import type {
 
 type SectionFilter = 'todas' | DrawingCategory;
 
-const ANIME_SECTION_FILTERS: Array<{ id: SectionFilter; label: string; emoji: string }> = [
+const ANIME_SECTION_FILTERS: Array<{
+  id: SectionFilter;
+  label: string;
+  emoji: string;
+  code?: string;
+}> = [
   { id: 'todas', label: 'Todas', emoji: '✨' },
-  { id: 'anime-caras', label: 'Solo Caras', emoji: '🎀' },
-  { id: 'anime-expresiones', label: 'Expresiones', emoji: '🤩' },
-  { id: 'anime-pelos', label: 'Pelos', emoji: '💇‍♀️' },
-  { id: 'anime-cuerpo', label: 'Cuerpo Entero', emoji: '💃' },
-  { id: 'anime-animales', label: 'Animales', emoji: '🐾' }
+  { id: 'anime-caras', label: 'Solo Caras', emoji: '🎀', code: 'A1' },
+  { id: 'anime-expresiones', label: 'Expresiones', emoji: '🤩', code: 'A2' },
+  { id: 'anime-pelos', label: 'Pelos', emoji: '💇‍♀️', code: 'A3' },
+  { id: 'anime-cuerpo', label: 'Cuerpo Entero', emoji: '💃', code: 'A4' },
+  { id: 'anime-animales', label: 'Animales', emoji: '🐾', code: 'A5' }
 ];
 
 export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partial<ModuleProps> = {}) {
@@ -625,10 +630,10 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                   />
                   <span className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full storybook-glass border text-xs font-display font-bold text-amber-200 shadow-lg">
                     <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                    <span>Siguiente · #{nextLesson.order}</span>
+                    <span>Siguiente</span>
                   </span>
-                  <span className="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full storybook-glass border text-xs font-display font-bold text-white shadow-lg">
-                    {nextLesson.steps.length} pasos
+                  <span className="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full storybook-glass border text-xs font-display font-bold tracking-wide text-white shadow-lg">
+                    {nextLesson.code}
                   </span>
                 </div>
 
@@ -735,6 +740,9 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                       }
                     >
                       <span>{opt.emoji}</span>
+                      {opt.code && (
+                        <span className={active ? 'text-white/90' : 'opacity-70'}>{opt.code}</span>
+                      )}
                       <span>{opt.label}</span>
                     </button>
                   );
@@ -752,7 +760,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                 return (
                   <section
                     key={level.id}
-                    aria-label={level.title}
+                    aria-label={`${level.code} ${level.title}`}
                     className="space-y-4"
                   >
                     <div className="flex items-center justify-between gap-3 px-1">
@@ -764,9 +772,21 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                           {level.emoji}
                         </span>
                         <div className="min-w-0">
-                          <h2 className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-tight truncate">
-                            {level.title}
-                          </h2>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="px-2 py-0.5 rounded-lg border font-display font-bold text-xs tracking-wide shrink-0"
+                              style={{
+                                backgroundColor: 'var(--pill-bg)',
+                                borderColor: 'var(--pill-border)',
+                                color: 'var(--pill-text)'
+                              }}
+                            >
+                              {level.code}
+                            </span>
+                            <h2 className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-tight truncate">
+                              {level.title}
+                            </h2>
+                          </div>
                           <p
                             className="text-xs sm:text-sm font-semibold truncate"
                             style={{ color: 'var(--text-secondary)' }}
@@ -828,8 +848,8 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                                 </div>
                               )}
 
-                              <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full storybook-glass border text-white text-[11px] font-display font-bold shadow">
-                                #{lesson.order} · {lesson.steps.length} pasos
+                              <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full storybook-glass border text-white text-xs font-display font-bold tracking-wide shadow">
+                                {lesson.code}
                               </span>
                             </div>
 

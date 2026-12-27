@@ -22,6 +22,7 @@ import { PRINCESS_STORYBOOK_LESSONS } from './lessons/princessStorybook';
 export const DRAWING_STYLE_LINES: DrawingStyleLine[] = [
   {
     id: 'anime',
+    codePrefix: 'A',
     title: 'Línea Anime',
     shortTitle: 'Anime',
     subtitle: 'Caras, expresiones, pelos, posturas de cuerpo entero y animales en estilo anime moderno',
@@ -34,6 +35,7 @@ export const DRAWING_STYLE_LINES: DrawingStyleLine[] = [
   },
   {
     id: 'princesas',
+    codePrefix: 'P',
     title: 'Línea Princesas',
     shortTitle: 'Princesas',
     subtitle: 'Dibujos de cuento en acuarela pastel paso a paso: princesas, gatitos reales, castillo y unicornio',
@@ -46,6 +48,7 @@ export const DRAWING_STYLE_LINES: DrawingStyleLine[] = [
   },
   {
     id: 'realismo',
+    codePrefix: 'R',
     title: 'Línea Realismo',
     shortTitle: 'Realismo',
     subtitle: 'Luces, sombras a grafito, retratos y naturaleza realista paso a paso (¡próximamente!)',
@@ -59,6 +62,7 @@ export const DRAWING_STYLE_LINES: DrawingStyleLine[] = [
 export const DRAWING_LEVELS: DrawingLevel[] = [
   {
     id: 'nivel-anime-caras',
+    code: 'A1',
     styleLine: 'anime',
     number: 1,
     title: 'Solo Caras y Ojos',
@@ -74,6 +78,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
   },
   {
     id: 'nivel-anime-expresiones',
+    code: 'A2',
     styleLine: 'anime',
     number: 2,
     title: 'Caras y Expresiones',
@@ -89,6 +94,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
   },
   {
     id: 'nivel-anime-pelos',
+    code: 'A3',
     styleLine: 'anime',
     number: 3,
     title: 'Pelos y Peinados Anime',
@@ -104,6 +110,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
   },
   {
     id: 'nivel-anime-cuerpo',
+    code: 'A4',
     styleLine: 'anime',
     number: 4,
     title: 'Cuerpo Entero y Posturas',
@@ -119,6 +126,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
   },
   {
     id: 'nivel-anime-animales',
+    code: 'A5',
     styleLine: 'anime',
     number: 5,
     title: 'Animales Anime',
@@ -134,6 +142,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
   },
   {
     id: 'nivel-cuentos',
+    code: 'P1',
     styleLine: 'princesas',
     number: 6,
     title: 'Cuento de Princesas',

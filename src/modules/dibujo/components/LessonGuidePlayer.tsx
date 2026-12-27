@@ -574,11 +574,23 @@ export function LessonGuidePlayer({
             </button>
 
             <div className="min-w-0">
-              <div
-                className="text-[11px] font-extrabold uppercase tracking-wider truncate"
-                style={{ color: 'var(--accent-primary)' }}
-              >
-                {sectionLabel ?? `Sección ${levelNumber}`}
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span
+                  className="px-1.5 py-0.5 rounded-md border text-[10px] font-display font-bold tracking-wide leading-none shrink-0"
+                  style={{
+                    backgroundColor: 'var(--pill-bg)',
+                    borderColor: 'var(--pill-border)',
+                    color: 'var(--pill-text)'
+                  }}
+                >
+                  {lesson.code}
+                </span>
+                <div
+                  className="text-[11px] font-extrabold uppercase tracking-wider truncate"
+                  style={{ color: 'var(--accent-primary)' }}
+                >
+                  {sectionLabel ?? `Sección ${levelNumber}`}
+                </div>
               </div>
               <h1
                 className="font-display font-bold text-sm sm:text-base truncate leading-tight"

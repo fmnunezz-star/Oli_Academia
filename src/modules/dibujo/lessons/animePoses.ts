@@ -19,6 +19,7 @@ function animeSteps(slug: string): { coverImage: string; stepImages: string[] } 
 export const ANIME_CUERPO_LESSONS: DrawingLesson[] = [
   {
     id: 'anime-uniforme-paz',
+    code: 'A4a',
     levelId: 'nivel-anime-cuerpo',
     order: 11,
     title: 'De Pie: Uniforme y Signo de Paz',
@@ -245,6 +246,7 @@ export const ANIME_CUERPO_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-pose-salto',
+    code: 'A4b',
     levelId: 'nivel-anime-cuerpo',
     order: 12,
     title: 'Saltando Feliz en el Aire',
@@ -471,6 +473,7 @@ export const ANIME_CUERPO_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-pose-sentada',
+    code: 'A4c',
     levelId: 'nivel-anime-cuerpo',
     order: 13,
     title: 'Sentada con su Cuaderno',
@@ -697,6 +700,7 @@ export const ANIME_CUERPO_LESSONS: DrawingLesson[] = [
   },
   {
     id: 'anime-pose-vestido',
+    code: 'A4d',
     levelId: 'nivel-anime-cuerpo',
     order: 14,
     title: 'Pose 3/4 con Vestido Casual',
