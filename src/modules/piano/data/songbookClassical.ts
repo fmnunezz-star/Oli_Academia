@@ -177,7 +177,7 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
     emoji: '🎻',
     featured: true,
     description:
-      '¡La versión de concierto al estilo Kassia! Campanadas de medianoche, el tritono del violín, el Vals de los Esqueletos y el Gran Vals Cromático en Sol menor.',
+      'Transcripción exacta de la interpretación de Kassia (Saint-Saëns / Liszt S. 555, 514 compases en 3/4 con 17 cambios reales de tempo, rango Sib0–La7): 12 campanadas de medianoche en Re4, cascada Re5–La7, tritono La–Mib, Temas A y B, Dies Irae, episodio en Si Mayor, fugato, gran clímax, canto del gallo en Mib, escala húngara de 3 octavas y final en Sol menor.',
     bpm: DANSE_MACABRE_INTERMEDIO_BPM,
     easyBpm: DANSE_MACABRE_FACIL_BPM,
     hardBpm: DANSE_MACABRE_AVANZADO_BPM,
@@ -187,11 +187,11 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
     mediumItems: DANSE_MACABRE_INTERMEDIO_ITEMS,
     hardItems: DANSE_MACABRE_AVANZADO_ITEMS,
     tipFacil:
-      '¡Mantiene las teclas negras reales (Mib, Fa#, Lab y Sib) para sonar igual al video de Kassia! Arrancá tranquila en Modo Espera.',
+      'Recorre los 514 compases completos de Kassia en tu mano derecha (Do4–Re6) con las alteraciones reales (Mib, Sib, Fa#, Lab, Do# y Re#) y los 17 cambios de tempo al 80%.',
     tipMedio:
-      'Marcá bien el tritono La+Mib del comienzo, hacé saltar las corcheas staccato del Vals de los Esqueletos y cantá fuerte el Vals Cromático.',
+      'Arreglo fiel a 2 manos (Sib0–La7, 17 cambios de tempo al 90%): marcá el tritono La–Mib, las corcheas staccato del xilófono, el episodio en Si Mayor y el canto del gallo en Mib.',
     tipDificil:
-      'Versión concierto a 2 manos fiel a Kassia/Liszt: bajos resonantes en el tiempo 1, modulación a Fa menor y bajada cromática paralela hasta el gran acorde final.'
+      'Partitura exacta nota por nota de Kassia (8.510 notas, ~8:50, Sib0–La7): 12 campanadas en Re4, zig-zags cromáticos, gran clímax, canto del gallo en Mib, escala húngara de 3 octavas y acorde final en Sol menor.'
   }),
 
   // 5. Canon en Do — Johann Pachelbel (completo, 57 compases multi-variación en Do mayor)

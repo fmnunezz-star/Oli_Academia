@@ -7,11 +7,13 @@ import {
   POST_ADVANCE_WRONG_GRACE_MS,
   SUSTAINED_RELEASE_GRACE_MS,
   TriggeredNotePacket,
+  computeLessonDurationSec,
   computeVisualWrongMidis,
   computePedalBarDurSec,
   extractUnprocessedTriggers,
   filterOctaveLenientHarmonicGhosts,
   findHeldWrongMidi,
+  getEffectiveBpmAtBeat,
   getNextSustainedExpiryDelayMs,
   getVisibleSustainedMidis,
   groupLessonTriggers,
@@ -862,5 +864,32 @@ describe('lessonNoteLogic: computePedalBarDurSec', () => {
     ];
     expect(computePedalBarDurSec(pickupSteps, 1, 3, 2, 1)).toBeCloseTo(1.5, 5);
     expect(computePedalBarDurSec(pickupSteps, 2, 3, 2, 1)).toBeCloseTo(0.5, 5);
+  });
+
+  it('resolves per-step tempo changes and integrates multi-section lesson duration accurately', () => {
+    const constantSteps = [
+      { beat: 0, duration: 4 },
+      { beat: 4, duration: 4 }
+    ];
+    expect(getEffectiveBpmAtBeat(constantSteps, 0, 120)).toBe(120);
+    expect(getEffectiveBpmAtBeat(constantSteps, 6, 120)).toBe(120);
+    expect(computeLessonDurationSec(constantSteps, 120)).toBeCloseTo(4.0, 6);
+    expect(computeLessonDurationSec([], 120)).toBe(0);
+
+    const expressiveSteps = [
+      { beat: 0, duration: 3, tempo: 120 }, // 1.5s @ 120 BPM
+      { beat: 3, duration: 3 }, // 1.5s @ 120 BPM
+      { beat: 6, duration: 6, tempo: 180 }, // 2.0s @ 180 BPM
+      { beat: 12, duration: 4, tempo: 60 }, // 4.0s @ 60 BPM
+      { beat: 16, duration: 2, tempo: 0 } // invalid non-positive tempo ignored -> stays 60 BPM (2.0s)
+    ];
+    expect(getEffectiveBpmAtBeat(expressiveSteps, -0.35, 175)).toBe(175);
+    expect(getEffectiveBpmAtBeat(expressiveSteps, 0, 175)).toBe(120);
+    expect(getEffectiveBpmAtBeat(expressiveSteps, 5.99, 175)).toBe(120);
+    expect(getEffectiveBpmAtBeat(expressiveSteps, 6, 175)).toBe(180);
+    expect(getEffectiveBpmAtBeat(expressiveSteps, 12 - 1e-7, 175)).toBe(60);
+    expect(getEffectiveBpmAtBeat(expressiveSteps, 14, 175)).toBe(60);
+    expect(getEffectiveBpmAtBeat(expressiveSteps, 17, 175)).toBe(60);
+    expect(computeLessonDurationSec(expressiveSteps, 175)).toBeCloseTo(11.0, 6);
   });
 });

@@ -123,7 +123,8 @@ function buildSongSteps(
       lyric,
       velocity: expr?.velocity,
       pedal: expr?.pedal,
-      staccato: expr?.staccato
+      staccato: expr?.staccato,
+      tempo: expr?.tempo
     };
     beat = Math.round((beat + duration) * 1e6) / 1e6;
     return step;

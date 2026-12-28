@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_SONGBOOK_LESSONS, SONGBOOK_ENTRIES } from './songbook';
 import { isBlackKey } from '../music/noteUtils';
-import { computePedalBarDurSec } from '../components/lessonNoteLogic';
+import { computeLessonDurationSec, computePedalBarDurSec } from '../components/lessonNoteLogic';
 
 describe('Cancionero Libre 41-song repertoire', () => {
   it('contains 41 unique songs across all 4 genres (123 playable variants)', () => {
@@ -117,7 +117,7 @@ describe('Cancionero Libre 41-song repertoire', () => {
         ).toBe(0);
 
         // Full-length complete runtime check (no ~30s reduced versions anywhere)
-        const durationSec = totalBeats / (variant.bpm / 60);
+        const durationSec = computeLessonDurationSec(variant.steps, variant.bpm);
         expect(
           durationSec,
           `${entry.id} ${tier} runtime too short (${durationSec.toFixed(1)}s)`
@@ -138,7 +138,7 @@ describe('Cancionero Libre 41-song repertoire', () => {
     }
   });
 
-  it('keeps Danse Macabre full-length (432 bars) and faithful to Kassia VbmT-I35k10 across Fácil, Intermedio, and Difícil', () => {
+  it('keeps Danse Macabre exact to Kassia VbmT-I35k10 (514 bars, 17 tempo sections, 8,510 notes) across Fácil, Intermedio, and Difícil', () => {
     const entry = SONGBOOK_ENTRIES.find((e) => e.id === 'danse-macabre');
     expect(entry).toBeDefined();
     expect(entry!.variants.facil.handFocus).toBe('right');
@@ -152,31 +152,43 @@ describe('Cancionero Libre 41-song repertoire', () => {
     ] as const) {
       const last = variant.steps[variant.steps.length - 1];
       const totalBeats = last.beat + last.duration;
-      expect(totalBeats, `${tier} totalBeats`).toBe(1296); // 432 full 3/4 bars
+      expect(totalBeats, `${tier} totalBeats`).toBe(1542); // 514 full 3/4 bars
       expect(totalBeats % 3).toBe(0);
+      expect(variant.steps.filter((s) => s.tempo !== undefined).length, `${tier} tempo sections`).toBe(17);
 
       // Must preserve real G-minor / F-minor / D-major accidentals
       const allMidis = new Set(variant.steps.flatMap((s) => s.notes.map((n) => n.midi)));
-      expect(allMidis.has(75)).toBe(true); // Eb5 tritone
+      expect(allMidis.has(75)).toBe(true); // Eb5 tritone & rooster crow
       expect(allMidis.has(63)).toBe(true); // Eb4 chromatic descent
       expect(allMidis.has(70)).toBe(true); // Bb4 skeleton waltz
       expect(allMidis.has(66)).toBe(true); // F#4 dominant tension
       expect(allMidis.has(68)).toBe(true); // Ab4 F-minor modulation
+
+      // Rooster crow (Saint-Saëns Eb-major: Eb5, G5, Bb5 in bars 466–473)
+      const crowMidis = new Set(
+        variant.steps
+          .filter((s) => s.beat >= 465 * 3 && s.beat < 474 * 3)
+          .flatMap((s) => s.notes.map((n) => n.midi))
+      );
+      expect(crowMidis.has(75), `${tier} rooster crow Eb5`).toBe(true);
+      expect(crowMidis.has(79), `${tier} rooster crow G5`).toBe(true);
+      expect(crowMidis.has(82), `${tier} rooster crow Bb5`).toBe(true);
     }
 
-    // Difícil runtime (~9:00 = 540s) matches Kassia VbmT-I35k10 (9:02 / 542s)
+    // Difícil integrated tempo-map runtime (~8:50 = 530.0s) matches Kassia VbmT-I35k10 music (527.3s)
     const hardVariant = entry!.variants.desafio;
-    const hardDurationSec = 1296 / (hardVariant.bpm / 60);
-    expect(hardDurationSec).toBeGreaterThanOrEqual(510);
-    expect(hardDurationSec).toBeLessThanOrEqual(555);
+    const hardDurationSec = computeLessonDurationSec(hardVariant.steps, hardVariant.bpm);
+    expect(hardDurationSec).toBeGreaterThanOrEqual(515);
+    expect(hardDurationSec).toBeLessThanOrEqual(545);
 
-    // Difícil includes deep midnight chimes (D2=38), authentic F-minor bass (F2=41),
-    // and full 88-key range extending to D1(26)..A6(93)
+    // Exact 8,510 notes from Kassia VbmT-I35k10 across Bb0(22)..A7(105)
+    const hardTotalNotes = hardVariant.steps.reduce((acc, s) => acc + s.notes.length, 0);
+    expect(hardTotalNotes).toBe(8510);
     const hardMidis = new Set(hardVariant.steps.flatMap((s) => s.notes.map((n) => n.midi)));
-    expect(hardMidis.has(38)).toBe(true); // D2 midnight chime
-    expect(hardMidis.has(41)).toBe(true); // F2 F-minor bass
-    expect(hardMidis.has(26)).toBe(true); // D1 climax bass
-    expect(hardMidis.has(93)).toBe(true); // A6 concert high register
+    expect(hardMidis.has(38)).toBe(true); // D2
+    expect(hardMidis.has(41)).toBe(true); // F2
+    expect(hardMidis.has(22)).toBe(true); // Bb0 (lowest key in Kassia VbmT-I35k10)
+    expect(hardMidis.has(105)).toBe(true); // A7 (highest key in Kassia VbmT-I35k10)
   });
 
   it('keeps Canon en Re complete (57 bars = 228 beats) in D major and inside Oli 49-key range', () => {

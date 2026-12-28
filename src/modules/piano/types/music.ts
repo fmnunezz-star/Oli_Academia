@@ -16,6 +16,7 @@ export interface StepExpression {
   pedal?: boolean; // true = concert sustain pedal rings generously across the bar
   staccato?: boolean; // true = crisp, short, playful staccato articulation
   hands?: Hand[]; // optional explicit per-note hand override (e.g. LH playing A3–G4 on grand staff)
+  tempo?: number; // optional section tempo change in quarter-note BPM (applies from this step forward)
 }
 
 export interface SongStep {
@@ -27,6 +28,7 @@ export interface SongStep {
   velocity?: number;
   pedal?: boolean;
   staccato?: boolean;
+  tempo?: number;
 }
 
 export interface Lesson {
