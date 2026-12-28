@@ -8,9 +8,14 @@ import type {
 import {
   ANIME_ANIMALES_LESSONS,
   ANIME_CARAS_LESSONS,
+  ANIME_CHIBI_LESSONS,
   ANIME_CUERPO_LESSONS,
+  ANIME_ESCENAS_LESSONS,
   ANIME_EXPRESIONES_LESSONS,
-  ANIME_PELOS_LESSONS
+  ANIME_FANTASIA_LESSONS,
+  ANIME_OBJETOS_LESSONS,
+  ANIME_PELOS_LESSONS,
+  ANIME_ROPA_LESSONS
 } from './lessons/animeLine';
 import { PRINCESS_STORYBOOK_LESSONS } from './lessons/princessStorybook';
 import {
@@ -25,11 +30,6 @@ import {
   ROBLOX_PET_LESSONS,
   ROBLOX_SCENE_LESSONS
 } from './lessons/robloxLine';
-import { A6_UPCOMING_VARIANTS } from './variants/a6Variants';
-import { A7_UPCOMING_VARIANTS } from './variants/a7Variants';
-import { A8_UPCOMING_VARIANTS } from './variants/a8Variants';
-import { A9_UPCOMING_VARIANTS } from './variants/a9Variants';
-import { A10_UPCOMING_VARIANTS } from './variants/a10Variants';
 import { P1_UPCOMING_VARIANTS } from './variants/p1Variants';
 import { R1_UPCOMING_VARIANTS } from './variants/r1Variants';
 import { R2_UPCOMING_VARIANTS } from './variants/r2Variants';
@@ -194,8 +194,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-rose-400/45',
     badgeTitle: 'Diseñadora Anime',
     badgeEmoji: '👗',
-    lessons: [],
-    upcomingVariants: A6_UPCOMING_VARIANTS
+    coverImage: './images/dibujo/anime/vestido-princesa-mono-paso-30.webp',
+    lessons: ANIME_ROPA_LESSONS
   },
   {
     id: 'nivel-anime-chibi',
@@ -210,8 +210,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-orange-400/45',
     badgeTitle: 'Maestra Chibi',
     badgeEmoji: '🧸',
-    lessons: [],
-    upcomingVariants: A7_UPCOMING_VARIANTS
+    coverImage: './images/dibujo/anime/chibi-saludo-sueter-celeste-paso-30.webp',
+    lessons: ANIME_CHIBI_LESSONS
   },
   {
     id: 'nivel-anime-fantasia',
@@ -226,8 +226,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-indigo-400/45',
     badgeTitle: 'Guardiana Mágica',
     badgeEmoji: '🧚',
-    lessons: [],
-    upcomingVariants: A8_UPCOMING_VARIANTS
+    coverImage: './images/dibujo/anime/hada-bosque-alas-cristal-paso-30.webp',
+    lessons: ANIME_FANTASIA_LESSONS
   },
   {
     id: 'nivel-anime-objetos',
@@ -242,8 +242,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-cyan-400/45',
     badgeTitle: 'Creadora de Detalles',
     badgeEmoji: '🧁',
-    lessons: [],
-    upcomingVariants: A9_UPCOMING_VARIANTS
+    coverImage: './images/dibujo/anime/mochila-escolar-llavero-paso-30.webp',
+    lessons: ANIME_OBJETOS_LESSONS
   },
   {
     id: 'nivel-anime-escenas',
@@ -258,8 +258,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-teal-400/45',
     badgeTitle: 'Ilustradora de Mundos',
     badgeEmoji: '🌸',
-    lessons: [],
-    upcomingVariants: A10_UPCOMING_VARIANTS
+    coverImage: './images/dibujo/anime/picnic-cerezos-anime-paso-30.webp',
+    lessons: ANIME_ESCENAS_LESSONS
   },
   {
     id: 'nivel-cuentos',
