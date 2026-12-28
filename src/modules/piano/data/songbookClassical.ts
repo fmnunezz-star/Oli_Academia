@@ -23,6 +23,70 @@ import {
   PARA_ELISA_INTERMEDIO_BPM,
   PARA_ELISA_INTERMEDIO_ITEMS
 } from './paraElisa';
+import {
+  HIMNO_ALEGRIA_DIFICIL_BPM,
+  HIMNO_ALEGRIA_DIFICIL_ITEMS,
+  HIMNO_ALEGRIA_FACIL_BPM,
+  HIMNO_ALEGRIA_FACIL_ITEMS,
+  HIMNO_ALEGRIA_INTERMEDIO_BPM,
+  HIMNO_ALEGRIA_INTERMEDIO_ITEMS
+} from './songs/classical/himnoAlegria';
+import {
+  CLARO_DE_LUNA_DIFICIL_BPM,
+  CLARO_DE_LUNA_DIFICIL_ITEMS,
+  CLARO_DE_LUNA_FACIL_BPM,
+  CLARO_DE_LUNA_FACIL_ITEMS,
+  CLARO_DE_LUNA_INTERMEDIO_BPM,
+  CLARO_DE_LUNA_INTERMEDIO_ITEMS
+} from './songs/classical/claroDeLuna';
+import {
+  CANON_PACHELBEL_DIFICIL_BPM,
+  CANON_PACHELBEL_DIFICIL_ITEMS,
+  CANON_PACHELBEL_FACIL_BPM,
+  CANON_PACHELBEL_FACIL_ITEMS,
+  CANON_PACHELBEL_INTERMEDIO_BPM,
+  CANON_PACHELBEL_INTERMEDIO_ITEMS
+} from './songs/classical/canonPachelbel';
+import {
+  MARCHA_TURCA_DIFICIL_BPM,
+  MARCHA_TURCA_DIFICIL_ITEMS,
+  MARCHA_TURCA_FACIL_BPM,
+  MARCHA_TURCA_FACIL_ITEMS,
+  MARCHA_TURCA_INTERMEDIO_BPM,
+  MARCHA_TURCA_INTERMEDIO_ITEMS
+} from './songs/classical/marchaTurca';
+import {
+  LAGO_CISNES_DIFICIL_BPM,
+  LAGO_CISNES_DIFICIL_ITEMS,
+  LAGO_CISNES_FACIL_BPM,
+  LAGO_CISNES_FACIL_ITEMS,
+  LAGO_CISNES_INTERMEDIO_BPM,
+  LAGO_CISNES_INTERMEDIO_ITEMS
+} from './songs/classical/lagoCisnes';
+import {
+  MINUETO_EN_SOL_DIFICIL_BPM,
+  MINUETO_EN_SOL_DIFICIL_ITEMS,
+  MINUETO_EN_SOL_FACIL_BPM,
+  MINUETO_EN_SOL_FACIL_ITEMS,
+  MINUETO_EN_SOL_INTERMEDIO_BPM,
+  MINUETO_EN_SOL_INTERMEDIO_ITEMS
+} from './songs/classical/minuetoEnSol';
+import {
+  LA_PRIMAVERA_DIFICIL_BPM,
+  LA_PRIMAVERA_DIFICIL_ITEMS,
+  LA_PRIMAVERA_FACIL_BPM,
+  LA_PRIMAVERA_FACIL_ITEMS,
+  LA_PRIMAVERA_INTERMEDIO_BPM,
+  LA_PRIMAVERA_INTERMEDIO_ITEMS
+} from './songs/classical/laPrimavera';
+import {
+  CANCION_DE_CUNA_DIFICIL_BPM,
+  CANCION_DE_CUNA_DIFICIL_ITEMS,
+  CANCION_DE_CUNA_FACIL_BPM,
+  CANCION_DE_CUNA_FACIL_ITEMS,
+  CANCION_DE_CUNA_INTERMEDIO_BPM,
+  CANCION_DE_CUNA_INTERMEDIO_ITEMS
+} from './songs/classical/cancionDeCuna';
 
 export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
   // 1. Para Elisa — Ludwig van Beethoven (versión completa de Kassia, WoO 59)
@@ -52,7 +116,7 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
       'Partitura de concierto completa nota por nota (La1–Mi7), fiel a Beethoven WoO 59 y Kassia: incluye adornos, pedalización y arco dinámico pp→ff→pp.'
   }),
 
-  // 2. Himno a la Alegría — Ludwig van Beethoven
+  // 2. Himno a la Alegría — Ludwig van Beethoven (completo, 76 compases en Re mayor)
   createSongbookEntry({
     id: 'himno-alegria',
     title: 'Himno a la Alegría',
@@ -61,84 +125,24 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
     emoji: '🌟',
     featured: true,
     description:
-      'El tema luminoso de la Novena Sinfonía de Beethoven: una melodía grandiosa, noble y perfecta para brillar desde el primer día.',
-    bpm: 100,
+      'Versión completa (76 compases en Re mayor, Fa# y Do#) del tema luminoso de la Novena Sinfonía: intro orquestal, exposición susurrada, variación de cuerdas, marcha alegre, Gran Coral Final en octavas y coda maestoso.',
+    bpm: HIMNO_ALEGRIA_INTERMEDIO_BPM,
+    easyBpm: HIMNO_ALEGRIA_FACIL_BPM,
+    hardBpm: HIMNO_ALEGRIA_DIFICIL_BPM,
     timeSignature: [4, 4],
-    melody: [
-      // Frase 1 (semicadencia en Re)
-      ['E4', 1, 3],
-      ['E4', 1, 3],
-      ['F4', 1, 4],
-      ['G4', 1, 5],
-      ['G4', 1, 5],
-      ['F4', 1, 4],
-      ['E4', 1, 3],
-      ['D4', 1, 2],
-      ['C4', 1, 1],
-      ['C4', 1, 1],
-      ['D4', 1, 2],
-      ['E4', 1, 3],
-      ['E4', 1.5, 3],
-      ['D4', 0.5, 2],
-      ['D4', 2, 2],
-      // Frase 2 (resolución triunfal en Do)
-      ['E4', 1, 3],
-      ['E4', 1, 3],
-      ['F4', 1, 4],
-      ['G4', 1, 5],
-      ['G4', 1, 5],
-      ['F4', 1, 4],
-      ['E4', 1, 3],
-      ['D4', 1, 2],
-      ['C4', 1, 1],
-      ['C4', 1, 1],
-      ['D4', 1, 2],
-      ['E4', 1, 3],
-      ['D4', 1.5, 2],
-      ['C4', 0.5, 1],
-      ['C4', 2, 1]
-    ],
-    bassByStep: [
-      ['C3', 'G3'],
-      null,
-      'C3',
-      null,
-      ['G2', 'D3'],
-      null,
-      'G2',
-      null,
-      ['C3', 'G3'],
-      null,
-      'C3',
-      null,
-      ['G2', 'D3'],
-      null,
-      'G2',
-      ['C3', 'G3'],
-      'C3',
-      null,
-      'E3',
-      ['G2', 'D3'],
-      'G2',
-      null,
-      'D3',
-      ['C3', 'G3'],
-      'C3',
-      null,
-      'E3',
-      ['G2', 'D3'],
-      'G2',
-      ['C3', 'G3']
-    ],
+    melody: HIMNO_ALEGRIA_INTERMEDIO_ITEMS,
+    easyItems: HIMNO_ALEGRIA_FACIL_ITEMS,
+    mediumItems: HIMNO_ALEGRIA_INTERMEDIO_ITEMS,
+    hardItems: HIMNO_ALEGRIA_DIFICIL_ITEMS,
     tipFacil:
-      'Apoyá tus 5 dedos en Do–Re–Mi–Fa–Sol sin mover la mano: ¡toda la canción está justo debajo de tus dedos!',
+      'Recorre los 76 compases completos en Re mayor (Fa# y Do#): mantené un canto ligado y parejo en la mano derecha.',
     tipMedio:
-      'Presta atención al cierre de cada frase con ritmo con puntillo (1 tiempo y medio + corchea) mientras entran los bajos de Do y Sol.',
+      'Acompañá con los bajos de Re, La y Sol en la izquierda y destacá el carácter picado de la marcha en la variación central.',
     tipDificil:
-      'Tocá con espíritu de orquesta: uní los acordes de Do y Sol en la izquierda con una melodía bien cantada y pareja en la derecha.'
+      'Partitura completa para piano de concierto (La1–La6): cuidá el arco dinámico desde el susurro inicial hasta el Gran Coral Final en octavas.'
   }),
 
-  // 3. Claro de Luna — Ludwig van Beethoven
+  // 3. Claro de Luna — Ludwig van Beethoven (completo, 69 compases en Do# menor)
   createSongbookEntry({
     id: 'claro-de-luna',
     title: 'Claro de Luna',
@@ -147,85 +151,21 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
     emoji: '🌙',
     featured: true,
     description:
-      'El primer movimiento de la sonata más poética de Beethoven: arpegios hipnóticos bajo la luna que desembocan en una melodía soñadora.',
-    bpm: 64,
-    timeSignature: [3, 4],
-    melody: [
-      // Arpegio nocturno en Mi menor (bajo descendente Mi–Re–Do–Si)
-      ['B4', 0.5, 1],
-      ['E5', 0.5, 3],
-      ['G5', 0.5, 5],
-      ['B4', 0.5, 1],
-      ['E5', 0.5, 3],
-      ['G5', 0.5, 5],
-      ['B4', 0.5, 1],
-      ['E5', 0.5, 3],
-      ['G5', 0.5, 5],
-      ['B4', 0.5, 1],
-      ['E5', 0.5, 3],
-      ['G5', 0.5, 5],
-      ['C5', 0.5, 1],
-      ['E5', 0.5, 2],
-      ['G5', 0.5, 4],
-      ['C5', 0.5, 1],
-      ['E5', 0.5, 2],
-      ['A5', 0.5, 5],
-      ['B4', 0.5, 1],
-      ['D#5', 0.5, 2],
-      ['F#5', 0.5, 4],
-      ['B4', 0.5, 1],
-      ['D#5', 0.5, 2],
-      ['A5', 0.5, 5],
-      // Entrada del canto nocturno agudo
-      ['B5', 1.5, 5],
-      ['B5', 0.5, 5],
-      ['B5', 1, 5],
-      ['C6', 1.5, 5],
-      ['B5', 0.5, 4],
-      ['A5', 1, 3],
-      ['F#5', 1, 2],
-      ['E5', 2, 1]
-    ],
-    bassByStep: [
-      ['E3', 'G3'],
-      null,
-      null,
-      'E3',
-      null,
-      null,
-      ['D3', 'G3'],
-      null,
-      null,
-      'D3',
-      null,
-      null,
-      ['C3', 'G3'],
-      null,
-      null,
-      'C3',
-      null,
-      null,
-      ['B2', 'F#3'],
-      null,
-      null,
-      'B2',
-      null,
-      null,
-      ['E3', 'G3'],
-      null,
-      'E3',
-      ['C3', 'G3'],
-      'B2',
-      ['A2', 'E3'],
-      ['B2', 'F#3'],
-      ['E3', 'G3']
-    ],
+      'Los 69 compases completos del Adagio sostenuto de la Sonata Op. 27 n.º 2 en Do# menor original: intro de octavas descendentes, tresillos hipnóticos, tema en Mi mayor, desarrollo con pedal en Sol#, Sexta Napolitana, reexposición y coda.',
+    bpm: CLARO_DE_LUNA_INTERMEDIO_BPM,
+    easyBpm: CLARO_DE_LUNA_FACIL_BPM,
+    hardBpm: CLARO_DE_LUNA_DIFICIL_BPM,
+    timeSignature: [4, 4],
+    melody: CLARO_DE_LUNA_INTERMEDIO_ITEMS,
+    easyItems: CLARO_DE_LUNA_FACIL_ITEMS,
+    mediumItems: CLARO_DE_LUNA_INTERMEDIO_ITEMS,
+    hardItems: CLARO_DE_LUNA_DIFICIL_ITEMS,
     tipFacil:
-      'Tocá cada grupito de 3 notas bien parejo y suavecito, como olas tranquilas en la noche, sin apurarte nunca.',
+      'Recorre los 69 compases completos con ritmo sereno y teclas negras reales (Do#, Fa#, Sol#, Re#). Tocá suave y sin apuro.',
     tipMedio:
-      'Fijate cómo el bajo va bajando escaloncito a escaloncito (Mi–Re–Do–Si) mientras aparecen Re# y Fa# en el cuarto compás.',
+      'Dejá fluir los tresillos bien parejos como olas nocturnas y cambiá el pedal con cada nuevo acorde para que nunca se empaste.',
     tipDificil:
-      'Dejá que los arpegios suenen susurrados y hacé cantar bien clara la melodía aguda (Si–Si–Si–Do–Si–La–Fa#–Mi) al final.'
+      'Versión completa a 2 manos con octavas graves profundas (Fa#1–Fa#5): cantá el motivo suspirado de Sol#4 sobre el acompañamiento susurrado.'
   }),
 
   // 4. Danse Macabre — Camille Saint-Saëns / Franz Liszt S. 555 (versión Kassia)
@@ -254,7 +194,7 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
       'Versión concierto a 2 manos fiel a Kassia/Liszt: bajos resonantes en el tiempo 1, modulación a Fa menor y bajada cromática paralela hasta el gran acorde final.'
   }),
 
-  // 5. Canon en Do — Johann Pachelbel
+  // 5. Canon en Do — Johann Pachelbel (completo, 57 compases multi-variación en Do mayor)
   createSongbookEntry({
     id: 'canon-pachelbel',
     title: 'Canon en Do',
@@ -262,71 +202,21 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
     genre: 'clasica',
     emoji: '🕊️',
     description:
-      'La obra barroca más serena y emotiva: una bajada luminosa de notas largas que florece en una variación fluida y encantadora.',
-    bpm: 84,
+      'Versión completa multi-variación en Do mayor (57 compases = 28 ciclos del bajo ostinato Do–Sol–Lam–Mim–Fa–Do–Fa–Sol): intro, tema principal, arpegios, campanitas staccato, cascada de semicorcheas, Gran Clímax en octavas, eco sereno y coda.',
+    bpm: CANON_PACHELBEL_INTERMEDIO_BPM,
+    easyBpm: CANON_PACHELBEL_FACIL_BPM,
+    hardBpm: CANON_PACHELBEL_DIFICIL_BPM,
     timeSignature: [4, 4],
-    melody: [
-      // Tema clásico descendente en blancas
-      ['E5', 2, 5],
-      ['D5', 2, 4],
-      ['C5', 2, 3],
-      ['B4', 2, 2],
-      ['A4', 2, 1],
-      ['G4', 2, 2],
-      ['A4', 2, 3],
-      ['B4', 2, 4],
-      // Variación fluida en negras
-      ['C5', 1, 3],
-      ['E5', 1, 5],
-      ['G5', 1, 5],
-      ['D5', 1, 2],
-      ['E5', 1, 3],
-      ['C5', 1, 1],
-      ['B4', 1, 2],
-      ['G4', 1, 1],
-      ['A4', 1, 1],
-      ['C5', 1, 2],
-      ['E5', 1, 4],
-      ['C5', 1, 2],
-      ['F5', 1, 5],
-      ['E5', 1, 4],
-      ['D5', 1, 3],
-      ['B4', 1, 1],
-      ['C5', 4, 2]
-    ],
-    bassByStep: [
-      ['C3', 'G3'],
-      ['G2', 'D3'],
-      ['A2', 'E3'],
-      ['E3', 'G3'],
-      'F3',
-      ['C3', 'G3'],
-      'F3',
-      ['G2', 'D3'],
-      ['C3', 'G3'],
-      null,
-      ['G2', 'D3'],
-      null,
-      ['A2', 'E3'],
-      null,
-      ['E3', 'G3'],
-      null,
-      'F3',
-      null,
-      ['C3', 'G3'],
-      null,
-      'F3',
-      null,
-      ['G2', 'D3'],
-      null,
-      ['C3', 'G3']
-    ],
+    melody: CANON_PACHELBEL_INTERMEDIO_ITEMS,
+    easyItems: CANON_PACHELBEL_FACIL_ITEMS,
+    mediumItems: CANON_PACHELBEL_INTERMEDIO_ITEMS,
+    hardItems: CANON_PACHELBEL_DIFICIL_ITEMS,
     tipFacil:
-      'Toda la pieza se toca en teclas blancas: dejá sonar bien largas las primeras 8 notas y después fluí suave en la variación.',
+      '¡Los 57 compases completos en teclas blancas (Do4–Do6)! Ideal para disfrutar todas las variaciones sin apuro en Modo Espera.',
     tipMedio:
-      'Escuchá cómo cada par de tiempos cambia la armonía mágica de Pachelbel: mantené la muñeca relajada para ligar todo.',
+      'Mantené el bajo eterno de Pachelbel (Do–Sol–Lam–Mim–Fa–Do–Fa–Sol) en cada tiempo mientras la derecha canta corcheas y campanitas.',
     tipDificil:
-      'Coordiná la secuencia clásica de bajos (Do–Sol–Lam–Mim–Fa–Do–Fa–Sol) con una mano derecha cantada y sin cortes.'
+      'Arreglo completo de concierto a 2 manos (Fa1–Mi6): dejá fluir las cascadas de semicorcheas y crecé hasta las octavas del Gran Clímax.'
   }),
 
   // 5b. Canon en Re — Johann Pachelbel (versión completa de concierto, 57 compases)
@@ -355,7 +245,7 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
       'Versión concierto a 2 manos (57 compases) en el rango exacto de tus 49 teclas: cuidá la claridad en las semicorcheas y dejá crecer el volumen hasta el Gran Clímax.'
   }),
 
-  // 6. Marcha Turca — Wolfgang A. Mozart
+  // 6. Marcha Turca — Wolfgang A. Mozart (completo, K. 331, 96 compases = 192 de 2/4)
   createSongbookEntry({
     id: 'marcha-turca',
     title: 'Marcha Turca',
@@ -363,86 +253,25 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
     genre: 'clasica',
     emoji: '⚡',
     description:
-      'El rondó más chispeante y alegre de Mozart: giros rápidos, ritmo marchoso y una energía contagiosa que invita a sonreír.',
-    bpm: 116,
+      'El rondó Alla Turca completo de Mozart (K. 331) sin cortes: A–A–B–B–A–C–C–D–D–E–E–C–A–B–C\' y gran Coda en La mayor, con todas las repeticiones y la energía chispeante de una marcha clásica.',
+    bpm: MARCHA_TURCA_INTERMEDIO_BPM,
+    easyBpm: MARCHA_TURCA_FACIL_BPM,
+    hardBpm: MARCHA_TURCA_DIFICIL_BPM,
     timeSignature: [4, 4],
-    melody: [
-      // Motivo 1: Si–La–Sol#–La–Do
-      ['B4', 0.5, 3],
-      ['A4', 0.5, 2],
-      ['G#4', 0.5, 1],
-      ['A4', 0.5, 2],
-      ['C5', 2, 4],
-      // Motivo 2: Re–Do–Si–Do–Mi
-      ['D5', 0.5, 4],
-      ['C5', 0.5, 3],
-      ['B4', 0.5, 2],
-      ['C5', 0.5, 3],
-      ['E5', 2, 5],
-      // Motivo 3: Fa–Mi–Re#–Mi y salto brillante
-      ['F5', 0.5, 4],
-      ['E5', 0.5, 3],
-      ['D#5', 0.5, 2],
-      ['E5', 0.5, 3],
-      ['B5', 0.5, 5],
-      ['A5', 0.5, 4],
-      ['G#5', 0.5, 3],
-      ['A5', 0.5, 4],
-      ['C6', 2, 5],
-      // Cierre marchoso en Mi menor
-      ['A5', 1, 3],
-      ['C6', 1, 5],
-      ['B5', 1, 4],
-      ['A5', 1, 3],
-      ['G5', 1, 2],
-      ['A5', 1, 3],
-      ['B5', 1, 4],
-      ['A5', 1, 3],
-      ['G5', 1, 2],
-      ['F#5', 1, 2],
-      ['E5', 2, 1]
-    ],
-    bassByStep: [
-      null,
-      null,
-      null,
-      null,
-      ['A2', 'E3'],
-      null,
-      null,
-      null,
-      'A2',
-      ['A2', 'E3'],
-      null,
-      null,
-      'B2',
-      null,
-      ['E3', 'G#3'],
-      null,
-      null,
-      null,
-      ['A2', 'E3'],
-      null,
-      ['A2', 'E3'],
-      null,
-      ['E3', 'G3'],
-      null,
-      ['A2', 'E3'],
-      null,
-      ['B2', 'F#3'],
-      null,
-      ['B2', 'F#3'],
-      ['E3', 'G3']
-    ],
+    pickupBeats: 2,
+    melody: MARCHA_TURCA_INTERMEDIO_ITEMS,
+    easyItems: MARCHA_TURCA_FACIL_ITEMS,
+    mediumItems: MARCHA_TURCA_INTERMEDIO_ITEMS,
+    hardItems: MARCHA_TURCA_DIFICIL_ITEMS,
     tipFacil:
-      'Practicá cada vueltita de 4 notas cortitas bien picaditas y descansá en la nota larga que viene después.',
+      'Los giros ágiles de 4 notas (Si–La–Sol#–La) se leen como corcheas cómodas: picaditas y alegres antes de cada nota larga.',
     tipMedio:
-      '¡Ojo con los sostenidos Sol#, Re# y Fa#! Usá los dedos 3–2–1–2 en las vueltitas para que salgan súper ágiles.',
+      'Cambía con frescura entre el carácter juguetón de La menor (A y B), el brillo de La mayor (C y E) y la fluidez de Fa# menor (D).',
     tipDificil:
-      'Tocá livianito y con picardía mozartiana: el bajo entra justo en los apoyos como un tambor de marcha.'
+      'Partitura completa a 2 manos (Mi1–Mi6): lucí las octavas marcadas de la marcha Alla Turca y la brillante Coda final.'
   }),
 
-  // 7. El Lago de los Cisnes — P. I. Tchaikovsky
+  // 7. El Lago de los Cisnes — P. I. Tchaikovsky (completo, 70 compases en Si menor original)
   createSongbookEntry({
     id: 'lago-cisnes',
     title: 'El Lago de los Cisnes',
@@ -450,86 +279,24 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
     genre: 'clasica',
     emoji: '🦢',
     description:
-      'El tema inmortal del ballet de Tchaikovsky: una melodía nostálgica y majestuosa que se desliza como un cisne sobre el lago.',
-    bpm: 84,
+      'La escena completa del Acto II (Op. 20 n.º 10, 70 compases en Si menor original): intro trémola sobre el lago, gran tema del cisne, inversión dramática, luz en Re mayor, crescendo orquestal, clímax Più mosso en octavas y codetta en paz.',
+    bpm: LAGO_CISNES_INTERMEDIO_BPM,
+    easyBpm: LAGO_CISNES_FACIL_BPM,
+    hardBpm: LAGO_CISNES_DIFICIL_BPM,
     timeSignature: [4, 4],
-    melody: [
-      // Frase 1: el llamado del cisne
-      ['E5', 2, 5],
-      ['A4', 0.5, 1],
-      ['B4', 0.5, 2],
-      ['C5', 0.5, 3],
-      ['D5', 0.5, 4],
-      ['E5', 1.5, 5],
-      ['C5', 0.5, 3],
-      ['E5', 1.5, 5],
-      ['C5', 0.5, 3],
-      ['E5', 1.5, 5],
-      ['A4', 0.5, 1],
-      ['C5', 0.5, 3],
-      ['A4', 0.5, 1],
-      ['F4', 0.5, 1],
-      ['C5', 0.5, 4],
-      ['A4', 2.5, 2],
-      ['D5', 0.5, 4],
-      ['C5', 0.5, 3],
-      ['B4', 0.5, 2],
-      // Frase 2: respuesta emotiva y cierre
-      ['E5', 2, 5],
-      ['A4', 0.5, 1],
-      ['B4', 0.5, 2],
-      ['C5', 0.5, 3],
-      ['D5', 0.5, 4],
-      ['E5', 1.5, 5],
-      ['C5', 0.5, 3],
-      ['E5', 1.5, 5],
-      ['D5', 0.5, 4],
-      ['C5', 1, 3],
-      ['B4', 1, 2],
-      ['A4', 2, 1]
-    ],
-    bassByStep: [
-      ['A2', 'E3'],
-      null,
-      'A2',
-      null,
-      null,
-      ['A2', 'E3'],
-      'A2',
-      null,
-      'E3',
-      ['A2', 'E3'],
-      'F3',
-      null,
-      'F3',
-      null,
-      'D3',
-      ['A2', 'E3'],
-      ['E3', 'G#3'],
-      null,
-      'E3',
-      ['A2', 'E3'],
-      'A2',
-      null,
-      'C3',
-      null,
-      ['C3', 'G3'],
-      null,
-      ['G2', 'D3'],
-      null,
-      'F3',
-      ['E3', 'G#3'],
-      ['A2', 'E3']
-    ],
+    melody: LAGO_CISNES_INTERMEDIO_ITEMS,
+    easyItems: LAGO_CISNES_FACIL_ITEMS,
+    mediumItems: LAGO_CISNES_INTERMEDIO_ITEMS,
+    hardItems: LAGO_CISNES_DIFICIL_ITEMS,
     tipFacil:
-      'Toda la melodía vive en teclas blancas: respirá en el Mi agudo largo y subí suavemente por la escalita La–Si–Do–Re.',
+      'Tonalidad original de Si menor (Fa# y Do#): respirá en el Fa# agudo inicial y deslizate suave por cada frase del ballet.',
     tipMedio:
-      'Cuidá las notas con puntillo (Mi largo, Do cortito) para darle ese carácter dramático y elegante del ballet.',
+      'Combiná las cuerdas profundas de la mano izquierda con el canto expresivo del oboe en la derecha y cambiá el pedal en cada compás.',
     tipDificil:
-      'Acompañá con bajos profundos y ligados: imaginá las cuerdas de la orquesta sosteniendo cada vuelo de la melodía.'
+      'Versión completa de concierto (Fa#1–Fa#6): desplegá todo el contraste desde el pp misterioso hasta el clímax en octavas ff.'
   }),
 
-  // 8. Minueto en Sol — J. S. Bach / Petzold
+  // 8. Minueto en Sol — J. S. Bach / Petzold (completo, 32 compases con repeticiones A–A–B–B = 64)
   createSongbookEntry({
     id: 'minueto-en-sol',
     title: 'Minueto en Sol',
@@ -537,90 +304,26 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
     genre: 'clasica',
     emoji: '👑',
     description:
-      'La danza barroca más célebre del Cuaderno de Anna Magdalena Bach: refinada, alegre y perfecta para entrenar el compás de 3/4.',
-    bpm: 100,
+      'El Minueto en Sol mayor completo (BWV Anh. 114, Cuaderno de Anna Magdalena Bach): los 32 compases originales con sus dos repeticiones (A–A–B–B = 64 compases en 3/4) y armadura de Sol mayor.',
+    bpm: MINUETO_EN_SOL_INTERMEDIO_BPM,
+    easyBpm: MINUETO_EN_SOL_FACIL_BPM,
+    hardBpm: MINUETO_EN_SOL_DIFICIL_BPM,
     timeSignature: [3, 4],
-    melody: [
-      // Compases 1–2
-      ['D5', 1, 5],
-      ['G4', 0.5, 1],
-      ['A4', 0.5, 2],
-      ['B4', 0.5, 3],
-      ['C5', 0.5, 4],
-      ['D5', 1, 5],
-      ['G4', 1, 1],
-      ['G4', 1, 1],
-      // Compases 3–4
-      ['E5', 1, 3],
-      ['C5', 0.5, 1],
-      ['D5', 0.5, 2],
-      ['E5', 0.5, 3],
-      ['F#5', 0.5, 4],
-      ['G5', 1, 5],
-      ['G4', 1, 1],
-      ['G4', 1, 1],
-      // Compases 5–6
-      ['C5', 1, 4],
-      ['D5', 0.5, 5],
-      ['C5', 0.5, 4],
-      ['B4', 0.5, 3],
-      ['A4', 0.5, 2],
-      ['B4', 1, 3],
-      ['C5', 0.5, 4],
-      ['B4', 0.5, 3],
-      ['A4', 0.5, 2],
-      ['G4', 0.5, 1],
-      // Compases 7–8
-      ['F#4', 1, 2],
-      ['G4', 0.5, 1],
-      ['A4', 0.5, 2],
-      ['B4', 0.5, 3],
-      ['G4', 0.5, 1],
-      ['A4', 3, 2]
-    ],
-    bassByStep: [
-      ['G2', 'D3'],
-      null,
-      null,
-      null,
-      'B2',
-      'D3',
-      'G2',
-      null,
-      ['C3', 'G3'],
-      null,
-      null,
-      null,
-      'C3',
-      ['B2', 'G3'],
-      'G2',
-      null,
-      ['A2', 'E3'],
-      null,
-      null,
-      null,
-      'A2',
-      ['G2', 'D3'],
-      'B2',
-      null,
-      null,
-      null,
-      ['D3', 'F#3'],
-      null,
-      'C3',
-      null,
-      'B2',
-      ['D3', 'F#3']
-    ],
+    keySignature: 'G',
+    easyKeySignature: 'G',
+    melody: MINUETO_EN_SOL_INTERMEDIO_ITEMS,
+    easyItems: MINUETO_EN_SOL_FACIL_ITEMS,
+    mediumItems: MINUETO_EN_SOL_INTERMEDIO_ITEMS,
+    hardItems: MINUETO_EN_SOL_DIFICIL_ITEMS,
     tipFacil:
-      'Sentí el balanceo elegante de "un-dos-tres": tocá las escalitas de corcheas ligaditas y los dos Sol saltando suave.',
+      'Sentí el balanceo elegante de "un-dos-tres" y recordá la armadura de Sol mayor (Fa#) en todas las repeticiones.',
     tipMedio:
-      'Recordá el Fa# (la primera de las tres teclas negras), que es la firma brillante de la tonalidad de Sol mayor.',
+      'Articulación barroca limpia sin pedal en los tiempos fuertes: las dos voces dialogan con total claridad en A–A–B–B.',
     tipDificil:
-      'En el estilo barroco ambas manos dialogan: escuchá cómo la izquierda camina con elegancia mientras la derecha baila.'
+      'Obra completa con doble vuelta enriquecida (Re2–Si5): equilibrá el contrapunto de la mano izquierda con adornos suaves en la derecha.'
   }),
 
-  // 9. La Primavera (Cuatro Estaciones) — Antonio Vivaldi
+  // 9. La Primavera (Cuatro Estaciones) — Antonio Vivaldi (completo, 84 compases en Mi mayor original)
   createSongbookEntry({
     id: 'la-primavera',
     title: 'La Primavera (Cuatro Estaciones)',
@@ -628,88 +331,24 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
     genre: 'clasica',
     emoji: '🌸',
     description:
-      '¡Llegó la primavera! El concierto más radiante de Vivaldi, lleno de pájaros, sol y alegría en una versión brillante y súper disfrutable.',
-    bpm: 112,
+      'El primer movimiento completo de La Primavera (RV 269, 84 compases en Mi mayor original): Ritornello 1 con ecos f/p, canto de pájaros, el arroyo murmurante, la tormenta en Do# menor, el regreso de las aves y el Gran Final.',
+    bpm: LA_PRIMAVERA_INTERMEDIO_BPM,
+    easyBpm: LA_PRIMAVERA_FACIL_BPM,
+    hardBpm: LA_PRIMAVERA_DIFICIL_BPM,
     timeSignature: [4, 4],
-    melody: [
-      // Anacrusa y frase 1
-      ['C5', 1, 1],
-      ['E5', 1, 3],
-      ['E5', 1, 3],
-      ['E5', 1, 3],
-      ['D5', 0.5, 2],
-      ['C5', 0.5, 1],
-      ['G5', 3, 5],
-      ['G5', 0.5, 5],
-      ['F5', 0.5, 4],
-      // Frase 2
-      ['E5', 1, 3],
-      ['E5', 1, 3],
-      ['E5', 1, 3],
-      ['D5', 0.5, 2],
-      ['C5', 0.5, 1],
-      ['G5', 3, 5],
-      ['G5', 0.5, 5],
-      ['F5', 0.5, 4],
-      // Frase 3 (respuesta danzante)
-      ['E5', 1, 3],
-      ['F5', 0.5, 4],
-      ['G5', 0.5, 5],
-      ['F5', 1, 4],
-      ['E5', 1, 3],
-      ['D5', 3, 2],
-      ['C5', 1, 1],
-      // Cierre radiante en Do mayor
-      ['E5', 1, 3],
-      ['F5', 0.5, 4],
-      ['G5', 0.5, 5],
-      ['F5', 1, 4],
-      ['E5', 1, 3],
-      ['D5', 1, 2],
-      ['C5', 3, 1]
-    ],
-    bassByStep: [
-      'C3',
-      null,
-      ['C3', 'G3'],
-      null,
-      ['G2', 'D3'],
-      null,
-      ['C3', 'G3'],
-      null,
-      'G2',
-      ['C3', 'G3'],
-      'C3',
-      null,
-      ['G2', 'D3'],
-      null,
-      ['C3', 'G3'],
-      null,
-      'G2',
-      ['C3', 'G3'],
-      'F3',
-      null,
-      'F3',
-      'C3',
-      ['G2', 'D3'],
-      null,
-      ['C3', 'G3'],
-      null,
-      ['C3', 'G3'],
-      'F3',
-      ['C3', 'G3'],
-      ['G2', 'D3'],
-      ['C3', 'G3']
-    ],
+    melody: LA_PRIMAVERA_INTERMEDIO_ITEMS,
+    easyItems: LA_PRIMAVERA_FACIL_ITEMS,
+    mediumItems: LA_PRIMAVERA_INTERMEDIO_ITEMS,
+    hardItems: LA_PRIMAVERA_DIFICIL_ITEMS,
     tipFacil:
-      '¡Todas las notas son teclas blancas y caben en los 5 dedos de Do5 a Sol5! Tocá alegre y dejá brillar el Sol agudo.',
+      'Mantiene la tonalidad brillante de Mi mayor (Fa#, Do#, Sol#, Re#): jugá con el contraste alegre fuerte/suave de los ecos.',
     tipMedio:
-      'Atenta a las dos corcheitas rápidas (Re–Do y Sol–Fa) que le dan ese salto primaveral tan característico a Vivaldi.',
+      'Marcá bien el carácter de cada escena del soneto: saltitos alegres en los pájaros, fluidez en el arroyo y energía en la tormenta.',
     tipDificil:
-      'Mantené el pulso bien vivaz y luminoso, apoyando los acordes de Do, Fa y Sol con la izquierda como una pequeña orquesta.'
+      'Arreglo orquestal completo a 2 manos (Fa#1–Mi6): truenos profundos en el bajo, escalas relámpago y un final radiante en Mi mayor.'
   }),
 
-  // 10. Canción de Cuna — Johannes Brahms
+  // 10. Canción de Cuna — Johannes Brahms (completo, 56 compases en Mib mayor original)
   createSongbookEntry({
     id: 'cancion-de-cuna',
     title: 'Canción de Cuna',
@@ -717,74 +356,20 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
     genre: 'clasica',
     emoji: '💤',
     description:
-      'La canción de cuna más tierna de la historia: un vals dulce y calmo en 3/4 ideal para practicar un sonido suave y expresivo.',
-    bpm: 78,
+      'La célebre Wiegenlied (Op. 49 n.º 4) completa en su tonalidad original de Mib mayor (56 compases en 3/4): intro mecedora, dos estrofas completas, puente lírico dulce, eco de cajita de música y coda en pianissimo.',
+    bpm: CANCION_DE_CUNA_INTERMEDIO_BPM,
+    easyBpm: CANCION_DE_CUNA_FACIL_BPM,
+    hardBpm: CANCION_DE_CUNA_DIFICIL_BPM,
     timeSignature: [3, 4],
-    melody: [
-      // Parte A
-      ['E4', 0.5, 2],
-      ['E4', 0.5, 2],
-      ['G4', 2, 4],
-      ['E4', 0.5, 2],
-      ['E4', 0.5, 2],
-      ['G4', 2, 4],
-      ['E4', 0.5, 1],
-      ['G4', 0.5, 2],
-      ['C5', 1, 5],
-      ['B4', 1, 4],
-      ['A4', 1, 3],
-      ['A4', 1, 3],
-      ['G4', 1, 2],
-      // Parte B
-      ['D4', 0.5, 1],
-      ['E4', 0.5, 2],
-      ['F4', 1, 3],
-      ['D4', 1, 1],
-      ['D4', 0.5, 1],
-      ['E4', 0.5, 2],
-      ['F4', 2, 3],
-      ['D4', 0.5, 1],
-      ['F4', 0.5, 2],
-      ['B4', 0.5, 4],
-      ['A4', 0.5, 3],
-      ['G4', 1, 2],
-      ['B4', 1, 4],
-      ['C5', 2, 5]
-    ],
-    bassByStep: [
-      null,
-      null,
-      ['C3', 'G3'],
-      null,
-      'G3',
-      ['C3', 'G3'],
-      'C3',
-      null,
-      ['C3', 'G3'],
-      'G3',
-      'F3',
-      'F3',
-      ['G2', 'D3'],
-      null,
-      'D3',
-      ['G2', 'D3'],
-      'G2',
-      null,
-      'D3',
-      ['G2', 'D3'],
-      'G2',
-      null,
-      ['G2', 'D3'],
-      null,
-      'D3',
-      'G2',
-      ['C3', 'G3']
-    ],
+    melody: CANCION_DE_CUNA_INTERMEDIO_ITEMS,
+    easyItems: CANCION_DE_CUNA_FACIL_ITEMS,
+    mediumItems: CANCION_DE_CUNA_INTERMEDIO_ITEMS,
+    hardItems: CANCION_DE_CUNA_DIFICIL_ITEMS,
     tipFacil:
-      'Tocá bien despacio y conectando una nota con la otra, como si estuvieras acunando la melodía sobre teclas blancas.',
+      'Tocá bien suave y ligada en la tonalidad aterciopelada de Mib mayor (Sib, Mib, Lab), acunando cada frase larga.',
     tipMedio:
-      'Escuchá cómo el bajo entra suave en el primer tiempo de cada compás de 3/4, meciendo la canción sin sobresaltos.',
+      'Acompañá con el vals suave de 3/4 en la mano izquierda (bajo–acorde–nota alta) y limpiá el pedal cuando cambia la armonía.',
     tipDificil:
-      'Buscá un sonido dulce y redondo en las dos manos: bajá un poquito el volumen de la izquierda para que la melodía flote.'
+      'Versión completa expresiva (Sib1–Mib6): destacá las terceras cálidas de la segunda estrofa y apagá la coda hasta un susurro.'
   })
 ];

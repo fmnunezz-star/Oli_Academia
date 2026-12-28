@@ -1,7 +1,87 @@
 import { createSongbookEntry, SongbookEntry } from './songbookHelper';
+import {
+  SUPER_MARIO_BPM,
+  SUPER_MARIO_EASY_BPM,
+  SUPER_MARIO_EASY_ITEMS,
+  SUPER_MARIO_HARD_BPM,
+  SUPER_MARIO_HARD_ITEMS,
+  SUPER_MARIO_MEDIUM_ITEMS
+} from './songs/funGames/superMario';
+import {
+  MINECRAFT_SWEDEN_BPM,
+  MINECRAFT_SWEDEN_EASY_BPM,
+  MINECRAFT_SWEDEN_EASY_ITEMS,
+  MINECRAFT_SWEDEN_HARD_BPM,
+  MINECRAFT_SWEDEN_HARD_ITEMS,
+  MINECRAFT_SWEDEN_MEDIUM_ITEMS
+} from './songs/funGames/minecraftSweden';
+import {
+  TETRIS_TEMA_BPM,
+  TETRIS_TEMA_EASY_BPM,
+  TETRIS_TEMA_EASY_ITEMS,
+  TETRIS_TEMA_HARD_BPM,
+  TETRIS_TEMA_HARD_ITEMS,
+  TETRIS_TEMA_MEDIUM_ITEMS
+} from './songs/funGames/tetrisTema';
+import {
+  ZELDA_LULLABY_BPM,
+  ZELDA_LULLABY_EASY_BPM,
+  ZELDA_LULLABY_EASY_ITEMS,
+  ZELDA_LULLABY_HARD_BPM,
+  ZELDA_LULLABY_HARD_ITEMS,
+  ZELDA_LULLABY_MEDIUM_ITEMS
+} from './songs/funGames/zeldaLullaby';
+import {
+  MEGALOVANIA_BPM,
+  MEGALOVANIA_EASY_BPM,
+  MEGALOVANIA_EASY_ITEMS,
+  MEGALOVANIA_HARD_BPM,
+  MEGALOVANIA_HARD_ITEMS,
+  MEGALOVANIA_MEDIUM_ITEMS
+} from './songs/funGames/megalovania';
+import {
+  GRAVITY_FALLS_BPM,
+  GRAVITY_FALLS_EASY_BPM,
+  GRAVITY_FALLS_EASY_ITEMS,
+  GRAVITY_FALLS_HARD_BPM,
+  GRAVITY_FALLS_HARD_ITEMS,
+  GRAVITY_FALLS_MEDIUM_ITEMS
+} from './songs/funGames/gravityFalls';
+import {
+  CUMPLEANOS_FELIZ_BPM,
+  CUMPLEANOS_FELIZ_EASY_BPM,
+  CUMPLEANOS_FELIZ_EASY_ITEMS,
+  CUMPLEANOS_FELIZ_HARD_BPM,
+  CUMPLEANOS_FELIZ_HARD_ITEMS,
+  CUMPLEANOS_FELIZ_MEDIUM_ITEMS
+} from './songs/funGames/cumpleanosFeliz';
+import {
+  ESTRELLITA_TWINKLE_BPM,
+  ESTRELLITA_TWINKLE_EASY_BPM,
+  ESTRELLITA_TWINKLE_EASY_ITEMS,
+  ESTRELLITA_TWINKLE_HARD_BPM,
+  ESTRELLITA_TWINKLE_HARD_ITEMS,
+  ESTRELLITA_TWINKLE_MEDIUM_ITEMS
+} from './songs/funGames/estrellitaTwinkle';
+import {
+  NOCHE_DE_PAZ_BPM,
+  NOCHE_DE_PAZ_EASY_BPM,
+  NOCHE_DE_PAZ_EASY_ITEMS,
+  NOCHE_DE_PAZ_HARD_BPM,
+  NOCHE_DE_PAZ_HARD_ITEMS,
+  NOCHE_DE_PAZ_MEDIUM_ITEMS
+} from './songs/funGames/nocheDePaz';
+import {
+  PANTERA_ROSA_BPM,
+  PANTERA_ROSA_EASY_BPM,
+  PANTERA_ROSA_EASY_ITEMS,
+  PANTERA_ROSA_HARD_BPM,
+  PANTERA_ROSA_HARD_ITEMS,
+  PANTERA_ROSA_MEDIUM_ITEMS
+} from './songs/funGames/panteraRosa';
 
 export const FUN_GAMES_SONGBOOK: SongbookEntry[] = [
-  // 1. Super Mario Bros (Tema Principal)
+  // 1. Super Mario Bros (Tema Principal) — completo (78 compases en 4/4)
   createSongbookEntry({
     id: 'super-mario',
     title: 'Super Mario Bros (Tema Principal)',
@@ -10,82 +90,24 @@ export const FUN_GAMES_SONGBOOK: SongbookEntry[] = [
     emoji: '🍄',
     featured: true,
     description:
-      'El tema más famoso de los videojuegos, lleno de saltitos alegres y energía pura desde las primeras notas.',
-    bpm: 120,
+      'Versión completa del Ground Theme de Koji Kondo: Intro, Temas A/B/C, corte subterráneo, puente Power-Up, reprisas heroicas y fanfarria de victoria.',
+    easyBpm: SUPER_MARIO_EASY_BPM,
+    bpm: SUPER_MARIO_BPM,
+    hardBpm: SUPER_MARIO_HARD_BPM,
     timeSignature: [4, 4],
-    melody: [
-      // Intro icónica: E5-E5-E5-C5-E5-G5-G4
-      ['E5', 0.5, 3, '¡Pa-'],
-      ['E5', 1, 3, 'pa-'],
-      ['E5', 1, 3, 'pa!'],
-      ['C5', 0.5, 1, 'Pa-'],
-      ['E5', 1, 3, 'pa-'],
-      ['G5', 2, 5, '¡pam!'],
-      ['G4', 2, 1, 'pam'],
-      // Frase principal en Do mayor
-      ['C5', 1.5, 3],
-      ['G4', 1.5, 1],
-      ['E4', 1.5, 1],
-      ['A4', 1, 2],
-      ['B4', 1, 3],
-      ['Bb4', 0.5, 3],
-      ['A4', 1, 2],
-      // Subida saltarina
-      ['G4', 0.75, 1],
-      ['E5', 0.75, 3],
-      ['G5', 0.5, 4],
-      ['A5', 1, 5],
-      ['F5', 0.5, 3],
-      ['G5', 1, 4],
-      ['E5', 1, 3],
-      ['C5', 0.5, 1],
-      ['D5', 0.5, 2],
-      ['B4', 1.5, 1],
-      // Cierre triunfal
-      ['C5', 1, 3],
-      ['G4', 1, 2],
-      ['E4', 1, 1],
-      ['C5', 2, 3]
-    ],
-    bassByStep: [
-      'D3',
-      null,
-      'D3',
-      null,
-      ['D3', 'F#3'],
-      ['G2', 'D3'],
-      ['G2', 'G3'],
-      ['C3', 'G3'],
-      'E3',
-      'C3',
-      ['C3', 'F3'],
-      ['D3', 'G3'],
-      null,
-      ['C3', 'F3'],
-      ['C3', 'E3'],
-      null,
-      'C3',
-      ['A2', 'F3'],
-      null,
-      ['B2', 'G3'],
-      ['C3', 'G3'],
-      null,
-      ['G2', 'D3'],
-      ['G2', 'G3'],
-      ['C3', 'G3'],
-      'E3',
-      'G2',
-      ['C3', 'G3']
-    ],
+    melody: SUPER_MARIO_MEDIUM_ITEMS,
+    easyItems: SUPER_MARIO_EASY_ITEMS,
+    mediumItems: SUPER_MARIO_MEDIUM_ITEMS,
+    hardItems: SUPER_MARIO_HARD_ITEMS,
     tipFacil:
-      'Divertite con los saltitos de la intro (Mi-Mi-Mi-Do-Mi-Sol-Sol): ¡tocá cortito como si juntaras moneditas!',
+      'Divertite con los saltitos de la intro (Mi-Mi-Mi-Do-Mi-Sol-Sol): ¡tocá cortito y con energía hasta la fanfarria final!',
     tipMedio:
-      'Ojo con el Si bemol (tecla negra) en el medio de la frase: le da todo el sabor retro de Mario.',
+      'Cuidá los cromatismos (Sib, Fa#, Mib) en el Tema B y en el corte subterráneo para conservar el auténtico sabor retro.',
     tipDificil:
-      'Mantené la mano izquierda liviana y rebotona para acompañar los saltos sin apurar el pulso.'
+      'Mantené la izquierda ligera y rebotona mientras doblás en octavas las reprisas y atacás la fanfarria de la bandera.'
   }),
 
-  // 2. Sweden (Minecraft Calm)
+  // 2. Sweden (Minecraft Calm 3) — completo en Re mayor (60 compases en 4/4)
   createSongbookEntry({
     id: 'minecraft-sweden',
     title: 'Sweden (Minecraft Calm)',
@@ -94,104 +116,24 @@ export const FUN_GAMES_SONGBOOK: SongbookEntry[] = [
     emoji: '⛏️',
     featured: true,
     description:
-      'La melodía tranquila y acogedora que suena al amanecer en Minecraft, ideal para flotar entre acordes cálidos.',
-    bpm: 76,
+      'Versión completa en Re mayor original de C418: amanecer minimalista, voces en expansión, olas armónicas, pausa serena, clímax luminoso y coda al atardecer.',
+    easyBpm: MINECRAFT_SWEDEN_EASY_BPM,
+    bpm: MINECRAFT_SWEDEN_BPM,
+    hardBpm: MINECRAFT_SWEDEN_HARD_BPM,
     timeSignature: [4, 4],
-    // Fácil transpuesta a Do mayor (100% teclas blancas manteniendo el modo mayor cálido)
-    easyItems: [
-      ['E4', 1, 2],
-      ['G4', 1, 3],
-      ['C5', 1, 5],
-      ['G4', 1, 3],
-      ['A4', 1, 4],
-      ['G4', 1, 3],
-      ['E4', 1, 2],
-      ['C4', 1, 1],
-      ['F4', 1, 3],
-      ['E4', 1, 2],
-      ['D4', 1, 1],
-      ['E4', 1, 2],
-      ['D4', 2, 1],
-      ['G4', 2, 4],
-      ['E4', 1, 2],
-      ['G4', 1, 3],
-      ['D5', 1, 5],
-      ['C5', 1, 4],
-      ['A4', 2, 3],
-      ['E4', 2, 1],
-      ['F4', 1, 2],
-      ['G4', 1, 3],
-      ['A4', 1, 4],
-      ['G4', 1, 3],
-      ['D4', 2, 2],
-      ['C4', 2, 1]
-    ],
-    melody: [
-      // Re mayor original de C418
-      ['F#4', 1, 2],
-      ['A4', 1, 3],
-      ['D5', 1, 5],
-      ['A4', 1, 3],
-      ['B4', 1, 4],
-      ['A4', 1, 3],
-      ['F#4', 1, 2],
-      ['D4', 1, 1],
-      ['G4', 1, 3],
-      ['F#4', 1, 2],
-      ['E4', 1, 1],
-      ['F#4', 1, 2],
-      ['E4', 2, 1],
-      ['A4', 2, 4],
-      ['F#4', 1, 2],
-      ['A4', 1, 3],
-      ['E5', 1, 5],
-      ['D5', 1, 4],
-      ['B4', 2, 3],
-      ['F#4', 2, 1],
-      ['G4', 1, 2],
-      ['A4', 1, 3],
-      ['B4', 1, 4],
-      ['A4', 1, 3],
-      ['E4', 2, 2],
-      ['D4', 2, 1]
-    ],
-    bassByStep: [
-      ['A2', 'D3'],
-      null,
-      'D3',
-      null,
-      ['B2', 'F#3'],
-      null,
-      'B2',
-      null,
-      ['G2', 'D3'],
-      null,
-      'G2',
-      null,
-      ['A2', 'E3'],
-      'E3',
-      ['A2', 'D3'],
-      null,
-      'D3',
-      null,
-      ['B2', 'F#3'],
-      'F#3',
-      ['G2', 'D3'],
-      null,
-      'B2',
-      null,
-      ['A2', 'E3'],
-      ['A2', 'D3']
-    ],
+    melody: MINECRAFT_SWEDEN_MEDIUM_ITEMS,
+    easyItems: MINECRAFT_SWEDEN_EASY_ITEMS,
+    mediumItems: MINECRAFT_SWEDEN_MEDIUM_ITEMS,
+    hardItems: MINECRAFT_SWEDEN_HARD_ITEMS,
     tipFacil:
-      'Respirá hondo y dejá que cada nota suene suave y redondita, como mirando las nubes cuadradas de Minecraft.',
+      'Respirá hondo y dejá que cada nota de Re mayor (Fa# y Do#) flote suave y redondita, como mirando el amanecer.',
     tipMedio:
-      'En Intermedio pasamos al Re mayor original: prepará tu dedo 2 cerca del Fa sostenido (tecla negra).',
+      'Acompañá con quintas abiertas bien parejas en la mano izquierda y escuchá cómo crece cada ola armónica.',
     tipDificil:
-      'Uní los acordes abiertos de la mano izquierda bien parejos para crear esa atmósfera mágica y flotante.'
+      'Sostené el pedal con delicadeza para fundir las voces internas y abrí el clímax central antes de apagarte en la coda.'
   }),
 
-  // 3. Tetris (Korobeiniki)
+  // 3. Tetris (Korobeiniki) — completo en La menor (80 compases en 4/4)
   createSongbookEntry({
     id: 'tetris-tema',
     title: 'Tetris (Korobeiniki)',
@@ -199,62 +141,24 @@ export const FUN_GAMES_SONGBOOK: SongbookEntry[] = [
     genre: 'juegos-clasicos',
     emoji: '🧱',
     description:
-      'La famosísima melodía rusa del Game Boy: enérgica, pegadiza y en puras teclas blancas para la mano derecha.',
-    bpm: 128,
+      'Arreglo completo de Korobeiniki en La menor: Intro, Temas A1/A2 y B1/B2, desarrollo ascendente, reprisas en octavas y gran finale ruso.',
+    easyBpm: TETRIS_TEMA_EASY_BPM,
+    bpm: TETRIS_TEMA_BPM,
+    hardBpm: TETRIS_TEMA_HARD_BPM,
     timeSignature: [4, 4],
-    melody: [
-      ['E5', 1, 5],
-      ['B4', 0.5, 2],
-      ['C5', 0.5, 3],
-      ['D5', 1, 4],
-      ['C5', 0.5, 3],
-      ['B4', 0.5, 2],
-      ['A4', 1, 1],
-      ['A4', 0.5, 1],
-      ['C5', 0.5, 3],
-      ['E5', 1, 5],
-      ['D5', 0.5, 4],
-      ['C5', 0.5, 3],
-      ['B4', 1, 2],
-      ['B4', 0.5, 2],
-      ['C5', 0.5, 3],
-      ['D5', 1, 4],
-      ['E5', 1, 5],
-      ['C5', 1, 3],
-      ['A4', 1, 1],
-      ['A4', 2, 1]
-    ],
-    bassByStep: [
-      ['B2', 'E3'],
-      null,
-      'E3',
-      ['B2', 'E3'],
-      null,
-      'B2',
-      ['A2', 'E3'],
-      null,
-      'C3',
-      ['A2', 'E3'],
-      null,
-      'E3',
-      ['B2', 'E3'],
-      null,
-      'B2',
-      ['B2', 'E3'],
-      'E3',
-      ['A2', 'E3'],
-      'C3',
-      ['A2', 'E3']
-    ],
+    melody: TETRIS_TEMA_MEDIUM_ITEMS,
+    easyItems: TETRIS_TEMA_EASY_ITEMS,
+    mediumItems: TETRIS_TEMA_MEDIUM_ITEMS,
+    hardItems: TETRIS_TEMA_HARD_ITEMS,
     tipFacil:
-      '¡Buena noticia! Toda la melodía usa cinco teclas blancas seguidas (La-Si-Do-Re-Mi): apoyá un dedo en cada una.',
+      'Aprovechá el contraste entre el Tema A saltarino y las blancas cantadas del Tema B, manteniendo el pulso firme.',
     tipMedio:
-      'Cuidá el contraste entre negras y corcheas para que suene bien bailarina, como las fichas encajando.',
+      'Ojo con el Sol sostenido en los acordes de Mi mayor (E7): le da todo el empuje folclórico ruso a la pieza.',
     tipDificil:
-      'La mano izquierda marca el pulso folclórico ruso: arrancá al 80% de velocidad y subila de a poco.'
+      'La izquierda marca el pulso de marcha mientras la derecha sube por el desarrollo y explota en el Finale en octavas.'
   }),
 
-  // 4. Zelda's Lullaby
+  // 4. Zelda's Lullaby — completo en Sol mayor (84 compases en 3/4)
   createSongbookEntry({
     id: 'zelda-lullaby',
     title: "Zelda's Lullaby",
@@ -262,75 +166,26 @@ export const FUN_GAMES_SONGBOOK: SongbookEntry[] = [
     genre: 'juegos-clasicos',
     emoji: '🗡️',
     description:
-      'Un vals fantástico en 3/4 lleno de magia y misterio, perfecto para practicar frases largas y expresivas.',
-    bpm: 92,
+      'Vals completo en Sol mayor (3/4): intro de arpa, Tema A, Tema B lírico, interludio modulante a La mayor, reprisa orquestal, eco y coda soñadora.',
+    easyBpm: ZELDA_LULLABY_EASY_BPM,
+    bpm: ZELDA_LULLABY_BPM,
+    hardBpm: ZELDA_LULLABY_HARD_BPM,
     timeSignature: [3, 4],
-    melody: [
-      // Frase 1
-      ['B4', 2, 2],
-      ['D5', 1, 4],
-      ['A4', 2, 1],
-      ['G4', 0.5, 1],
-      ['A4', 0.5, 2],
-      ['B4', 2, 3],
-      ['D5', 1, 4],
-      ['A4', 3, 2],
-      // Subida mágica al agudo
-      ['B4', 2, 2],
-      ['D5', 1, 3],
-      ['A5', 2, 5],
-      ['G5', 1, 4],
-      ['D5', 2, 3],
-      ['C5', 0.5, 2],
-      ['B4', 0.5, 1],
-      ['A4', 3, 1],
-      // Respuesta y resolución en Sol
-      ['B4', 2, 2],
-      ['D5', 1, 4],
-      ['A4', 2, 1],
-      ['G4', 0.5, 1],
-      ['A4', 0.5, 2],
-      ['B4', 1, 3],
-      ['A4', 1, 2],
-      ['G4', 1, 1],
-      ['G4', 3, 1]
-    ],
-    bassByStep: [
-      ['G2', 'D3'],
-      'D3',
-      ['A2', 'D3'],
-      null,
-      'D3',
-      ['G2', 'D3'],
-      'D3',
-      ['A2', 'D3'],
-      ['G2', 'D3'],
-      'D3',
-      ['C3', 'G3'],
-      'E3',
-      ['G2', 'D3'],
-      null,
-      'B2',
-      ['A2', 'D3'],
-      ['G2', 'D3'],
-      'D3',
-      ['A2', 'D3'],
-      null,
-      'D3',
-      ['C3', 'G3'],
-      ['A2', 'D3'],
-      'D3',
-      ['G2', 'D3']
-    ],
+    keySignature: 'G',
+    easyKeySignature: 'G',
+    melody: ZELDA_LULLABY_MEDIUM_ITEMS,
+    easyItems: ZELDA_LULLABY_EASY_ITEMS,
+    mediumItems: ZELDA_LULLABY_MEDIUM_ITEMS,
+    hardItems: ZELDA_LULLABY_HARD_ITEMS,
     tipFacil:
       'Contá "un-dos-tres" como un vals encantado: las notas largas de dos tiempos son el corazón de la canción.',
     tipMedio:
-      'En el salto hacia el La agudo (A5), mirá primero la tecla con los ojos y mové la mano relajada.',
+      'Respetá el cambio de armadura al pasar por el interludio modulante a La mayor (Do# y Sol#) antes de volver a Sol.',
     tipDificil:
-      'Tocá los bajos suaves como un arpa y dejá que la melodía cante un poquito más fuerte por encima.'
+      'Tocá los arpegios como un arpa luminosa y hacé cantar la reprisa orquestal en octavas antes de desvanecerte en la coda.'
   }),
 
-  // 5. Megalovania
+  // 5. Megalovania — completo en Re menor (84 compases en 4/4)
   createSongbookEntry({
     id: 'undertale-megalovania',
     title: 'Megalovania',
@@ -339,90 +194,24 @@ export const FUN_GAMES_SONGBOOK: SongbookEntry[] = [
     emoji: '💀',
     featured: true,
     description:
-      'El riff más legendario de Undertale: rápido, atrevido y súper adictivo, bajando nota por nota con toda la actitud.',
-    bpm: 132,
+      'Arreglo completo de concierto en Re menor: build-up del riff, Temas A1/A2 y B1/B2, puente cromático estilo synth, clímax en octavas y final de jefe.',
+    easyBpm: MEGALOVANIA_EASY_BPM,
+    bpm: MEGALOVANIA_BPM,
+    hardBpm: MEGALOVANIA_HARD_BPM,
     timeSignature: [4, 4],
-    melody: [
-      // Ciclo 1 sobre Re
-      ['D4', 0.5, 1],
-      ['D4', 0.5, 1],
-      ['D5', 1, 5],
-      ['A4', 1.5, 4],
-      ['G#4', 1, 3],
-      ['G4', 1, 2],
-      ['F4', 1, 2],
-      ['D4', 0.5, 1],
-      ['F4', 0.5, 2],
-      ['G4', 0.5, 3],
-      // Ciclo 2 sobre Do
-      ['C4', 0.5, 1],
-      ['C4', 0.5, 1],
-      ['D5', 1, 5],
-      ['A4', 1.5, 4],
-      ['G#4', 1, 3],
-      ['G4', 1, 2],
-      ['F4', 1, 2],
-      ['D4', 0.5, 1],
-      ['F4', 0.5, 2],
-      ['G4', 0.5, 3],
-      // Ciclo 3 sobre Si
-      ['B3', 0.5, 1],
-      ['B3', 0.5, 1],
-      ['D5', 1, 5],
-      ['A4', 1.5, 4],
-      ['G#4', 1, 3],
-      ['G4', 1, 2],
-      ['F4', 1, 2],
-      ['D4', 0.5, 1],
-      ['F4', 0.5, 2],
-      ['G4', 0.5, 3],
-      // Remate cromático Sib -> Re
-      ['Bb3', 1, 1],
-      ['D4', 2, 2]
-    ],
-    bassByStep: [
-      ['A2', 'D3'],
-      null,
-      'D3',
-      null,
-      ['A2', 'D3'],
-      null,
-      'D3',
-      null,
-      'D3',
-      null,
-      ['C3', 'G3'],
-      null,
-      'C3',
-      null,
-      ['C3', 'G3'],
-      null,
-      'C3',
-      null,
-      'C3',
-      null,
-      ['B2', 'F3'],
-      null,
-      'B2',
-      null,
-      ['B2', 'F3'],
-      null,
-      'B2',
-      null,
-      'B2',
-      null,
-      ['Bb2', 'F3'],
-      ['A2', 'D3']
-    ],
+    melody: MEGALOVANIA_MEDIUM_ITEMS,
+    easyItems: MEGALOVANIA_EASY_ITEMS,
+    mediumItems: MEGALOVANIA_MEDIUM_ITEMS,
+    hardItems: MEGALOVANIA_HARD_ITEMS,
     tipFacil:
-      'Practicate primero las primeras diez notas en Modo Espera: una vez que te sabés esa vuelta, ¡ya sabés casi todo!',
+      'Dominá primero las 10 notas del riff en Re: una vez que te sale parejo, vas a disfrutar cada cambio a Do, Si y Sib.',
     tipMedio:
-      'Ese Sol sostenido (tecla negra) que baja a Sol y Fa es el toque épico del riff: ¡marcalo con ganas!',
+      'Marcá bien el descenso cromático del bajo (Re -> Do -> Si -> Sib) y mantené la articulación picadita y precisa.',
     tipDificil:
-      'Sentí cómo el bajo va bajando en escalerita (Re -> Do -> Si -> Si bemol) mientras la derecha repite el ataque.'
+      'Tocá el puente cromático con muñeca relajada para reservar energía hasta los clímax pesados en octavas completas.'
   }),
 
-  // 6. Gravity Falls (Intro)
+  // 6. Gravity Falls (Intro extendida) — completo en Re menor (64 compases en 4/4)
   createSongbookEntry({
     id: 'gravity-falls',
     title: 'Gravity Falls (Intro)',
@@ -431,84 +220,24 @@ export const FUN_GAMES_SONGBOOK: SongbookEntry[] = [
     emoji: '🌲',
     featured: true,
     description:
-      'La intro misteriosa y aventurera de la cabaña del misterio, con melodía envolvente y final a pura chispa.',
-    bpm: 126,
+      'Versión completa extendida en Re menor: intro misteriosa en arpegios, Temas A1/A2, hook rítmico B, puente cromático, reprisa a piano lleno y coda susurrada.',
+    easyBpm: GRAVITY_FALLS_EASY_BPM,
+    bpm: GRAVITY_FALLS_BPM,
+    hardBpm: GRAVITY_FALLS_HARD_BPM,
     timeSignature: [4, 4],
-    melody: [
-      // Tema misterioso en Re menor
-      ['D4', 1.5, 1],
-      ['E4', 0.5, 2],
-      ['F4', 2, 3],
-      ['A4', 1.5, 5],
-      ['G4', 0.5, 4],
-      ['A4', 1, 5],
-      ['C4', 1, 1],
-      ['D4', 1.5, 2],
-      ['E4', 0.5, 3],
-      ['F4', 1, 4],
-      ['E4', 1, 3],
-      ['G4', 1, 4],
-      ['A4', 1, 5],
-      ['G4', 1, 4],
-      ['F4', 1, 3],
-      // Clímax repetido súper divertido
-      ['F4', 0.5, 2],
-      ['F4', 0.5, 2],
-      ['F4', 0.5, 2],
-      ['A4', 0.5, 4],
-      ['A4', 0.5, 4],
-      ['G4', 0.5, 3],
-      ['F4', 1, 2],
-      ['A4', 0.5, 3],
-      ['A4', 0.5, 3],
-      ['A4', 0.5, 3],
-      ['G4', 0.5, 2],
-      ['A4', 0.5, 3],
-      ['C#5', 0.5, 4],
-      ['C#5', 1, 4],
-      ['D5', 2, 5]
-    ],
-    bassByStep: [
-      ['A2', 'D3'],
-      null,
-      'D3',
-      ['C3', 'F3'],
-      null,
-      ['C3', 'G3'],
-      null,
-      ['A2', 'D3'],
-      null,
-      'D3',
-      null,
-      ['Bb2', 'F3'],
-      null,
-      ['C3', 'G3'],
-      null,
-      ['Bb2', 'F3'],
-      null,
-      'F3',
-      ['C3', 'G3'],
-      null,
-      'G3',
-      null,
-      ['A2', 'E3'],
-      null,
-      'E3',
-      null,
-      ['A2', 'E3'],
-      null,
-      'E3',
-      ['A2', 'D3']
-    ],
+    melody: GRAVITY_FALLS_MEDIUM_ITEMS,
+    easyItems: GRAVITY_FALLS_EASY_ITEMS,
+    mediumItems: GRAVITY_FALLS_MEDIUM_ITEMS,
+    hardItems: GRAVITY_FALLS_HARD_ITEMS,
     tipFacil:
-      'Arrancá con misterio en las notas largas del principio y después soltate en las corcheas repetidas del final.',
+      'Contrastá las frases largas misteriosas del principio con las notas repetidas picadas del hook aventurero.',
     tipMedio:
-      'El Do sostenido (tecla negra) antes del Re agudo final le da ese cierre súper cinematográfico.',
+      'Prestá atención a las progresiones Rem - Fa - Sib - Do - La7 y al Do sostenido que dispara la tensión.',
     tipDificil:
-      'Marcá bien los cambios de acorde en la mano izquierda (Rem - Fa - Sib - Do - La) para que suene como la serie.'
+      'Sostené el misterio desde el susurro inicial hasta la reprisa en octavas y caé de golpe a pianissimo en la coda final.'
   }),
 
-  // 7. Cumpleaños Feliz
+  // 7. Cumpleaños Feliz — arreglo festivo de concierto Fa -> Sol (72 compases en 3/4)
   createSongbookEntry({
     id: 'cumpleanos-feliz',
     title: 'Cumpleaños Feliz',
@@ -516,76 +245,24 @@ export const FUN_GAMES_SONGBOOK: SongbookEntry[] = [
     genre: 'juegos-clasicos',
     emoji: '🎂',
     description:
-      'La canción infaltable en cada festejo: en 3/4, súper alegre y lista para sorprender a toda la familia.',
-    bpm: 104,
+      'Arreglo festivo completo de concierto: fanfarria de apertura, Estrofa 1 en Fa mayor, interludio, Variación 1 en vals alegre, Variación 2 romántica en Sol mayor y Gran Finale.',
+    easyBpm: CUMPLEANOS_FELIZ_EASY_BPM,
+    bpm: CUMPLEANOS_FELIZ_BPM,
+    hardBpm: CUMPLEANOS_FELIZ_HARD_BPM,
     timeSignature: [3, 4],
-    melody: [
-      // Que los cumplas feliz
-      ['G4', 0.5, 1, 'Que'],
-      ['G4', 0.5, 1, 'los'],
-      ['A4', 1, 2, 'cum-'],
-      ['G4', 1, 1, 'plas'],
-      ['C5', 1, 4, 'fe-'],
-      ['B4', 2, 3, 'liz,'],
-      // Que los cumplas feliz
-      ['G4', 0.5, 1, 'que'],
-      ['G4', 0.5, 1, 'los'],
-      ['A4', 1, 2, 'cum-'],
-      ['G4', 1, 1, 'plas'],
-      ['D5', 1, 5, 'fe-'],
-      ['C5', 2, 4, 'liz,'],
-      // Que los cumplas muy feliz
-      ['G4', 0.5, 1, 'que'],
-      ['G4', 0.5, 1, 'los'],
-      ['G5', 1, 5, 'cum-'],
-      ['E5', 1, 3, 'plas'],
-      ['C5', 1, 2, 'muy'],
-      ['B4', 1, 2, 'fe-'],
-      ['A4', 2, 1, 'liz,'],
-      // Que los cumplas feliz
-      ['F5', 0.5, 4, 'que'],
-      ['F5', 0.5, 4, 'los'],
-      ['E5', 1, 3, 'cum-'],
-      ['C5', 1, 1, 'plas'],
-      ['D5', 1, 2, 'fe-'],
-      ['C5', 2, 1, 'liz!']
-    ],
-    bassByStep: [
-      null,
-      null,
-      ['C3', 'G3'],
-      'E3',
-      'C3',
-      ['G2', 'D3'],
-      'G2',
-      null,
-      ['G2', 'D3'],
-      'B2',
-      'G2',
-      ['C3', 'G3'],
-      'C3',
-      null,
-      ['C3', 'G3'],
-      'E3',
-      ['C3', 'F3'],
-      'C3',
-      ['C3', 'F3'],
-      null,
-      'F3',
-      ['C3', 'G3'],
-      'G2',
-      ['G2', 'D3'],
-      ['C3', 'G3']
-    ],
+    melody: CUMPLEANOS_FELIZ_MEDIUM_ITEMS,
+    easyItems: CUMPLEANOS_FELIZ_EASY_ITEMS,
+    mediumItems: CUMPLEANOS_FELIZ_MEDIUM_ITEMS,
+    hardItems: CUMPLEANOS_FELIZ_HARD_ITEMS,
     tipFacil:
-      'Cantala bajito mientras la tocás: las sílabas te ayudan a sentir el ritmo de vals al toque.',
+      'Cantala bajito mientras tocás: la primera parte usa Sib (Fa mayor) y la segunda sube con energía a Fa# (Sol mayor).',
     tipMedio:
-      'En la tercera frase hay un salto grande de Sol 4 a Sol 5: abrí la mano con confianza usando pulgar y meñique.',
+      'En la Variación 1 dejá el bajo de vals liviano y alegre; en la Variación 2 relajá el sonido al modular a Sol mayor.',
     tipDificil:
-      'Acompañá con acordes firmes en la mano izquierda ¡y preparate para tocarla en el próximo cumple!'
+      'Llevá la fiesta hasta el Gran Finale en octavas y coroná la coda con una brillante cadencia de concierto.'
   }),
 
-  // 8. Estrellita Dónde Estás
+  // 8. Estrellita Dónde Estás (Tema + Variaciones estilo Mozart K. 265) — 72 compases en 4/4
   createSongbookEntry({
     id: 'estrellita-twinkle',
     title: 'Estrellita Dónde Estás',
@@ -593,113 +270,24 @@ export const FUN_GAMES_SONGBOOK: SongbookEntry[] = [
     genre: 'juegos-clasicos',
     emoji: '⭐',
     description:
-      'El clásico de siempre que Mozart convirtió en variaciones brillantes: dulcísima en Fácil y de concierto en Difícil.',
-    bpm: 96,
+      'Tema y variaciones al estilo Mozart K. 265 en Do mayor: intro de cajita musical, Tema, Var. 1 en corcheas y Alberti, Var. 2 en tresillos, Var. 3 en Do menor, Finale y Coda.',
+    easyBpm: ESTRELLITA_TWINKLE_EASY_BPM,
+    bpm: ESTRELLITA_TWINKLE_BPM,
+    hardBpm: ESTRELLITA_TWINKLE_HARD_BPM,
     timeSignature: [4, 4],
-    melody: [
-      // Frase A1
-      ['C4', 1, 1, 'Es-'],
-      ['C4', 1, 1, 'tre-'],
-      ['G4', 1, 4, 'lli-'],
-      ['G4', 1, 4, 'ta'],
-      ['A4', 1, 5, 'dón-'],
-      ['A4', 1, 5, 'de es-'],
-      ['G4', 2, 4, 'tás,'],
-      // Frase A2
-      ['F4', 1, 3, 'me'],
-      ['F4', 1, 3, 'pre-'],
-      ['E4', 1, 2, 'gun-'],
-      ['E4', 1, 2, 'to'],
-      ['D4', 1, 2, 'qué'],
-      ['D4', 1, 2, 'se-'],
-      ['C4', 2, 1, 'rás.'],
-      // Frase B
-      ['G4', 1, 4, 'En'],
-      ['G4', 1, 4, 'el'],
-      ['F4', 1, 3, 'cie-'],
-      ['F4', 1, 3, 'lo o en'],
-      ['E4', 1, 2, 'el'],
-      ['E4', 1, 2, 'mar,'],
-      ['D4', 2, 1, 'ah,'],
-      // Cierre dulce
-      ['F4', 1, 3, 'bri-'],
-      ['F4', 1, 3, 'llas'],
-      ['E4', 1, 2, 'siem-'],
-      ['E4', 1, 2, 'pre'],
-      ['D4', 1, 2, 'sin'],
-      ['D4', 1, 2, 'pa-'],
-      ['C4', 2, 1, 'rar.']
-    ],
-    bassByStep: [
-      ['C3', 'G3'],
-      'E3',
-      ['C3', 'G3'],
-      'E3',
-      ['C3', 'F3'],
-      'F3',
-      ['C3', 'G3'],
-      ['C3', 'F3'],
-      'A2',
-      ['C3', 'E3'],
-      'G2',
-      ['G2', 'D3'],
-      'B2',
-      ['C3', 'G3'],
-      ['C3', 'G3'],
-      'E3',
-      ['G2', 'D3'],
-      'B2',
-      ['C3', 'E3'],
-      'G2',
-      ['G2', 'D3'],
-      ['C3', 'F3'],
-      'A2',
-      ['C3', 'E3'],
-      'G2',
-      ['G2', 'D3'],
-      'B2',
-      ['C3', 'G3']
-    ],
-    // Arreglo de concierto estilo Mozart a 2 manos con terceras luminosas en la derecha
-    hardItems: [
-      [['C3', 'G3', 'C4', 'E4'], 1, [5, 1, 1, 3], 'Es-'],
-      [['E3', 'C4'], 1, [3, 1], 'tre-'],
-      [['C3', 'G3', 'E4', 'G4'], 1, [5, 1, 2, 4], 'lli-'],
-      [['E3', 'G4'], 1, [3, 4], 'ta'],
-      [['C3', 'F3', 'F4', 'A4'], 1, [5, 2, 3, 5], 'dón-'],
-      [['F3', 'A4'], 1, [2, 5], 'de es-'],
-      [['C3', 'G3', 'E4', 'G4'], 2, [5, 1, 2, 4], 'tás,'],
-      [['C3', 'F3', 'D4', 'F4'], 1, [5, 2, 2, 4], 'me'],
-      [['A2', 'F4'], 1, [5, 4], 'pre-'],
-      [['C3', 'G3', 'C4', 'E4'], 1, [5, 1, 1, 3], 'gun-'],
-      [['G2', 'E4'], 1, [5, 3], 'to'],
-      [['G2', 'D3', 'B3', 'D4'], 1, [5, 1, 1, 2], 'qué'],
-      [['B2', 'D4'], 1, [3, 2], 'se-'],
-      [['C3', 'G3', 'C4', 'E4'], 2, [5, 1, 1, 3], 'rás.'],
-      [['C3', 'G3', 'E4', 'G4'], 1, [5, 1, 2, 4], 'En'],
-      [['E3', 'G4'], 1, [3, 4], 'el'],
-      [['G2', 'D3', 'D4', 'F4'], 1, [5, 1, 2, 4], 'cie-'],
-      [['B2', 'F4'], 1, [3, 4], 'lo o en'],
-      [['C3', 'G3', 'C4', 'E4'], 1, [5, 1, 1, 3], 'el'],
-      [['G2', 'E4'], 1, [5, 3], 'mar,'],
-      [['G2', 'D3', 'B3', 'D4'], 2, [5, 1, 1, 2], 'ah,'],
-      [['C3', 'F3', 'D4', 'F4'], 1, [5, 2, 2, 4], 'bri-'],
-      [['A2', 'F4'], 1, [5, 4], 'llas'],
-      [['C3', 'G3', 'C4', 'E4'], 1, [5, 1, 1, 3], 'siem-'],
-      [['G2', 'E4'], 1, [5, 3], 'pre'],
-      [['G2', 'D3', 'B3', 'D4'], 1, [5, 1, 1, 2], 'sin'],
-      [['B2', 'F4'], 1, [3, 4], 'pa-'],
-      [['C3', 'G3', 'C4', 'E4'], 2, [5, 1, 1, 3], 'rar.']
-    ],
+    melody: ESTRELLITA_TWINKLE_MEDIUM_ITEMS,
+    easyItems: ESTRELLITA_TWINKLE_EASY_ITEMS,
+    mediumItems: ESTRELLITA_TWINKLE_MEDIUM_ITEMS,
+    hardItems: ESTRELLITA_TWINKLE_HARD_ITEMS,
     tipFacil:
-      'Ideal para entrar en calor: escuchá bien el salto de Do a Sol y dejá la muñeca bien blandita.',
+      'Escuchá cómo cambia el carácter de la misma estrellita en cada variación, especialmente al pasar a Do menor.',
     tipMedio:
-      'Los bajos suaves van cambiando de Do a Fa y Sol: sentí cómo la armonía abraza a la melodía.',
+      'En la Variación 1 mantené el bajo Alberti suave y parejo; en la Variación 2 sentí el balanceo de los tresillos.',
     tipDificil:
-      '¡Versión de concierto! La mano derecha agrega segundas voces brillantes en terceras, como una cajita musical de Mozart.'
+      'Cuidá la claridad cristalina de las terceras en el Finale y cerrá con delicadeza clásica en la coda.'
   }),
 
-  // 9. Noche de Paz
+  // 9. Noche de Paz — completo 3 estrofas en Si bemol mayor (88 compases en 3/4)
   createSongbookEntry({
     id: 'noche-de-paz',
     title: 'Noche de Paz',
@@ -707,84 +295,24 @@ export const FUN_GAMES_SONGBOOK: SongbookEntry[] = [
     genre: 'juegos-clasicos',
     emoji: '🎄',
     description:
-      'Un clásico sereno y luminoso en 3/4, con melodía lenta y acunada ideal para tocar con dulzura.',
-    bpm: 82,
+      'Versión completa de 3 estrofas en Si bemol mayor (3/4): intro de campanitas, Estrofa 1 dulce, Estrofa 2 en arpegios acunados, Estrofa 3 como himno en octavas y coda celestial.',
+    easyBpm: NOCHE_DE_PAZ_EASY_BPM,
+    bpm: NOCHE_DE_PAZ_BPM,
+    hardBpm: NOCHE_DE_PAZ_HARD_BPM,
     timeSignature: [3, 4],
-    melody: [
-      // Noche de paz, noche de amor
-      ['G4', 1.5, 3, 'No-'],
-      ['A4', 0.5, 4, 'che'],
-      ['G4', 1, 3, 'de'],
-      ['E4', 3, 1, 'paz,'],
-      ['G4', 1.5, 3, 'no-'],
-      ['A4', 0.5, 4, 'che'],
-      ['G4', 1, 3, 'de a-'],
-      ['E4', 3, 1, 'mor,'],
-      // Todo duerme en derredor
-      ['D5', 2, 5, 'to-'],
-      ['D5', 1, 5, 'do'],
-      ['B4', 3, 3, 'duer-'],
-      ['C5', 2, 4, 'me en'],
-      ['C5', 1, 4, 'cal-'],
-      ['G4', 3, 1, 'ma.'],
-      // Brilla la estrella de paz
-      ['A4', 2, 3, 'Bri-'],
-      ['A4', 1, 3, 'lla'],
-      ['C5', 1.5, 5, 'la es-'],
-      ['B4', 0.5, 4, 'tre-'],
-      ['A4', 1, 3, 'lla'],
-      ['G4', 1.5, 2, 'de'],
-      ['A4', 0.5, 3, 'la'],
-      ['G4', 1, 2, 'luz'],
-      ['E4', 3, 1, 'hoy,'],
-      // Duerme en dulce paz
-      ['D5', 2, 5, 'duer-'],
-      ['D5', 1, 5, 'me'],
-      ['F5', 1.5, 5, 'en'],
-      ['D5', 0.5, 4, 'dul-'],
-      ['B4', 1, 2, 'ce'],
-      ['C5', 3, 3, 'paz.']
-    ],
-    bassByStep: [
-      ['C3', 'G3'],
-      null,
-      'E3',
-      ['C3', 'G3'],
-      ['C3', 'G3'],
-      null,
-      'E3',
-      ['C3', 'G3'],
-      ['G2', 'D3'],
-      'B2',
-      ['G2', 'D3'],
-      ['C3', 'G3'],
-      'E3',
-      ['C3', 'G3'],
-      ['C3', 'F3'],
-      'A2',
-      ['C3', 'F3'],
-      null,
-      'F3',
-      ['C3', 'G3'],
-      null,
-      'E3',
-      ['C3', 'G3'],
-      ['G2', 'D3'],
-      'B2',
-      ['G2', 'D3'],
-      null,
-      'B2',
-      ['C3', 'G3']
-    ],
+    melody: NOCHE_DE_PAZ_MEDIUM_ITEMS,
+    easyItems: NOCHE_DE_PAZ_EASY_ITEMS,
+    mediumItems: NOCHE_DE_PAZ_MEDIUM_ITEMS,
+    hardItems: NOCHE_DE_PAZ_HARD_ITEMS,
     tipFacil:
-      'Tocá despacio y conectado: las notas largas de tres tiempos te dan todo el aire para preparar la frase siguiente.',
+      'Prepará tus dedos sobre las dos teclas negras de Si bemol mayor (Sib y Mib) y dejá respirar cada frase larga.',
     tipMedio:
-      'Sentí el balanceo suave de 3/4, como una canción de cuna brillando junto al arbolito.',
+      'En la Estrofa 2 balanceá suavemente los arpegios de la izquierda como una canción de cuna sin tapar la melodía.',
     tipDificil:
-      'Dejá sonar los acordes abiertos de la mano izquierda con suavidad para que la melodía flote encima.'
+      'Construí un himno cálido y luminoso en la Estrofa 3 antes de volver al pianissimo de la coda final.'
   }),
 
-  // 10. La Pantera Rosa
+  // 10. La Pantera Rosa — swing jazz completo en Mi menor (72 compases en 4/4)
   createSongbookEntry({
     id: 'pantera-rosa',
     title: 'La Pantera Rosa',
@@ -793,85 +321,20 @@ export const FUN_GAMES_SONGBOOK: SongbookEntry[] = [
     emoji: '🐾',
     featured: true,
     description:
-      'El riff de jazz más travieso y sigiloso de la historia: puras pisaditas de gatito curioso entre teclas negras y blancas.',
-    bpm: 114,
+      'Arreglo completo de jazz swing en Mi menor: intro cromática sigilosa, Temas A1/A2, sección B blues, puente con walking bass, reprisa y guiño final Em(add9).',
+    easyBpm: PANTERA_ROSA_EASY_BPM,
+    bpm: PANTERA_ROSA_BPM,
+    hardBpm: PANTERA_ROSA_HARD_BPM,
     timeSignature: [4, 4],
-    melody: [
-      // Pisaditas sigilosas iniciales
-      ['D#4', 0.5, 2],
-      ['E4', 1.5, 3],
-      ['F#4', 0.5, 2],
-      ['G4', 1.5, 3],
-      ['D#4', 0.5, 2],
-      ['E4', 0.5, 3],
-      ['F#4', 0.5, 2],
-      ['G4', 0.5, 3],
-      ['C5', 0.5, 5],
-      ['B4', 0.5, 4],
-      ['E4', 0.5, 1],
-      ['G4', 0.5, 2],
-      ['B4', 0.5, 4],
-      ['Bb4', 2.5, 3],
-      // Bajada jazzera
-      ['A4', 0.5, 3],
-      ['G4', 0.5, 2],
-      ['E4', 0.5, 1],
-      ['D4', 0.5, 1],
-      ['E4', 2, 2],
-      // Segunda vuelta con guiño agudo
-      ['D#4', 0.5, 2],
-      ['E4', 1.5, 3],
-      ['F#4', 0.5, 2],
-      ['G4', 1.5, 3],
-      ['C5', 0.5, 5],
-      ['B4', 0.5, 4],
-      ['G4', 0.5, 2],
-      ['B4', 0.5, 4],
-      ['E5', 1, 5],
-      ['D#5', 1.5, 4],
-      ['B4', 0.5, 3],
-      ['G4', 0.5, 2],
-      ['E4', 2, 1]
-    ],
-    bassByStep: [
-      null,
-      ['B2', 'E3'],
-      null,
-      'E3',
-      ['B2', 'E3'],
-      null,
-      'G3',
-      null,
-      ['C3', 'G3'],
-      null,
-      ['B2', 'E3'],
-      null,
-      'G3',
-      ['Bb2', 'F3'],
-      'A2',
-      null,
-      'G2',
-      null,
-      ['B2', 'E3'],
-      null,
-      ['B2', 'E3'],
-      null,
-      'G3',
-      ['C3', 'G3'],
-      null,
-      ['G2', 'D3'],
-      null,
-      ['B2', 'E3'],
-      ['B2', 'F#3'],
-      null,
-      'B2',
-      ['B2', 'E3']
-    ],
+    melody: PANTERA_ROSA_MEDIUM_ITEMS,
+    easyItems: PANTERA_ROSA_EASY_ITEMS,
+    mediumItems: PANTERA_ROSA_MEDIUM_ITEMS,
+    hardItems: PANTERA_ROSA_HARD_ITEMS,
     tipFacil:
-      'Imaginá un gatito caminando en puntas de pie: las notitas cortas son el pasito y las largas la pausa curiosa.',
+      'Dejate llevar por el ritmo atresillado de swing: los pasitos largos y cortitos le dan todo el sigilo felino.',
     tipMedio:
-      'Los pares de tecla negra a blanca (Re#-Mi y Fa#-Sol) son el secreto del misterio: tocalos bien ligaditos.',
+      'Ligá los semitonos traviesos (Re#-Mi y Fa#-Sol) y escuchá la sección B blues con sabor a saxo.',
     tipDificil:
-      'Sumá el bajo caminante de jazz con la izquierda y disfrutá el toque travieso del Si bemol y el Re sostenido agudo.'
+      'Hacé caminar el bajo del puente bien constante y coroná el final con el acorde cómplice de Em(add9).'
   })
 ];

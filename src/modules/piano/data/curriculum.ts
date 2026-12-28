@@ -1095,10 +1095,10 @@ export const COURSES: Course[] = [
         courseId: 'nivel-6',
         order: 7,
         title: 'Danse Macabre · Fácil',
-        subtitle: 'Saint-Saëns / Liszt (versión Kassia) · Mano derecha',
+        subtitle: 'Saint-Saëns / Liszt S. 555 (versión Kassia) · Completa 1 mano',
         description:
-          'El famoso vals misterioso de Saint-Saëns al estilo Kassia en versión accesible: campanadas, tritono, Vals de los Esqueletos y Vals Cromático en la tonalidad original.',
-        tip: 'Mantené tu mano cerca de Re4–Mib5 y dejá sonar las campanadas y el tritono. Atenta a las teclas negras Mib, Fa#, Lab y Sib: ¡son las que le dan la magia!',
+          'Los 432 compases completos sin cortes (~10:48) en Sol menor: 12 campanadas de medianoche en Re, tritono La–Mib, Temas A y B, xilófono, Dies Irae, episodio en Si Mayor, fugato, canto del gallo y epílogo.',
+        tip: 'Conserva las teclas negras reales (Mib, Sib, Fa#, Lab, Do# y Re#) en tu mano derecha (Do#4–Si5). Empezá tranquila en Modo Espera y disfrutá toda la historia.',
         bpm: DANSE_MACABRE_FACIL_BPM,
         timeSignature: [3, 4],
         clef: 'treble',
@@ -1107,7 +1107,6 @@ export const COURSES: Course[] = [
         category: 'cancion',
         isFeatured: true,
         emoji: '🎻',
-        overrideRange: [60, 84],
         items: DANSE_MACABRE_FACIL_ITEMS
       }),
       makeLesson({
@@ -1115,19 +1114,18 @@ export const COURSES: Course[] = [
         courseId: 'nivel-6',
         order: 8,
         title: 'Danse Macabre · Intermedio',
-        subtitle: 'Saint-Saëns / Liszt (versión Kassia) · Melodía completa',
+        subtitle: 'Saint-Saëns / Liszt S. 555 (versión Kassia) · Completa 2 manos',
         description:
-          'La melodía completa de Kassia con mano derecha: campanadas de medianoche, el tritono en dobles cuerdas del violín, el Vals de los Esqueletos en corcheas staccato y el Gran Vals Cromático.',
-        tip: 'Tocá bien picaditas (staccato) las corcheas del Vals de los Esqueletos y bien cantante el Vals Cromático. Probalo primero en Modo Espera o al 75%.',
+          'Obra completa de 432 compases (~9:49) a 2 manos (Do#2–Do6): bajos de vals, tritono scordatura en dobles cuerdas, xilófono staccato, Dies Irae, episodio en Si Mayor, fugato, canto del gallo y final susurrado.',
+        tip: 'Tocá bien secas las corcheas staccato del xilófono y cambiá el pedal en los tiempos fuertes armónicos. Probalo al 70% de velocidad para coordinar las 2 manos.',
         bpm: DANSE_MACABRE_INTERMEDIO_BPM,
         timeSignature: [3, 4],
-        clef: 'treble',
+        clef: 'grand',
         difficulty: 'medio',
-        handFocus: 'right',
+        handFocus: 'both',
         category: 'cancion',
         isFeatured: true,
         emoji: '🎻',
-        overrideRange: [60, 84],
         items: DANSE_MACABRE_INTERMEDIO_ITEMS
       }),
       makeLesson({
@@ -1135,10 +1133,10 @@ export const COURSES: Course[] = [
         courseId: 'nivel-6',
         order: 9,
         title: 'Danse Macabre · Avanzado',
-        subtitle: 'Saint-Saëns / F. Liszt S. 555 (Kassia) · Concierto 2 manos',
+        subtitle: 'Saint-Saëns / F. Liszt S. 555 (Kassia) · Concierto 88 teclas',
         description:
-          'Arreglo de concierto a dos manos fiel a Kassia/Liszt: campanadas graves con pedal, tritono del violín, Vals de los Esqueletos en Sol menor → Fa menor y Gran Vals Cromático con bajo paralelo.',
-        tip: 'Dejá resonar los bajos del tiempo 1 como si usaras pedal y hacé saltar las corcheas de la mano derecha. Practicala al 65% hasta unir ambas manos.',
+          'Versión de concierto completa de 432 compases (~9:00, fiel a los 9:02 de Kassia) para piano de 88 teclas (Re1–La6): 12 campanadas, tritono La–Mib, Tema A y B cromático, xilófono, Dies Irae y parodia en Re Mayor, Si Mayor, fugato, clímax grandioso, canto del gallo y epílogo.',
+        tip: 'Respetá los tiempos fuertes sin pedal en los pasajes cromáticos y de xilófono para que nunca se empasten, y soltá toda la energía en el Dies Irae grandioso.',
         bpm: DANSE_MACABRE_AVANZADO_BPM,
         timeSignature: [3, 4],
         clef: 'grand',
@@ -1147,7 +1145,6 @@ export const COURSES: Course[] = [
         category: 'cancion',
         isFeatured: true,
         emoji: '💀',
-        overrideRange: [38, 76],
         items: DANSE_MACABRE_AVANZADO_ITEMS
       }),
       makeLesson({

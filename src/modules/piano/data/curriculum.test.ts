@@ -32,7 +32,7 @@ describe('curriculum integrity', () => {
       { id: 'n6-para-elisa', difficulty: 'medio', handFocus: 'both', beatsPerBar: 3 },
       { id: 'n6-para-elisa-2m', difficulty: 'desafio', handFocus: 'both', beatsPerBar: 3 },
       { id: 'n6-danse-macabre-facil', difficulty: 'facil', handFocus: 'right', beatsPerBar: 3 },
-      { id: 'n6-danse-macabre', difficulty: 'medio', handFocus: 'right', beatsPerBar: 3 },
+      { id: 'n6-danse-macabre', difficulty: 'medio', handFocus: 'both', beatsPerBar: 3 },
       { id: 'n6-danse-macabre-2m', difficulty: 'desafio', handFocus: 'both', beatsPerBar: 3 },
       { id: 'n6-river-flows-facil', difficulty: 'facil', handFocus: 'right', beatsPerBar: 4 },
       { id: 'n6-river-flows', difficulty: 'medio', handFocus: 'right', beatsPerBar: 4 },
@@ -52,7 +52,17 @@ describe('curriculum integrity', () => {
       if (cfg.id.startsWith('n6-para-elisa')) {
         expect(lesson!.pickupBeats).toBe(1);
       }
+      if (cfg.id.startsWith('n6-danse-macabre')) {
+        expect(totalBeats).toBe(1296); // 432 full 3/4 bars
+        expect(lesson!.steps.every((s) => s.notes.every((n) => n.midi >= 21 && n.midi <= 108))).toBe(true);
+      }
     }
+
+    // Avanzado matches Kassia VbmT-I35k10 (~9:02 / 542s)
+    const dmHard = getLessonById('n6-danse-macabre-2m')!;
+    const dmHardSec = 1296 / (dmHard.bpm / 60);
+    expect(dmHardSec).toBeGreaterThanOrEqual(510);
+    expect(dmHardSec).toBeLessThanOrEqual(555);
   });
 
   it('keeps River Flows in You · Fácil strictly on white keys', () => {
@@ -67,7 +77,7 @@ describe('curriculum integrity', () => {
 
   it('assigns left/right hands accurately in 2-hand Avanzado arrangements', () => {
     // Arrangements that strictly split at A3 (MIDI 57)
-    for (const id of ['n6-danse-macabre-2m', 'n6-river-flows-avanzado']) {
+    for (const id of ['n6-river-flows-avanzado']) {
       const lesson = getLessonById(id)!;
       let leftCount = 0;
       let rightCount = 0;
@@ -86,9 +96,16 @@ describe('curriculum integrity', () => {
       expect(rightCount).toBeGreaterThan(40);
     }
 
-    // Para Elisa (Intermedio & Difícil) uses explicit cross-over hand overrides where LH plays A3–G4
-    for (const id of ['n6-para-elisa', 'n6-para-elisa-2m']) {
+    // Para Elisa & Danse Macabre (Intermedio & Difícil) use explicit cross-over hand overrides
+    // (Para Elisa: LH plays >= A3; Danse Macabre: LH plays >= A3 and RH takes low octaves E3–G#3 above C#2–F#2 bass)
+    for (const id of [
+      'n6-para-elisa',
+      'n6-para-elisa-2m',
+      'n6-danse-macabre',
+      'n6-danse-macabre-2m'
+    ]) {
       const lesson = getLessonById(id)!;
+      const isParaElisa = id.startsWith('n6-para-elisa');
       let leftCount = 0;
       let rightCount = 0;
       for (const step of lesson.steps) {
@@ -97,10 +114,18 @@ describe('curriculum integrity', () => {
         leftCount += lh.length;
         rightCount += rh.length;
         for (const note of step.notes) {
-          if (note.midi < 57) {
+          if (isParaElisa && note.midi < 57) {
             expect(note.hand, `${id} beat ${step.beat} midi ${note.midi}`).toBe('left');
           }
           expect(note.hand === 'left' || note.hand === 'right').toBe(true);
+        }
+        if (lh.length > 0 && rh.length > 0) {
+          const maxLh = Math.max(...lh.map((n) => n.midi));
+          const minRh = Math.min(...rh.map((n) => n.midi));
+          expect(
+            maxLh,
+            `${id} beat ${step.beat} LH (${maxLh}) crosses above RH (${minRh})`
+          ).toBeLessThan(minRh);
         }
         for (const [handLabel, handNotes] of [
           ['left', lh],

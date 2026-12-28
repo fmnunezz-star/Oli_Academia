@@ -25,30 +25,108 @@ describe('Cancionero Libre 41-song repertoire', () => {
     expect(genreCounts['juegos-clasicos']).toBe(10);
   });
 
-  it('gives every song valid Fácil, Intermedio, and Difícil variants with notes inside keyRange', () => {
+  it('gives every song full-length, full-piano Fácil, Intermedio, and Difícil variants with valid hands, spans, fingerings, and bar sums', () => {
     for (const entry of SONGBOOK_ENTRIES) {
       const { facil, medio, desafio } = entry.variants;
       expect(facil.difficulty).toBe('facil');
       expect(medio.difficulty).toBe('medio');
       expect(desafio.difficulty).toBe('desafio');
-      expect(desafio.handFocus).toBe('both');
-
-      for (const variant of [facil, medio, desafio]) {
-        expect(variant.steps.length).toBeGreaterThanOrEqual(12);
-        const [minKey, maxKey] = variant.keyRange;
-        for (const step of variant.steps) {
-          expect(step.duration).toBeGreaterThan(0);
-          expect(step.notes.length).toBeGreaterThan(0);
-          for (const note of step.notes) {
-            expect(note.midi).toBeGreaterThanOrEqual(minKey);
-            expect(note.midi).toBeLessThanOrEqual(maxKey);
-          }
-        }
+      expect(desafio.handFocus, `${entry.id} desafio must be 2-hand`).toBe('both');
+      // River Flows Intermedio is intentionally 1-hand RH (Kassia Urtext progression);
+      // all other 40 songs provide full 2-hand arrangements in both Intermedio & Difícil.
+      if (entry.id !== 'river-flows-in-you') {
+        expect(medio.handFocus, `${entry.id} medio must be 2-hand`).toBe('both');
       }
 
-      // Fácil stays friendly on white keys (except pieces where preserving authentic
-      // accidentals is essential: Danse Macabre in Gm, Canon en Re in D, and Para Elisa / Kassia)
-      if (entry.id !== 'danse-macabre' && entry.id !== 'canon-en-re' && entry.id !== 'para-elisa') {
+      for (const [tier, variant] of [
+        ['facil', facil],
+        ['medio', medio],
+        ['desafio', desafio]
+      ] as const) {
+        expect(variant.steps.length, `${entry.id} ${tier} steps`).toBeGreaterThanOrEqual(80);
+        const [minKey, maxKey] = variant.keyRange;
+        const [tsNum] = variant.timeSignature;
+        let prevBeat = -1;
+        let leftCount = 0;
+        let rightCount = 0;
+
+        for (const step of variant.steps) {
+          expect(step.beat, `${entry.id} ${tier} beat order`).toBeGreaterThan(prevBeat);
+          prevBeat = step.beat;
+          expect(step.duration, `${entry.id} ${tier} duration`).toBeGreaterThan(0);
+          expect(step.notes.length, `${entry.id} ${tier} notes`).toBeGreaterThan(0);
+
+          const stepMidis = step.notes.map((n) => n.midi);
+          expect(new Set(stepMidis).size, `${entry.id} ${tier} dup midi @${step.beat}`).toBe(
+            stepMidis.length
+          );
+
+          const lhNotes = step.notes.filter((n) => n.hand === 'left');
+          const rhNotes = step.notes.filter((n) => n.hand === 'right');
+          leftCount += lhNotes.length;
+          rightCount += rhNotes.length;
+
+          for (const note of step.notes) {
+            expect(note.midi).toBeGreaterThanOrEqual(21);
+            expect(note.midi).toBeLessThanOrEqual(108);
+            expect(note.midi).toBeGreaterThanOrEqual(minKey);
+            expect(note.midi).toBeLessThanOrEqual(maxKey);
+            expect(note.hand === 'left' || note.hand === 'right').toBe(true);
+            if (note.finger !== undefined) {
+              expect(note.finger).toBeGreaterThanOrEqual(1);
+              expect(note.finger).toBeLessThanOrEqual(5);
+            }
+          }
+
+          for (const [handLabel, handNotes] of [
+            ['left', lhNotes],
+            ['right', rhNotes]
+          ] as const) {
+            if (handNotes.length >= 2) {
+              const sorted = [...handNotes].sort((a, b) => a.midi - b.midi);
+              expect(
+                sorted[sorted.length - 1].midi - sorted[0].midi,
+                `${entry.id} ${tier} ${handLabel} span > 12st @${step.beat}`
+              ).toBeLessThanOrEqual(12);
+            }
+            const fingers = handNotes
+              .map((n) => n.finger)
+              .filter((f): f is 1 | 2 | 3 | 4 | 5 => f !== undefined);
+            expect(
+              new Set(fingers).size,
+              `${entry.id} ${tier} dup ${handLabel} finger @${step.beat}`
+            ).toBe(fingers.length);
+          }
+        }
+
+        if (variant.handFocus === 'both') {
+          expect(leftCount, `${entry.id} ${tier} LH notes`).toBeGreaterThan(20);
+          expect(rightCount, `${entry.id} ${tier} RH notes`).toBeGreaterThan(40);
+        }
+
+        // Exact bar sums matching timeSignature[0]
+        const last = variant.steps[variant.steps.length - 1];
+        const totalBeats = last.beat + last.duration;
+        expect(
+          Math.abs(totalBeats - Math.round(totalBeats)),
+          `${entry.id} ${tier} non-integer totalBeats=${totalBeats}`
+        ).toBeLessThan(1e-3);
+        expect(
+          Math.round(totalBeats) % tsNum,
+          `${entry.id} ${tier} totalBeats=${totalBeats} not divisible by ${tsNum}`
+        ).toBe(0);
+
+        // Full-length complete runtime check (no ~30s reduced versions anywhere)
+        const durationSec = totalBeats / (variant.bpm / 60);
+        expect(
+          durationSec,
+          `${entry.id} ${tier} runtime too short (${durationSec.toFixed(1)}s)`
+        ).toBeGreaterThanOrEqual(105);
+      }
+
+      // River Flows in You · Fácil stays strictly on white keys (Do Mayor);
+      // upgraded songs preserve authentic original keys/accidentals for full piano.
+      if (entry.id === 'river-flows-in-you') {
         for (const step of facil.steps) {
           for (const note of step.notes) {
             expect(isBlackKey(note.midi), `${entry.id} facil has black key ${note.midi}`).toBe(
@@ -60,16 +138,24 @@ describe('Cancionero Libre 41-song repertoire', () => {
     }
   });
 
-  it('keeps Danse Macabre faithful to Kassia/Liszt across Fácil, Intermedio, and Difícil', () => {
+  it('keeps Danse Macabre full-length (432 bars) and faithful to Kassia VbmT-I35k10 across Fácil, Intermedio, and Difícil', () => {
     const entry = SONGBOOK_ENTRIES.find((e) => e.id === 'danse-macabre');
     expect(entry).toBeDefined();
+    expect(entry!.variants.facil.handFocus).toBe('right');
+    expect(entry!.variants.medio.handFocus).toBe('both');
+    expect(entry!.variants.desafio.handFocus).toBe('both');
 
-    for (const variant of [entry!.variants.facil, entry!.variants.medio, entry!.variants.desafio]) {
+    for (const [tier, variant] of [
+      ['facil', entry!.variants.facil],
+      ['medio', entry!.variants.medio],
+      ['desafio', entry!.variants.desafio]
+    ] as const) {
       const last = variant.steps[variant.steps.length - 1];
       const totalBeats = last.beat + last.duration;
+      expect(totalBeats, `${tier} totalBeats`).toBe(1296); // 432 full 3/4 bars
       expect(totalBeats % 3).toBe(0);
 
-      // Must preserve real G-minor accidentals (Eb5=75, Eb4=63, Bb4=70, F#4=66, Ab4=68)
+      // Must preserve real G-minor / F-minor / D-major accidentals
       const allMidis = new Set(variant.steps.flatMap((s) => s.notes.map((n) => n.midi)));
       expect(allMidis.has(75)).toBe(true); // Eb5 tritone
       expect(allMidis.has(63)).toBe(true); // Eb4 chromatic descent
@@ -78,12 +164,19 @@ describe('Cancionero Libre 41-song repertoire', () => {
       expect(allMidis.has(68)).toBe(true); // Ab4 F-minor modulation
     }
 
-    // Difícil includes deep midnight chimes (D2=38) and authentic F-minor bass (F2=41)
-    const hardMidis = new Set(
-      entry!.variants.desafio.steps.flatMap((s) => s.notes.map((n) => n.midi))
-    );
+    // Difícil runtime (~9:00 = 540s) matches Kassia VbmT-I35k10 (9:02 / 542s)
+    const hardVariant = entry!.variants.desafio;
+    const hardDurationSec = 1296 / (hardVariant.bpm / 60);
+    expect(hardDurationSec).toBeGreaterThanOrEqual(510);
+    expect(hardDurationSec).toBeLessThanOrEqual(555);
+
+    // Difícil includes deep midnight chimes (D2=38), authentic F-minor bass (F2=41),
+    // and full 88-key range extending to D1(26)..A6(93)
+    const hardMidis = new Set(hardVariant.steps.flatMap((s) => s.notes.map((n) => n.midi)));
     expect(hardMidis.has(38)).toBe(true); // D2 midnight chime
     expect(hardMidis.has(41)).toBe(true); // F2 F-minor bass
+    expect(hardMidis.has(26)).toBe(true); // D1 climax bass
+    expect(hardMidis.has(93)).toBe(true); // A6 concert high register
   });
 
   it('keeps Canon en Re complete (57 bars = 228 beats) in D major and inside Oli 49-key range', () => {
