@@ -284,7 +284,7 @@ export function LessonGuidePlayer({
   const [showPhaseVideo, setShowPhaseVideo] = useState(false);
   const [videoPhaseIdx, setVideoPhaseIdx] = useState(0);
   const [videoSpeed, setVideoSpeed] = useState<0.5 | 0.75 | 1>(1);
-  const [videoPlayAll, setVideoPlayAll] = useState(false);
+  const [videoPlayAll, setVideoPlayAll] = useState(true);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   // Interactive kitten companion feedback state
@@ -312,7 +312,7 @@ export function LessonGuidePlayer({
     setShowTip(false);
     setShowPhaseVideo(false);
     setVideoPhaseIdx(0);
-    setVideoPlayAll(false);
+    setVideoPlayAll(true);
 
     const rootEl = document.getElementById('root');
     if (rootEl) {
@@ -456,7 +456,6 @@ export function LessonGuidePlayer({
       const clamped = Math.max(0, Math.min(idx, Math.max(0, totalSteps - 1)));
       setStepIndex(clamped);
       setShowPhaseVideo(false);
-      setVideoPlayAll(false);
       setComparePrev(false);
       setPeekFinal(false);
       setShowTip(false);
@@ -474,8 +473,6 @@ export function LessonGuidePlayer({
         setViewedPhaseIdx(targetIdx);
         setComparePrev(false);
         setPeekFinal(false);
-      } else {
-        setVideoPlayAll(false);
       }
       return next;
     });
@@ -499,8 +496,6 @@ export function LessonGuidePlayer({
       const nextIdx = safeVideoPhaseIdx + 1;
       setVideoPhaseIdx(nextIdx);
       setViewedPhaseIdx(nextIdx);
-    } else {
-      setVideoPlayAll(false);
     }
   }, [videoPlayAll, safeVideoPhaseIdx, phaseVideos.length]);
 
@@ -510,7 +505,6 @@ export function LessonGuidePlayer({
       if (next) {
         setPeekFinal(false);
         setShowPhaseVideo(false);
-        setVideoPlayAll(false);
       }
       return next;
     });
@@ -522,7 +516,6 @@ export function LessonGuidePlayer({
       if (next) {
         setComparePrev(false);
         setShowPhaseVideo(false);
-        setVideoPlayAll(false);
       }
       return next;
     });
@@ -1010,7 +1003,6 @@ export function LessonGuidePlayer({
                     type="button"
                     onClick={() => {
                       setShowPhaseVideo(false);
-                      setVideoPlayAll(false);
                       setHighlightNew((v) => !v);
                     }}
                     aria-pressed={highlightNew && !showPhaseVideo}
