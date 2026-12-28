@@ -110,4 +110,89 @@ describe('Tablet microphone chord attacks', () => {
       expect(frames.flatMap(f => f.triggeredMidis).sort((a, b) => a - b)).toEqual([48, played]);
     }
   );
+
+  it.each([48000, 44100])(
+    'recovers low-bass keys C2..B3 through a 300 Hz small-speaker rolloff + saturation at %i Hz without octave/twelfth ghosts',
+    sr => {
+      const applySmallSpeaker = (buf: Float32Array) => {
+        // 4th-order 300 Hz Butterworth HPF + mild small-cone tanh compression
+        for (let stage = 0; stage < 2; stage++) {
+          const w0 = (2 * Math.PI * 300) / sr;
+          const c = Math.cos(w0);
+          const alpha = Math.sin(w0) / (2 * 0.707);
+          const a0 = 1 + alpha;
+          const b0 = (1 + c) / 2 / a0;
+          const b1 = -(1 + c) / a0;
+          const b2 = (1 + c) / 2 / a0;
+          const a1 = (-2 * c) / a0;
+          const a2 = (1 - alpha) / a0;
+          let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+          for (let i = 0; i < buf.length; i++) {
+            const x = buf[i];
+            const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1; x1 = x; y2 = y1; y1 = y;
+            buf[i] = y;
+          }
+        }
+        for (let i = 0; i < buf.length; i++) {
+          buf[i] = Math.tanh(buf[i] * 2.2) / 2.2;
+        }
+      };
+
+      const partials = [0.55, 0.44, 0.36, 0.28, 0.22, 0.17, 0.14, 0.11, 0.09, 0.07, 0.055, 0.04];
+      for (const midi of [36, 40, 41, 43, 45, 48, 50, 52, 53, 55, 57, 59]) {
+        const leadMs = 100;
+        const audio = new Float32Array(Math.round((sr * 520) / 1000));
+        const start = Math.round((leadMs * sr) / 1000);
+        const f0 = midiToFrequency(midi);
+        for (let k = 0; k < partials.length; k++) {
+          const n = k + 1;
+          const omega = 2 * Math.PI * f0 * n * Math.sqrt(1 + 0.00034 * (n * n - 1));
+          for (let j = start; j < audio.length; j++) {
+            const t = (j - start) / sr;
+            const env = Math.min(1, t / 0.008) * Math.exp(-2.2 * t - 35 * Math.max(0, t - 0.28));
+            audio[j] += 0.09 * partials[k] * Math.sin(omega * t + k * 0.31) * env;
+          }
+        }
+        applySmallSpeaker(audio);
+
+        const engine = new PolyphonicPitchEngine();
+        const tracker = new PolyphonicPianoTracker();
+        const triggered: number[] = [];
+        for (let pos = 4096; pos <= audio.length; pos += Math.round(sr / 60)) {
+          const now = (pos * 1000) / sr;
+          const frame = engine.analyzeFrame(audio.subarray(pos - 4096, pos), sr);
+          const res = tracker.update(frame, now, {
+            requiredStableFrames: 2,
+            repeatRefractoryMs: 165,
+            rejectVoice: true
+          });
+          triggered.push(...res.triggeredMidis);
+        }
+        expect(triggered, `small-speaker bass MIDI ${midi} @ ${sr}Hz`).toEqual([midi]);
+      }
+    }
+  );
+
+  it('detects unguided simultaneous octaves, two-hand bass+melody chords, and Tartini-immune fourths/triads', () => {
+    // 1. Unguided simultaneous octaves (Free Play / Mic Calibration without expectedMidis!)
+    for (const oct of [[48, 60], [53, 65], [55, 67]]) {
+      const frames = listen([[oct[0], 0.06], [oct[1], 0.06]]);
+      expectChord(frames, oct);
+    }
+
+    // 2. Two-hand curriculum bass + treble pairs
+    for (const pair of [[45, 52], [43, 59], [48, 64], [53, 69]]) {
+      const frames = listen([[pair[0], 0.06], [pair[1], 0.05]]);
+      expectChord(frames, pair);
+      expect(frames.flatMap(f => f.triggeredMidis)).toHaveLength(2);
+    }
+
+    // 3. Fourths, fifths, and major triads without Tartini sub-octave ghosts (no F3/F2/C3/C2)
+    for (const chord of [[60, 65], [60, 67], [60, 64, 67], [60, 65, 69]]) {
+      const frames = listen(chord.map(m => [m, 0.055] as Strike));
+      expectChord(frames, chord);
+      expect(frames.flatMap(f => f.triggeredMidis).sort((a, b) => a - b)).toEqual(chord);
+    }
+  });
 });
