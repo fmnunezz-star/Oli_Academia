@@ -98,6 +98,25 @@ const PRINCESAS_SECTION_FILTERS: Array<{
   { id: 'princesas-escenas', label: 'Escenas', emoji: '✨', code: 'P10' }
 ];
 
+const REALISMO_SECTION_FILTERS: Array<{
+  id: SectionFilter;
+  label: string;
+  emoji: string;
+  code?: string;
+}> = [
+  { id: 'todas', label: 'Todas', emoji: '✏️' },
+  { id: 'realismo-base', label: 'Base Tonal', emoji: '⚪', code: 'R1' },
+  { id: 'realismo-rasgos', label: 'Rasgos', emoji: '👁️', code: 'R2' },
+  { id: 'realismo-cabeza', label: 'Cabeza y Luz', emoji: '🗿', code: 'R3' },
+  { id: 'realismo-cabello', label: 'Cabello', emoji: '💇‍♀️', code: 'R4' },
+  { id: 'realismo-manos', label: 'Manos', emoji: '✋', code: 'R5' },
+  { id: 'realismo-botanica', label: 'Botánica', emoji: '🌹', code: 'R6' },
+  { id: 'realismo-animales', label: 'Animales', emoji: '🦉', code: 'R7' },
+  { id: 'realismo-bodegones', label: 'Bodegones', emoji: '🍎', code: 'R8' },
+  { id: 'realismo-paisajes', label: 'Paisajes', emoji: '🏔️', code: 'R9' },
+  { id: 'realismo-texturas', label: 'Texturas', emoji: '🎨', code: 'R10' }
+];
+
 export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partial<ModuleProps> = {}) {
   const [profile, setProfile] = useState<DrawingProfile>(() => loadDrawingProfile());
   const profileRef = useRef<DrawingProfile>(profile);
@@ -658,29 +677,35 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
 
         {/* COMING-SOON LINE PREVIEW (e.g. Línea Realismo) */}
         {activeStyleLine.status === 'coming-soon' ? (
-          <section className="storybook-card rounded-[2rem] border-2 p-7 sm:p-10 text-center flex flex-col items-center gap-4">
-            <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-sky-500/20 via-indigo-500/20 to-purple-500/20 border-2 border-sky-400/40 flex items-center justify-center text-4xl shadow-lg">
-              {activeStyleLine.emoji}
-            </div>
-            <div className="space-y-1.5 max-w-md">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-xs font-display font-bold">
-                <Clock className="w-3.5 h-3.5" />
-                <span>En construcción</span>
-              </span>
-              <h2 className="font-display font-bold text-2xl sm:text-3xl tracking-tight">
-                {activeStyleLine.title}
-              </h2>
-              <p
-                className="text-sm sm:text-base font-semibold leading-relaxed"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {activeStyleLine.subtitle}
-              </p>
+          <section className="storybook-card rounded-[2rem] border-2 border-sky-400/35 px-6 py-5 sm:px-8 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left min-w-0">
+              <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-sky-500/20 via-indigo-500/20 to-purple-500/20 border-2 border-sky-400/40 flex items-center justify-center text-3xl shadow-lg shrink-0">
+                {activeStyleLine.emoji}
+              </div>
+              <div className="space-y-1 min-w-0">
+                <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-xs font-display font-bold">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>
+                    En construcción
+                    {lineLevels.length > 0 &&
+                      ` · ${lineLevels.reduce((sum, l) => sum + (l.upcomingVariants?.length ?? 0), 0)} ideas`}
+                  </span>
+                </span>
+                <h2 className="font-display font-bold text-2xl sm:text-3xl tracking-tight">
+                  {activeStyleLine.title}
+                </h2>
+                <p
+                  className="text-xs sm:text-sm font-semibold leading-relaxed max-w-xl"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {activeStyleLine.subtitle}
+                </p>
+              </div>
             </div>
             <button
               type="button"
               onClick={() => handleSelectStyleLine('anime')}
-              className="btn-tactile mt-1 inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-500 text-white border-purple-700 font-display font-bold text-sm shadow-tactile-pink"
+              className="btn-tactile inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-500 text-white border-purple-700 font-display font-bold text-sm shadow-tactile-pink shrink-0"
             >
               <span>🌸</span>
               <span>Volver a Línea Anime</span>
@@ -789,16 +814,24 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                 </div>
               </div>
             </section>
+          </>
+        )}
 
-            {/* SECTION FILTER CHIPS (for multi-section lines like Línea Anime & Línea Princesas) */}
-            {(activeStyleLineId === 'anime' || activeStyleLineId === 'princesas') && (
+        {visibleLevels.length > 0 && (
+          <>
+            {/* SECTION FILTER CHIPS (for multi-section lines like Línea Anime, Línea Princesas & Línea Realismo) */}
+            {(activeStyleLineId === 'anime' ||
+              activeStyleLineId === 'princesas' ||
+              activeStyleLineId === 'realismo') && (
               <section
                 aria-label={`Filtrar secciones de ${activeStyleLine.title}`}
                 className="flex items-center gap-2 overflow-x-auto pb-1.5"
               >
                 {(activeStyleLineId === 'anime'
                   ? ANIME_SECTION_FILTERS
-                  : PRINCESAS_SECTION_FILTERS
+                  : activeStyleLineId === 'princesas'
+                    ? PRINCESAS_SECTION_FILTERS
+                    : REALISMO_SECTION_FILTERS
                 ).map((opt) => {
                   const active = sectionFilter === opt.id;
                   return (

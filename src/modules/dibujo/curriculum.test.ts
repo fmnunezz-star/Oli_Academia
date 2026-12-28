@@ -72,7 +72,7 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 12 secciones / 68 c
       'princesas-jardines',
       'princesas-escenas'
     ]);
-    expect(DRAWING_LEVELS).toHaveLength(22);
+    expect(DRAWING_LEVELS).toHaveLength(32);
     expect(ALL_DRAWING_LESSONS).toHaveLength(74);
   });
 
@@ -345,6 +345,52 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 12 secciones / 68 c
       expect(level!.lessons).toHaveLength(0);
       expect(level!.upcomingVariants ?? []).toHaveLength(0);
     }
+  });
+
+  it('defines Línea Realismo sections R1..R10 and validates all generated WebP preview assets', () => {
+    const publicDir = path.resolve(process.cwd(), 'public');
+    const realismoLevels = getLevelsForStyleLine('realismo');
+    expect(realismoLevels.map((l) => l.code)).toEqual([
+      'R1',
+      'R2',
+      'R3',
+      'R4',
+      'R5',
+      'R6',
+      'R7',
+      'R8',
+      'R9',
+      'R10'
+    ]);
+
+    const seenCodes = new Set<string>();
+    let totalVariants = 0;
+
+    for (const level of realismoLevels) {
+      expect(level.lessons).toHaveLength(0);
+      expect(level.upcomingVariants).toBeDefined();
+
+      for (const variant of level.upcomingVariants ?? []) {
+        expect(variant.code).toMatch(new RegExp(`^${level.code}-([1-9]|10)$`));
+        expect(seenCodes.has(variant.code), `Duplicate variant code: ${variant.code}`).toBe(false);
+        seenCodes.add(variant.code);
+
+        expect(variant.title.trim().length, `Empty title for ${variant.code}`).toBeGreaterThan(0);
+        expect(variant.emoji.trim().length, `Empty emoji for ${variant.code}`).toBeGreaterThan(0);
+        expect(variant.coverImage).toMatch(
+          /^\.\/images\/dibujo\/realismo\/variants\/r([1-9]|10)-([1-9]|10)\.webp$/
+        );
+
+        const absFile = path.join(publicDir, variant.coverImage.replace(/^\.\//, ''));
+        expect(fs.existsSync(absFile), `Missing variant image: ${absFile}`).toBe(true);
+        expect(fs.statSync(absFile).size, `Empty variant image: ${absFile}`).toBeGreaterThan(0);
+        totalVariants++;
+      }
+    }
+
+    expect(realismoLevels.find((l) => l.code === 'R1')?.upcomingVariants).toHaveLength(10);
+    expect(totalVariants).toBe(22);
+    expect(seenCodes.size).toBe(22);
   });
 });
 

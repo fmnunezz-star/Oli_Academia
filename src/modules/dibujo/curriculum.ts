@@ -21,6 +21,16 @@ import { A10_UPCOMING_VARIANTS } from './variants/a10Variants';
 import { A11_UPCOMING_VARIANTS } from './variants/a11Variants';
 import { A12_UPCOMING_VARIANTS } from './variants/a12Variants';
 import { P1_UPCOMING_VARIANTS } from './variants/p1Variants';
+import { R1_UPCOMING_VARIANTS } from './variants/r1Variants';
+import { R2_UPCOMING_VARIANTS } from './variants/r2Variants';
+import { R3_UPCOMING_VARIANTS } from './variants/r3Variants';
+import { R4_UPCOMING_VARIANTS } from './variants/r4Variants';
+import { R5_UPCOMING_VARIANTS } from './variants/r5Variants';
+import { R6_UPCOMING_VARIANTS } from './variants/r6Variants';
+import { R7_UPCOMING_VARIANTS } from './variants/r7Variants';
+import { R8_UPCOMING_VARIANTS } from './variants/r8Variants';
+import { R9_UPCOMING_VARIANTS } from './variants/r9Variants';
+import { R10_UPCOMING_VARIANTS } from './variants/r10Variants';
 
 /**
  * Líneas de estilo de Oli Dibuja.
@@ -411,6 +421,166 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     badgeTitle: 'Narradora de Sueños',
     badgeEmoji: '✨',
     lessons: []
+  },
+  {
+    id: 'nivel-realismo-base',
+    code: 'R1',
+    styleLine: 'realismo',
+    number: 23,
+    title: 'Estructura y Base Tonal',
+    subtitle: 'Formas geométricas, escala HB a 6B, pliegues y bloques Loomis y de mano',
+    emoji: '⚪',
+    category: 'realismo-base',
+    gradient: 'from-slate-500/20 via-sky-500/15 to-indigo-400/15',
+    accentBorder: 'border-slate-400/45',
+    badgeTitle: 'Maestra de Sombras',
+    badgeEmoji: '⚪',
+    lessons: [],
+    upcomingVariants: R1_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-realismo-rasgos',
+    code: 'R2',
+    styleLine: 'realismo',
+    number: 24,
+    title: 'Rasgos Faciales Realistas',
+    subtitle: 'Ojos, nariz por planos, labios con volumen, oreja anatómica y cejas a grafito',
+    emoji: '👁️',
+    category: 'realismo-rasgos',
+    gradient: 'from-sky-500/20 via-slate-400/15 to-blue-400/15',
+    accentBorder: 'border-sky-400/45',
+    badgeTitle: 'Detalle Anatómico',
+    badgeEmoji: '👁️',
+    lessons: [],
+    upcomingVariants: R2_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-realismo-cabeza',
+    code: 'R3',
+    styleLine: 'realismo',
+    number: 25,
+    title: 'Cabeza y Claroscuro',
+    subtitle: 'Ángulos Loomis, inclinaciones, luz Rembrandt, contraluz y sonrisa realista',
+    emoji: '🗿',
+    category: 'realismo-cabeza',
+    gradient: 'from-indigo-500/20 via-slate-400/15 to-violet-400/15',
+    accentBorder: 'border-indigo-400/45',
+    badgeTitle: 'Escultora de Luz',
+    badgeEmoji: '🗿',
+    lessons: [],
+    upcomingVariants: R3_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-realismo-cabello',
+    code: 'R4',
+    styleLine: 'realismo',
+    number: 26,
+    title: 'Cabello Realista',
+    subtitle: 'Banda de brillo, ondas, rulos 3D, trenza, coleta y mechones con profundidad',
+    emoji: '💇‍♀️',
+    category: 'realismo-cabello',
+    gradient: 'from-slate-500/20 via-violet-400/15 to-indigo-400/15',
+    accentBorder: 'border-violet-400/45',
+    badgeTitle: 'Texturas de Cabello',
+    badgeEmoji: '💇‍♀️',
+    lessons: [],
+    upcomingVariants: R4_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-realismo-manos',
+    code: 'R5',
+    styleLine: 'realismo',
+    number: 27,
+    title: 'Manos y Posturas',
+    subtitle: 'Manos abiertas, en escorzo, sosteniendo objetos y gestos expresivos en grafito',
+    emoji: '✋',
+    category: 'realismo-manos',
+    gradient: 'from-cyan-500/20 via-slate-400/15 to-sky-400/15',
+    accentBorder: 'border-cyan-400/45',
+    badgeTitle: 'Dominio de Manos',
+    badgeEmoji: '✋',
+    lessons: [],
+    upcomingVariants: R5_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-realismo-botanica',
+    code: 'R6',
+    styleLine: 'realismo',
+    number: 28,
+    title: 'Flores y Botánica',
+    subtitle: 'Rosa, tulipán, girasol, hojas con nervaduras y estudios naturales a lápiz',
+    emoji: '🌹',
+    category: 'realismo-botanica',
+    gradient: 'from-emerald-500/20 via-teal-400/15 to-slate-400/15',
+    accentBorder: 'border-emerald-400/45',
+    badgeTitle: 'Ilustradora Botánica',
+    badgeEmoji: '🌹',
+    lessons: [],
+    upcomingVariants: R6_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-realismo-animales',
+    code: 'R7',
+    styleLine: 'realismo',
+    number: 29,
+    title: 'Animales Realistas',
+    subtitle: 'Pelaje, plumas, miradas animales y retrato realista de fauna en grafito',
+    emoji: '🦉',
+    category: 'realismo-animales',
+    gradient: 'from-amber-400/15 via-slate-400/15 to-stone-400/20',
+    accentBorder: 'border-amber-400/40',
+    badgeTitle: 'Cronista Natural',
+    badgeEmoji: '🦉',
+    lessons: [],
+    upcomingVariants: R7_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-realismo-bodegones',
+    code: 'R8',
+    styleLine: 'realismo',
+    number: 30,
+    title: 'Objetos y Bodegones',
+    subtitle: 'Frutas, cerámica, vidrio, libros antiguos y reflejos clásicos de bodegón',
+    emoji: '🍎',
+    category: 'realismo-bodegones',
+    gradient: 'from-slate-400/20 via-sky-400/15 to-zinc-400/15',
+    accentBorder: 'border-sky-300/45',
+    badgeTitle: 'Maestra de Bodegones',
+    badgeEmoji: '🍎',
+    lessons: [],
+    upcomingVariants: R8_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-realismo-paisajes',
+    code: 'R9',
+    styleLine: 'realismo',
+    number: 31,
+    title: 'Paisajes y Perspectiva',
+    subtitle: 'Puntos de fuga, cabañas, montañas, bosques con niebla y cielos suaves',
+    emoji: '🏔️',
+    category: 'realismo-paisajes',
+    gradient: 'from-blue-500/20 via-indigo-400/15 to-slate-400/15',
+    accentBorder: 'border-blue-400/45',
+    badgeTitle: 'Viajera del Horizonte',
+    badgeEmoji: '🏔️',
+    lessons: [],
+    upcomingVariants: R9_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-realismo-texturas',
+    code: 'R10',
+    styleLine: 'realismo',
+    number: 32,
+    title: 'Texturas y Retratos Finales',
+    subtitle: 'Madera, piedra, gotas de agua, seda, metal cromado y retratos completos',
+    emoji: '🎨',
+    category: 'realismo-texturas',
+    gradient: 'from-violet-500/20 via-indigo-400/15 to-slate-400/20',
+    accentBorder: 'border-violet-400/45',
+    badgeTitle: 'Artista Realista',
+    badgeEmoji: '🎨',
+    lessons: [],
+    upcomingVariants: R10_UPCOMING_VARIANTS
   }
 ];
 

@@ -26,7 +26,17 @@ export type DrawingCategory =
   | 'princesas-hadas'
   | 'princesas-merienda'
   | 'princesas-jardines'
-  | 'princesas-escenas';
+  | 'princesas-escenas'
+  | 'realismo-base'
+  | 'realismo-rasgos'
+  | 'realismo-cabeza'
+  | 'realismo-cabello'
+  | 'realismo-manos'
+  | 'realismo-botanica'
+  | 'realismo-animales'
+  | 'realismo-bodegones'
+  | 'realismo-paisajes'
+  | 'realismo-texturas';
 
 export interface DrawingStyleLine {
   id: DrawingStyleLineId;
