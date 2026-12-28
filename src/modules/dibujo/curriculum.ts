@@ -20,6 +20,7 @@ import { A9_UPCOMING_VARIANTS } from './variants/a9Variants';
 import { A10_UPCOMING_VARIANTS } from './variants/a10Variants';
 import { A11_UPCOMING_VARIANTS } from './variants/a11Variants';
 import { A12_UPCOMING_VARIANTS } from './variants/a12Variants';
+import { P1_UPCOMING_VARIANTS } from './variants/p1Variants';
 
 /**
  * Líneas de estilo de Oli Dibuja.
@@ -45,7 +46,7 @@ export const DRAWING_STYLE_LINES: DrawingStyleLine[] = [
     codePrefix: 'P',
     title: 'Línea Princesas',
     shortTitle: 'Princesas',
-    subtitle: 'Dibujos de cuento en acuarela pastel paso a paso: princesas, gatitos reales, castillo y unicornio',
+    subtitle: 'Dibujos de cuento en acuarela pastel: princesas, vestidos, coronas, peinados, mascotas, carruajes, hadas, merienda, jardines y escenas',
     emoji: '👑',
     status: 'active',
     gradient: 'from-purple-500/20 via-pink-400/15 to-amber-300/20',
@@ -273,7 +274,143 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     badgeTitle: 'Princesa Ilustradora',
     badgeEmoji: '👑',
     coverImage: './images/dibujo/cuentos/princesa-estrellas-paso-30.webp',
-    lessons: PRINCESS_STORYBOOK_LESSONS
+    lessons: PRINCESS_STORYBOOK_LESSONS,
+    upcomingVariants: P1_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-princesas-vestidos',
+    code: 'P2',
+    styleLine: 'princesas',
+    number: 14,
+    title: 'Vestidos de Gala',
+    subtitle: 'Vestidos acampanados, capas reales, mangas globo, tutús y faldas de pétalos en acuarela pastel',
+    emoji: '👗',
+    category: 'princesas-vestidos',
+    gradient: 'from-rose-400/20 via-pink-400/15 to-purple-300/15',
+    accentBorder: 'border-rose-400/45',
+    badgeTitle: 'Modista Real',
+    badgeEmoji: '👗',
+    lessons: []
+  },
+  {
+    id: 'nivel-princesas-coronas',
+    code: 'P3',
+    styleLine: 'princesas',
+    number: 15,
+    title: 'Coronas, Tiaras y Joyas',
+    subtitle: 'Tiaras doradas, cetros, varitas, zapatillas de cristal, collares y espejos encantados',
+    emoji: '💎',
+    category: 'princesas-coronas',
+    gradient: 'from-amber-400/20 via-yellow-300/15 to-pink-300/15',
+    accentBorder: 'border-amber-400/45',
+    badgeTitle: 'Orfebre del Reino',
+    badgeEmoji: '💎',
+    lessons: []
+  },
+  {
+    id: 'nivel-princesas-peinados',
+    code: 'P4',
+    styleLine: 'princesas',
+    number: 16,
+    title: 'Peinados Reales',
+    subtitle: 'Trenzas con flores, rodetes altos, ondas de cuento, lazos de seda y hebillas con perlas',
+    emoji: '🎀',
+    category: 'princesas-peinados',
+    gradient: 'from-fuchsia-400/20 via-pink-400/15 to-violet-300/15',
+    accentBorder: 'border-fuchsia-400/45',
+    badgeTitle: 'Estilista Real',
+    badgeEmoji: '🎀',
+    lessons: []
+  },
+  {
+    id: 'nivel-princesas-mascotas',
+    code: 'P5',
+    styleLine: 'princesas',
+    number: 17,
+    title: 'Mascotas de Palacio',
+    subtitle: 'Cisne, conejito, perrito, cervatillo, zorrito, búho, pony, dragoncito y patito con corona',
+    emoji: '🐾',
+    category: 'princesas-mascotas',
+    gradient: 'from-emerald-400/20 via-teal-300/15 to-sky-300/15',
+    accentBorder: 'border-emerald-400/45',
+    badgeTitle: 'Cuidadora de Palacio',
+    badgeEmoji: '🐾',
+    lessons: []
+  },
+  {
+    id: 'nivel-princesas-carruajes',
+    code: 'P6',
+    styleLine: 'princesas',
+    number: 18,
+    title: 'Carruajes y Castillos',
+    subtitle: 'Carruaje calabaza, palacios en nubes, torres de cristal, puentes, portones y fuentes reales',
+    emoji: '🏰',
+    category: 'princesas-carruajes',
+    gradient: 'from-violet-400/20 via-purple-400/15 to-indigo-300/15',
+    accentBorder: 'border-violet-400/45',
+    badgeTitle: 'Arquitecta de Cuento',
+    badgeEmoji: '🏰',
+    lessons: []
+  },
+  {
+    id: 'nivel-princesas-hadas',
+    code: 'P7',
+    styleLine: 'princesas',
+    number: 19,
+    title: 'Hadas y Sirenas',
+    subtitle: 'Hadas de luna y girasol, sirenas de cristal, príncipes y princesas de nieve, aurora y arcoíris',
+    emoji: '🧚',
+    category: 'princesas-hadas',
+    gradient: 'from-cyan-400/20 via-sky-400/15 to-purple-300/15',
+    accentBorder: 'border-cyan-400/45',
+    badgeTitle: 'Amiga de Hadas',
+    badgeEmoji: '🧚',
+    lessons: []
+  },
+  {
+    id: 'nivel-princesas-merienda',
+    code: 'P8',
+    styleLine: 'princesas',
+    number: 20,
+    title: 'Merienda y Fiesta Real',
+    subtitle: 'Teteras florales, tortas de pisos, macarons, cupcakes con corona, galletitas y regalos con moño',
+    emoji: '🧁',
+    category: 'princesas-merienda',
+    gradient: 'from-pink-400/20 via-rose-300/15 to-amber-300/15',
+    accentBorder: 'border-pink-400/45',
+    badgeTitle: 'Pastelera Real',
+    badgeEmoji: '🧁',
+    lessons: []
+  },
+  {
+    id: 'nivel-princesas-jardines',
+    code: 'P9',
+    styleLine: 'princesas',
+    number: 21,
+    title: 'Jardines Encantados',
+    subtitle: 'Arcos de rosas, columpios con glicinas, estanques con faroles, casitas hongo y puentes de cerezo',
+    emoji: '🌸',
+    category: 'princesas-jardines',
+    gradient: 'from-teal-400/20 via-emerald-300/15 to-pink-300/15',
+    accentBorder: 'border-teal-400/45',
+    badgeTitle: 'Jardinera Mágica',
+    badgeEmoji: '🌸',
+    lessons: []
+  },
+  {
+    id: 'nivel-princesas-escenas',
+    code: 'P10',
+    styleLine: 'princesas',
+    number: 22,
+    title: 'Escenas de Cuento',
+    subtitle: 'Baile real, lectura en la torre, picnic con unicornio, deseos bajo estrellas y tardes de té',
+    emoji: '✨',
+    category: 'princesas-escenas',
+    gradient: 'from-indigo-400/20 via-purple-400/15 to-amber-300/20',
+    accentBorder: 'border-indigo-400/45',
+    badgeTitle: 'Narradora de Sueños',
+    badgeEmoji: '✨',
+    lessons: []
   }
 ];
 

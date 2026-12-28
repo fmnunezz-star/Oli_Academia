@@ -16,7 +16,7 @@ import {
 import { DEFAULT_DRAWING_PROFILE } from './storage';
 import type { DrawingStep, PencilAction } from './types';
 
-describe('Oli Dibuja Style Lines curriculum (Línea Anime · 12 secciones / 68 clases + Línea Princesas · 6 clases · 30 pasos c/u)', () => {
+describe('Oli Dibuja Style Lines curriculum (Línea Anime · 12 secciones / 68 clases + Línea Princesas · 10 secciones / 6 clases)', () => {
   it('defines extensible style lines with Línea Anime active first, Línea Princesas active, and Línea Realismo coming soon', () => {
     expect(DRAWING_STYLE_LINES.map((l) => l.id)).toEqual(['anime', 'princesas', 'realismo']);
     expect(DRAWING_STYLE_LINES.find((l) => l.id === 'anime')?.status).toBe('active');
@@ -46,7 +46,33 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 12 secciones / 68 c
     expect(animeLevels.find((l) => l.code === 'A4')?.lessons).toHaveLength(14);
     expect(animeLevels.find((l) => l.code === 'A5')?.lessons).toHaveLength(14);
     expect(getLessonsForStyleLine('princesas')).toHaveLength(6);
-    expect(DRAWING_LEVELS).toHaveLength(13);
+    const princessLevels = getLevelsForStyleLine('princesas');
+    expect(princessLevels).toHaveLength(10);
+    expect(princessLevels.map((l) => l.code)).toEqual([
+      'P1',
+      'P2',
+      'P3',
+      'P4',
+      'P5',
+      'P6',
+      'P7',
+      'P8',
+      'P9',
+      'P10'
+    ]);
+    expect(princessLevels.map((l) => l.category)).toEqual([
+      'princesas',
+      'princesas-vestidos',
+      'princesas-coronas',
+      'princesas-peinados',
+      'princesas-mascotas',
+      'princesas-carruajes',
+      'princesas-hadas',
+      'princesas-merienda',
+      'princesas-jardines',
+      'princesas-escenas'
+    ]);
+    expect(DRAWING_LEVELS).toHaveLength(22);
     expect(ALL_DRAWING_LESSONS).toHaveLength(74);
   });
 
@@ -239,7 +265,7 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 12 secciones / 68 c
     }
   });
 
-  it('leaves zero Próximamente placeholders on A1..A5 and P1 and validates all 70 Próximamente ideas on A6..A12', () => {
+  it('leaves zero Próximamente placeholders on A1..A5, validates A6..A12 (70 ideas), P1 (9 ideas), and P2..P10 sections', () => {
     const publicDir = path.resolve(process.cwd(), 'public');
     const animeLevels = getLevelsForStyleLine('anime');
     expect(animeLevels.map((l) => l.code)).toEqual([
@@ -298,7 +324,27 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 12 secciones / 68 c
 
     const princessLevel = DRAWING_LEVELS.find((l) => l.id === 'nivel-cuentos');
     expect(princessLevel).toBeDefined();
-    expect(princessLevel?.upcomingVariants).toBeUndefined();
+    expect(princessLevel?.upcomingVariants).toBeDefined();
+    const expectedP1Codes = Array.from({ length: 9 }, (_, idx) => `P1-${idx + 1}`);
+    expect(princessLevel!.upcomingVariants!.map((v) => v.code)).toEqual(expectedP1Codes);
+    for (const variant of princessLevel!.upcomingVariants!) {
+      expect(variant.title.trim().length, `Empty title for ${variant.code}`).toBeGreaterThan(0);
+      expect(variant.emoji.trim().length, `Empty emoji for ${variant.code}`).toBeGreaterThan(0);
+      expect(variant.coverImage).toMatch(
+        /^\.\/images\/dibujo\/cuentos\/variants\/p1-[1-9]\.webp$/
+      );
+      const absFile = path.join(publicDir, variant.coverImage.replace(/^\.\//, ''));
+      expect(fs.existsSync(absFile), `Missing variant image: ${absFile}`).toBe(true);
+      expect(fs.statSync(absFile).size, `Empty variant image: ${absFile}`).toBeGreaterThan(0);
+    }
+
+    const princessLevels = getLevelsForStyleLine('princesas');
+    for (const code of ['P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10']) {
+      const level = princessLevels.find((l) => l.code === code);
+      expect(level, `Missing level ${code}`).toBeDefined();
+      expect(level!.lessons).toHaveLength(0);
+      expect(level!.upcomingVariants ?? []).toHaveLength(0);
+    }
   });
 });
 

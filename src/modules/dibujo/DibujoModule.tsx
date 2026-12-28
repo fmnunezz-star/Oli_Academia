@@ -79,6 +79,25 @@ const ANIME_SECTION_FILTERS: Array<{
   { id: 'anime-maniquies', label: 'Maniquíes', emoji: '🧍‍♀️', code: 'A12' }
 ];
 
+const PRINCESAS_SECTION_FILTERS: Array<{
+  id: SectionFilter;
+  label: string;
+  emoji: string;
+  code?: string;
+}> = [
+  { id: 'todas', label: 'Todas', emoji: '✨' },
+  { id: 'princesas', label: 'Cuento', emoji: '👑', code: 'P1' },
+  { id: 'princesas-vestidos', label: 'Vestidos', emoji: '👗', code: 'P2' },
+  { id: 'princesas-coronas', label: 'Coronas', emoji: '💎', code: 'P3' },
+  { id: 'princesas-peinados', label: 'Peinados', emoji: '🎀', code: 'P4' },
+  { id: 'princesas-mascotas', label: 'Mascotas', emoji: '🐾', code: 'P5' },
+  { id: 'princesas-carruajes', label: 'Carruajes', emoji: '🏰', code: 'P6' },
+  { id: 'princesas-hadas', label: 'Hadas', emoji: '🧚', code: 'P7' },
+  { id: 'princesas-merienda', label: 'Merienda', emoji: '🧁', code: 'P8' },
+  { id: 'princesas-jardines', label: 'Jardines', emoji: '🌸', code: 'P9' },
+  { id: 'princesas-escenas', label: 'Escenas', emoji: '✨', code: 'P10' }
+];
+
 export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partial<ModuleProps> = {}) {
   const [profile, setProfile] = useState<DrawingProfile>(() => loadDrawingProfile());
   const profileRef = useRef<DrawingProfile>(profile);
@@ -771,13 +790,16 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
               </div>
             </section>
 
-            {/* SECTION FILTER CHIPS (for multi-section lines like Línea Anime) */}
-            {activeStyleLineId === 'anime' && (
+            {/* SECTION FILTER CHIPS (for multi-section lines like Línea Anime & Línea Princesas) */}
+            {(activeStyleLineId === 'anime' || activeStyleLineId === 'princesas') && (
               <section
-                aria-label="Filtrar secciones de Línea Anime"
+                aria-label={`Filtrar secciones de ${activeStyleLine.title}`}
                 className="flex items-center gap-2 overflow-x-auto pb-1.5"
               >
-                {ANIME_SECTION_FILTERS.map((opt) => {
+                {(activeStyleLineId === 'anime'
+                  ? ANIME_SECTION_FILTERS
+                  : PRINCESAS_SECTION_FILTERS
+                ).map((opt) => {
                   const active = sectionFilter === opt.id;
                   return (
                     <button
@@ -1207,6 +1229,27 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                                 </button>
                               ))}
                             </div>
+                          </div>
+                        )}
+
+                        {!hasLessons && upcomingCount === 0 && (
+                          <div
+                            className="rounded-[1.5rem] border-2 border-dashed border-sky-400/35 px-5 py-6 text-center flex flex-col items-center gap-2"
+                            style={{ backgroundColor: 'var(--surface-muted)' }}
+                          >
+                            <span className="text-3xl leading-none" aria-hidden="true">
+                              {level.emoji}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-display font-bold">
+                              <Clock className="w-3.5 h-3.5" />
+                              <span>Próximamente</span>
+                            </span>
+                            <p
+                              className="text-xs sm:text-sm font-semibold max-w-md"
+                              style={{ color: 'var(--text-secondary)' }}
+                            >
+                              {level.subtitle}
+                            </p>
                           </div>
                         )}
                       </div>

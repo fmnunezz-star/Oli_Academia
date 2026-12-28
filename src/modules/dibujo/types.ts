@@ -17,7 +17,16 @@ export type DrawingCategory =
   | 'anime-escenas'
   | 'anime-roblox'
   | 'anime-maniquies'
-  | 'princesas';
+  | 'princesas'
+  | 'princesas-vestidos'
+  | 'princesas-coronas'
+  | 'princesas-peinados'
+  | 'princesas-mascotas'
+  | 'princesas-carruajes'
+  | 'princesas-hadas'
+  | 'princesas-merienda'
+  | 'princesas-jardines'
+  | 'princesas-escenas';
 
 export interface DrawingStyleLine {
   id: DrawingStyleLineId;
