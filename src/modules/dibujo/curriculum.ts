@@ -13,15 +13,17 @@ import {
   ANIME_PELOS_LESSONS
 } from './lessons/animeLine';
 import { PRINCESS_STORYBOOK_LESSONS } from './lessons/princessStorybook';
+import {
+  ROBLOX_AVATAR_LESSONS,
+  ROBLOX_FACE_LESSONS,
+  ROBLOX_MANNEQUIN_LESSONS
+} from './lessons/robloxLine';
 import { A6_UPCOMING_VARIANTS } from './variants/a6Variants';
 import { A7_UPCOMING_VARIANTS } from './variants/a7Variants';
 import { A8_UPCOMING_VARIANTS } from './variants/a8Variants';
 import { A9_UPCOMING_VARIANTS } from './variants/a9Variants';
 import { A10_UPCOMING_VARIANTS } from './variants/a10Variants';
 import { P1_UPCOMING_VARIANTS } from './variants/p1Variants';
-import { B1_UPCOMING_VARIANTS } from './variants/b1Variants';
-import { B2_UPCOMING_VARIANTS } from './variants/b2Variants';
-import { B3_UPCOMING_VARIANTS } from './variants/b3Variants';
 import { R1_UPCOMING_VARIANTS } from './variants/r1Variants';
 import { R2_UPCOMING_VARIANTS } from './variants/r2Variants';
 import { R3_UPCOMING_VARIANTS } from './variants/r3Variants';
@@ -75,7 +77,8 @@ export const DRAWING_STYLE_LINES: DrawingStyleLine[] = [
     status: 'active',
     gradient: 'from-sky-500/20 via-pink-400/15 to-violet-500/20',
     accentBorder: 'border-sky-400/50',
-    coverImage: './images/dibujo/roblox/b2-1.webp'
+    coverImage: './images/dibujo/roblox/conejita-soft-rosa-paso-30.webp',
+    stepLegend: ['1–6. Guías celestes', '7–24. Boceto y tinta', '25–30. Color pastel']
   },
   {
     id: 'realismo',
@@ -416,8 +419,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-violet-300/45',
     badgeTitle: 'Maestra de Poses Roblox',
     badgeEmoji: '🧍‍♀️',
-    lessons: [],
-    upcomingVariants: B1_UPCOMING_VARIANTS
+    coverImage: './images/dibujo/roblox/maniqui-de-pie-frontal-clasica-paso-30.webp',
+    lessons: ROBLOX_MANNEQUIN_LESSONS
   },
   {
     id: 'nivel-roblox-avatares',
@@ -432,8 +435,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-sky-400/45',
     badgeTitle: 'Creadora de Avatares',
     badgeEmoji: '🎀',
-    lessons: [],
-    upcomingVariants: B2_UPCOMING_VARIANTS
+    coverImage: './images/dibujo/roblox/conejita-soft-rosa-paso-30.webp',
+    lessons: ROBLOX_AVATAR_LESSONS
   },
   {
     id: 'nivel-roblox-caras',
@@ -448,8 +451,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-pink-400/45',
     badgeTitle: 'Maestra de Caritas Roblox',
     badgeEmoji: '😊',
-    lessons: [],
-    upcomingVariants: B3_UPCOMING_VARIANTS
+    coverImage: './images/dibujo/roblox/cara-sonrisa-brillante-paso-30.webp',
+    lessons: ROBLOX_FACE_LESSONS
   },
   {
     id: 'nivel-roblox-peinados',
