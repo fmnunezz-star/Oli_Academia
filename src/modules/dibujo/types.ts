@@ -2,7 +2,7 @@ export type StrokeKind = 'guide' | 'ink' | 'detail' | 'shade' | 'highlight';
 
 export type PencilAction = 'suave' | 'normal' | 'firme' | 'goma' | 'color';
 
-export type DrawingStyleLineId = 'anime' | 'princesas' | 'realismo';
+export type DrawingStyleLineId = 'anime' | 'princesas' | 'roblox' | 'realismo';
 
 export type DrawingCategory =
   | 'anime-caras'
@@ -15,8 +15,6 @@ export type DrawingCategory =
   | 'anime-fantasia'
   | 'anime-objetos'
   | 'anime-escenas'
-  | 'anime-roblox'
-  | 'anime-maniquies'
   | 'princesas'
   | 'princesas-vestidos'
   | 'princesas-coronas'
@@ -27,6 +25,16 @@ export type DrawingCategory =
   | 'princesas-merienda'
   | 'princesas-jardines'
   | 'princesas-escenas'
+  | 'roblox-maniquies'
+  | 'roblox-avatares'
+  | 'roblox-caras'
+  | 'roblox-peinados'
+  | 'roblox-ropa'
+  | 'roblox-accesorios'
+  | 'roblox-chicos'
+  | 'roblox-mascotas'
+  | 'roblox-duos'
+  | 'roblox-escenas'
   | 'realismo-base'
   | 'realismo-rasgos'
   | 'realismo-cabeza'

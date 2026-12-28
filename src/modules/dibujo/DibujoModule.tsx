@@ -74,9 +74,26 @@ const ANIME_SECTION_FILTERS: Array<{
   { id: 'anime-chibi', label: 'Chibis', emoji: '🧸', code: 'A7' },
   { id: 'anime-fantasia', label: 'Fantasía', emoji: '🧚', code: 'A8' },
   { id: 'anime-objetos', label: 'Objetos', emoji: '🧁', code: 'A9' },
-  { id: 'anime-escenas', label: 'Escenas', emoji: '🌸', code: 'A10' },
-  { id: 'anime-roblox', label: 'Roblox', emoji: '🎮', code: 'A11' },
-  { id: 'anime-maniquies', label: 'Maniquíes', emoji: '🧍‍♀️', code: 'A12' }
+  { id: 'anime-escenas', label: 'Escenas', emoji: '🌸', code: 'A10' }
+];
+
+const ROBLOX_SECTION_FILTERS: Array<{
+  id: SectionFilter;
+  label: string;
+  emoji: string;
+  code?: string;
+}> = [
+  { id: 'todas', label: 'Todas', emoji: '✨' },
+  { id: 'roblox-maniquies', label: 'Maniquíes', emoji: '🧍‍♀️', code: 'B1' },
+  { id: 'roblox-avatares', label: 'Femeninos', emoji: '🎀', code: 'B2' },
+  { id: 'roblox-caras', label: 'Caras', emoji: '😊', code: 'B3' },
+  { id: 'roblox-peinados', label: 'Peinados', emoji: '💇‍♀️', code: 'B4' },
+  { id: 'roblox-ropa', label: 'Ropa', emoji: '👗', code: 'B5' },
+  { id: 'roblox-accesorios', label: 'Accesorios', emoji: '🧢', code: 'B6' },
+  { id: 'roblox-chicos', label: 'Masculinos', emoji: '👦', code: 'B7' },
+  { id: 'roblox-mascotas', label: 'Mascotas', emoji: '🐾', code: 'B8' },
+  { id: 'roblox-duos', label: 'Dúos', emoji: '👯‍♀️', code: 'B9' },
+  { id: 'roblox-escenas', label: 'Mundos', emoji: '🏡', code: 'B10' }
 ];
 
 const PRINCESAS_SECTION_FILTERS: Array<{
@@ -210,6 +227,27 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
     },
     [lineLevels]
   );
+
+  const activeLineLessons = useMemo(
+    () => getLessonsForStyleLine(activeStyleLineId),
+    [activeStyleLineId]
+  );
+  const activeLineHasLessons = activeLineLessons.length > 0;
+
+  const featuredVariant = useMemo(() => {
+    if (activeLineHasLessons) return null;
+    for (const lvl of lineLevels) {
+      const exact = lvl.upcomingVariants?.find((v) => v.coverImage === activeStyleLine.coverImage);
+      if (exact) return { variant: exact, sectionCode: lvl.code, sectionTitle: lvl.title };
+    }
+    const firstLevel = lineLevels.find((lvl) => (lvl.upcomingVariants?.length ?? 0) > 0);
+    if (!firstLevel?.upcomingVariants?.[0]) return null;
+    return {
+      variant: firstLevel.upcomingVariants[0],
+      sectionCode: firstLevel.code,
+      sectionTitle: firstLevel.title
+    };
+  }, [activeLineHasLessons, lineLevels, activeStyleLine.coverImage]);
 
   const nextLesson = useMemo(
     () =>
@@ -584,12 +622,19 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
           </div>
         </section>
 
-        {/* STYLE LINE SELECTOR: Línea Anime · Línea Princesas · Línea Realismo (extensible!) */}
-        <section aria-label="Líneas de dibujo" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* STYLE LINE SELECTOR: Línea Anime · Línea Princesas · Línea Roblox · Línea Realismo */}
+        <section
+          aria-label="Líneas de dibujo"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+        >
           {DRAWING_STYLE_LINES.map((line) => {
             const isSelected = activeStyleLineId === line.id;
             const isComingSoon = line.status === 'coming-soon';
             const lineLessons = getLessonsForStyleLine(line.id);
+            const lineUpcomingCount = getLevelsForStyleLine(line.id).reduce(
+              (sum, lvl) => sum + (lvl.upcomingVariants?.length ?? 0),
+              0
+            );
             const completedInLine = lineLessons.filter((l) => Boolean(profile.progress[l.id])).length;
 
             return (
@@ -597,7 +642,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                 key={line.id}
                 type="button"
                 onClick={() => handleSelectStyleLine(line.id)}
-                className={`btn-tactile group relative overflow-hidden rounded-[1.5rem] border-2 px-4 py-3 text-left transition-all flex items-center gap-3 ${
+                className={`btn-tactile group relative overflow-hidden rounded-[1.5rem] border-2 px-3 py-2.5 text-left transition-all flex items-center gap-2.5 ${
                   isSelected
                     ? 'bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-500 text-white border-purple-700 shadow-tactile-pink'
                     : isComingSoon
@@ -616,7 +661,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                 aria-pressed={isSelected}
               >
                 {line.coverImage ? (
-                  <div className="w-12 h-12 rounded-2xl overflow-hidden border-2 border-white/60 bg-[#fffdf8] shrink-0 shadow-sm">
+                  <div className="w-11 h-11 rounded-2xl overflow-hidden border-2 border-white/60 bg-[#fffdf8] shrink-0 shadow-sm">
                     <img
                       src={line.coverImage}
                       alt=""
@@ -626,7 +671,7 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                   </div>
                 ) : (
                   <div
-                    className="w-12 h-12 rounded-2xl border-2 flex items-center justify-center text-2xl shrink-0"
+                    className="w-11 h-11 rounded-2xl border-2 flex items-center justify-center text-xl shrink-0"
                     style={{
                       backgroundColor: isSelected ? 'rgba(255,255,255,0.18)' : 'var(--surface-muted)',
                       borderColor: isSelected ? 'rgba(255,255,255,0.4)' : 'var(--surface-border)'
@@ -637,11 +682,13 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                 )}
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-base leading-none" aria-hidden="true">
-                      {line.emoji}
-                    </span>
-                    <span className="font-display font-bold text-base sm:text-lg leading-tight truncate">
+                  <div className="flex items-center gap-1 min-w-0">
+                    {line.coverImage && (
+                      <span className="text-sm leading-none shrink-0" aria-hidden="true">
+                        {line.emoji}
+                      </span>
+                    )}
+                    <span className="font-display font-bold text-[15px] leading-tight whitespace-nowrap truncate">
                       {line.title}
                     </span>
                   </div>
@@ -657,6 +704,17 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                       >
                         <Clock className="w-3 h-3" />
                         <span>Próximamente</span>
+                      </span>
+                    ) : lineLessons.length === 0 && lineUpcomingCount > 0 ? (
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-display font-bold ${
+                          isSelected
+                            ? 'bg-white/20 text-white'
+                            : 'bg-sky-500/15 text-sky-300 border border-sky-400/30'
+                        }`}
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>{lineUpcomingCount} ideas</span>
                       </span>
                     ) : (
                       <span
@@ -715,52 +773,99 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
           <>
             {/* TOP ART-FIRST SHOWCASE: Next Lesson in Active Line + Mi Galería */}
             <section className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
-              {/* Left: Next Lesson in Selected Style Line */}
-              <button
-                type="button"
-                onClick={() => setActiveLesson(nextLesson)}
-                className="group relative overflow-hidden text-left storybook-card rounded-[2rem] border-2 border-pink-300/40 hover:border-pink-300/80 transition-all duration-300 hover:-translate-y-1.5 active:scale-[0.99] flex flex-col"
-              >
-                <div className="relative aspect-[4/3] w-full bg-[#fffdf8] overflow-hidden">
-                  <DrawingStageSvg
-                    lesson={nextLesson}
-                    currentStep={nextLesson.steps.length - 1}
-                    preview
-                    className="w-full h-full transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/25 to-transparent"
-                  />
-                  <span className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full storybook-glass border text-xs font-display font-bold text-amber-200 shadow-lg">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                    <span>Siguiente</span>
-                  </span>
-                  <span className="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full storybook-glass border text-xs font-display font-bold tracking-wide text-white shadow-lg">
-                    {nextLesson.code}
-                  </span>
-                </div>
-
-                <div className="px-5 sm:px-6 py-4 flex items-center justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-2xl leading-none" aria-hidden="true">
-                        {nextLesson.emoji}
-                      </span>
-                      <h2 className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-snug line-clamp-2">
-                        {nextLesson.title}
-                      </h2>
-                    </div>
+              {/* Left: Next Lesson in Selected Style Line (or featured preview for upcoming-only lines like Roblox) */}
+              {activeLineHasLessons || !featuredVariant ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveLesson(nextLesson)}
+                  className="group relative overflow-hidden text-left storybook-card rounded-[2rem] border-2 border-pink-300/40 hover:border-pink-300/80 transition-all duration-300 hover:-translate-y-1.5 active:scale-[0.99] flex flex-col"
+                >
+                  <div className="relative aspect-[4/3] w-full bg-[#fffdf8] overflow-hidden">
+                    <DrawingStageSvg
+                      lesson={nextLesson}
+                      currentStep={nextLesson.steps.length - 1}
+                      preview
+                      className="w-full h-full transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/25 to-transparent"
+                    />
+                    <span className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full storybook-glass border text-xs font-display font-bold text-amber-200 shadow-lg">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Siguiente</span>
+                    </span>
+                    <span className="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full storybook-glass border text-xs font-display font-bold tracking-wide text-white shadow-lg">
+                      {nextLesson.code}
+                    </span>
                   </div>
 
-                  <span
-                    aria-hidden="true"
-                    className="btn-tactile w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-pink-500 via-rose-500 to-amber-500 border-rose-700 shadow-tactile-pink text-white flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110"
-                  >
-                    <Play className="w-6 h-6 fill-white translate-x-0.5" />
-                  </span>
-                </div>
-              </button>
+                  <div className="px-5 sm:px-6 py-4 flex items-center justify-between gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-2xl leading-none" aria-hidden="true">
+                          {nextLesson.emoji}
+                        </span>
+                        <h2 className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-snug line-clamp-2">
+                          {nextLesson.title}
+                        </h2>
+                      </div>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className="btn-tactile w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-pink-500 via-rose-500 to-amber-500 border-rose-700 shadow-tactile-pink text-white flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110"
+                    >
+                      <Play className="w-6 h-6 fill-white translate-x-0.5" />
+                    </span>
+                  </div>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setSelectedVariant(featuredVariant)}
+                  className="group relative overflow-hidden text-left storybook-card rounded-[2rem] border-2 border-dashed border-sky-400/45 hover:border-sky-300/85 transition-all duration-300 hover:-translate-y-1.5 active:scale-[0.99] flex flex-col"
+                >
+                  <div className="relative aspect-[4/3] w-full bg-[#fffdf8] overflow-hidden">
+                    <img
+                      src={featuredVariant.variant.coverImage}
+                      alt={featuredVariant.variant.title}
+                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/25 to-transparent"
+                    />
+                    <span className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-950/75 backdrop-blur-md border border-sky-300/45 text-xs font-display font-bold text-sky-100 shadow-lg">
+                      <Clock className="w-3.5 h-3.5 text-sky-300" />
+                      <span>Próximamente</span>
+                    </span>
+                    <span className="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full storybook-glass border text-xs font-display font-bold tracking-wide text-white shadow-lg">
+                      {featuredVariant.variant.code}
+                    </span>
+                  </div>
+
+                  <div className="px-5 sm:px-6 py-4 flex items-center justify-between gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-2xl leading-none" aria-hidden="true">
+                          {featuredVariant.variant.emoji}
+                        </span>
+                        <h2 className="font-display font-bold text-xl sm:text-2xl tracking-tight leading-snug line-clamp-2">
+                          {featuredVariant.variant.title}
+                        </h2>
+                      </div>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className="btn-tactile w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-sky-500 via-indigo-500 to-purple-500 border-indigo-700 shadow-tactile-lila text-white flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110"
+                    >
+                      <Sparkles className="w-6 h-6" />
+                    </span>
+                  </div>
+                </button>
+              )}
 
               {/* Right: Illustrated "Mi Galería" Portal Card */}
               <div className="group relative overflow-hidden storybook-card rounded-[2rem] border-2 storybook-banner transition-all duration-300 hover:-translate-y-1 flex flex-col">
@@ -819,9 +924,10 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
 
         {visibleLevels.length > 0 && (
           <>
-            {/* SECTION FILTER CHIPS (for multi-section lines like Línea Anime, Línea Princesas & Línea Realismo) */}
+            {/* SECTION FILTER CHIPS (for multi-section lines: Anime, Princesas, Roblox & Realismo) */}
             {(activeStyleLineId === 'anime' ||
               activeStyleLineId === 'princesas' ||
+              activeStyleLineId === 'roblox' ||
               activeStyleLineId === 'realismo') && (
               <section
                 aria-label={`Filtrar secciones de ${activeStyleLine.title}`}
@@ -831,7 +937,9 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                   ? ANIME_SECTION_FILTERS
                   : activeStyleLineId === 'princesas'
                     ? PRINCESAS_SECTION_FILTERS
-                    : REALISMO_SECTION_FILTERS
+                    : activeStyleLineId === 'roblox'
+                      ? ROBLOX_SECTION_FILTERS
+                      : REALISMO_SECTION_FILTERS
                 ).map((opt) => {
                   const active = sectionFilter === opt.id;
                   return (
