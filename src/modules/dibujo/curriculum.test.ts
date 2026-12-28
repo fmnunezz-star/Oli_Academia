@@ -203,8 +203,22 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
         expect(fs.statSync(absFile).size, `Empty image asset: ${absFile}`).toBeGreaterThan(0);
         verifiedAssets++;
       }
+
+      if (lesson.phaseVideos) {
+        expect(lesson.phaseVideos.length, `Unexpected phaseVideos count in ${lesson.id}`).toBe(
+          phases.length
+        );
+        for (let i = 0; i < lesson.phaseVideos.length; i++) {
+          const videoPath = lesson.phaseVideos[i];
+          expect(videoPath).toMatch(new RegExp(`^\\./videos/dibujo/.+-fase-${i + 1}\\.mp4$`));
+          const absVideo = path.join(publicDir, videoPath.replace(/^\.\//, ''));
+          expect(fs.existsSync(absVideo), `Missing video asset: ${absVideo}`).toBe(true);
+          expect(fs.statSync(absVideo).size, `Empty video asset: ${absVideo}`).toBeGreaterThan(0);
+        }
+      }
     }
 
+    expect(getDrawingLessonById('anime-rostro-frontal')?.phaseVideos).toHaveLength(4);
     expect(verifiedAssets).toBe(2220);
   });
 

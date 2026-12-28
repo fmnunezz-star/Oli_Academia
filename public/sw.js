@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oli-academia-v18';
+const CACHE_NAME = 'oli-academia-v19';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -64,6 +64,16 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Video streams rely on HTTP Range (206) requests; let the browser handle them natively
+  // so iPad Safari playback works reliably and the offline cache stays lightweight.
+  if (
+    url.pathname.includes('/videos/') ||
+    url.pathname.endsWith('.mp4') ||
+    url.pathname.endsWith('.webm')
+  ) {
+    return;
+  }
 
   // Piano audio samples are immutable static assets: serve cache-first for instant offline playback on iPad.
   if (url.pathname.includes('/samples/') || url.pathname.endsWith('.mp3')) {

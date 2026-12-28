@@ -34,6 +34,11 @@ function animeSteps(slug: string): { coverImage: string; stepImages: string[] } 
   };
 }
 
+function animePhaseVideos(slug: string, count = 4): string[] {
+  const base = `./videos/dibujo/anime/${slug}`;
+  return Array.from({ length: count }, (_, i) => `${base}-fase-${i + 1}.mp4`);
+}
+
 /** Sección 1: Solo Caras y Ojos (13 lecciones · 30 pasos c/u) */
 export const ANIME_CARAS_LESSONS: DrawingLesson[] = [
   {
@@ -49,6 +54,7 @@ export const ANIME_CARAS_LESSONS: DrawingLesson[] = [
     durationMinutes: 18,
     materials: ANIME_MATERIALS,
     ...animeSteps('rostro-frontal'),
+    phaseVideos: animePhaseVideos('rostro-frontal'),
     steps: [
       {
         title: 'Círculo base de la cabeza',
