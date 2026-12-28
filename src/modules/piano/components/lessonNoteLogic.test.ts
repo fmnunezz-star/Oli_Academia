@@ -483,4 +483,66 @@ describe('lessonNoteLogic: wrong-branch sustained suppression & rhythm beat wind
     // Fast consecutive eighth notes (beat 0 -> beat 0.5) remain playable
     expect(isWithinRhythmHitWindow(0.0, 0.5)).toBe(true);
   });
+
+  it('accepts two-hand chords landing ~215ms apart even if the first bass note briefly drops from activeMidis', () => {
+    const first = matchChordNotes({
+      targetMidis: [48, 64],
+      playedMidis: [48],
+      previous: [],
+      activeMidis: [48],
+      octaveLenient: false,
+      source: 'mic',
+      capturedAtMs: 2000
+    });
+    expect(first.complete).toBe(false);
+
+    const second = matchChordNotes({
+      targetMidis: [48, 64],
+      playedMidis: [64],
+      previous: first.hits,
+      activeMidis: [64],
+      octaveLenient: false,
+      source: 'mic',
+      capturedAtMs: 2215
+    });
+    expect(second.complete).toBe(true);
+    expect(second.hits.map((h) => h.targetMidi).sort((a, b) => a - b)).toEqual([48, 64]);
+  });
+
+  it('protects +28 (5th) and +34 (7th) bass harmonic aliases from coral-red wrong flashes and octaveLenient advances', () => {
+    // Held C2(36) produces strong 5th harmonic near E4(64 = 36+28) and 7th harmonic near Bb4(70 = 36+34)
+    const entries = recordSustainedHits([], [{ playedMidi: 36, targetMidi: 36 }], [36], 1000);
+
+    const wrongSet = computeVisualWrongMidis({
+      targetMidis: [50],
+      heardMidis: [36, 64, 70],
+      hitMidis: [],
+      sustainedHitMidis: [36],
+      octaveLenient: false
+    });
+    expect(wrongSet.size).toBe(0);
+
+    expect(
+      shouldSuppressWrongMicTrigger({
+        playedMidis: [64, 70],
+        sustainedEntries: entries,
+        activeMidis: [36],
+        lastStepAdvanceMs: 1000,
+        nowMs: 1350,
+        source: 'mic'
+      })
+    ).toBe(true);
+
+    expect(
+      filterOctaveLenientHarmonicGhosts({
+        playedMidis: [64],
+        targetMidis: [52], // E3 shares pitch class with E4(64)!
+        sustainedEntries: entries,
+        activeMidis: [36],
+        octaveLenient: true,
+        source: 'mic',
+        nowMs: 1350
+      })
+    ).toEqual([]);
+  });
 });

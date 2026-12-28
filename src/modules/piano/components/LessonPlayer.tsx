@@ -217,17 +217,24 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const hitFlashTimerRef = useRef<number | null>(null);
   const sustainedCleanupTimerRef = useRef<number | null>(null);
   const sustainedEntriesRef = useRef<SustainedHitEntry[]>([]);
+  const partialHitsRef = useRef<ChordHit[]>([]);
   const liveActiveMidisRef = useRef<number[]>(livePitch?.activeMidis ?? []);
   const lastStepAdvanceRef = useRef<number>(0);
   const lastMicAdvanceRef = useRef<number>(0);
 
   liveActiveMidisRef.current = livePitch?.activeMidis ?? [];
 
+  const updatePartialHits = useCallback((next: ChordHit[] | ((prev: ChordHit[]) => ChordHit[])) => {
+    const resolved = typeof next === 'function' ? next(partialHitsRef.current) : next;
+    partialHitsRef.current = resolved;
+    setPartialHits(resolved);
+  }, []);
+
   const syncSustainedState = useCallback(
     (nextEntries: SustainedHitEntry[], activeMidis: number[], nowMs: number) => {
       sustainedEntriesRef.current = nextEntries;
       const visible = getVisibleSustainedMidis(nextEntries, nowMs);
-      setPartialHits((prev) => retainChordHits(prev, visible, nowMs));
+      updatePartialHits((prev) => retainChordHits(prev, visible, nowMs));
       setSustainedHitMidis((prev) =>
         prev.length === visible.length && prev.every((m, idx) => m === visible[idx]) ? prev : visible
       );
@@ -296,7 +303,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       beatRef.current = 0;
       targetBeatRef.current = 0;
       setStepStatuses({});
-      setPartialHits([]);
+      updatePartialHits([]);
       lastMicAdvanceRef.current = 0;
       lastStepAdvanceRef.current = 0;
       setHitFlashMidis([]);
@@ -333,7 +340,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       micListener.resetTracker();
       micListener.setPaused(false);
     },
-    [playMode]
+    [playMode, updatePartialHits]
   );
 
   useEffect(() => {
@@ -487,7 +494,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             idx++;
           }
           if (idx !== currIdx) {
-            setPartialHits([]);
+            updatePartialHits([]);
             lastStepAdvanceRef.current = performance.now();
           }
           return idx;
@@ -517,7 +524,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     lesson.timeSignature,
     playMode,
     settings.metronomeEnabled,
-    triggerLessonComplete
+    triggerLessonComplete,
+    updatePartialHits
   ]);
 
   // Start Rhythm or Demo with smooth count-in
@@ -603,7 +611,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       const { hits, currentHits, complete } = matchChordNotes({
         playedMidis: effectivePlayedMidis,
         targetMidis: targetMidisList,
-        previous: partialHits,
+        previous: partialHitsRef.current,
         activeMidis: activeNow,
         octaveLenient: settings.octaveLenient,
         source,
@@ -626,7 +634,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         );
 
         if (!complete) {
-          setPartialHits(hits);
+          updatePartialHits(hits);
           syncSustainedState(nextSustainedEntries, activeNow, nowMs);
           triggerKeySparkles(currentHits.map((hit) => hit.targetMidi));
           const missing = targetMidisList.filter((m) => !hits.some((hit) => hit.targetMidi === m));
@@ -647,7 +655,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
         const hitMidisList = targetMidisList;
         setStepStatuses((prev) => ({ ...prev, [step.id]: 'hit' }));
-        setPartialHits([]);
+        updatePartialHits([]);
         setHitFlashMidis(
           Array.from(new Set([...hitMidisList, ...hits.map((p) => p.playedMidi)]))
         );
@@ -763,7 +771,6 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       countIn,
       isPlayingAuto,
       lesson.steps,
-      partialHits,
       maxStreak,
       notesHitCount,
       playMode,
@@ -774,6 +781,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       syncSustainedState,
       triggerKeySparkles,
       triggerLessonComplete,
+      updatePartialHits,
       wrongAttempts
     ]
   );
