@@ -969,6 +969,93 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                       </div>
                     </button>
 
+                    {!isExpanded && (hasLessons || upcomingCount > 0) && (
+                      <div
+                        className="border-t px-4 py-2.5 flex items-center gap-1.5 overflow-x-auto"
+                        style={{
+                          backgroundColor: 'var(--surface-muted)',
+                          borderColor: 'var(--surface-border)'
+                        }}
+                        aria-label={`Miniaturas de ${level.title}`}
+                      >
+                        {level.lessons.map((lesson) => {
+                          const prog = profile.progress[lesson.id];
+                          const isCompleted = Boolean(prog);
+                          const thumbSrc =
+                            lesson.coverImage ?? lesson.stepImages?.[lesson.stepImages.length - 1];
+
+                          return (
+                            <button
+                              key={lesson.id}
+                              type="button"
+                              onClick={() => setActiveLesson(lesson)}
+                              title={`${lesson.code} · ${lesson.title}`}
+                              aria-label={`Abrir ${lesson.code}: ${lesson.title}${isCompleted ? ' (Completada)' : ''}`}
+                              className={`relative shrink-0 w-[58px] sm:w-[60px] aspect-[4/3] rounded-[10px] overflow-hidden bg-[#fffdf8] border-2 transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                                isCompleted
+                                  ? 'border-amber-300/70 hover:border-amber-300'
+                                  : 'border-pink-300/35 hover:border-pink-300/90'
+                              }`}
+                            >
+                              {thumbSrc ? (
+                                <img
+                                  src={thumbSrc}
+                                  alt=""
+                                  aria-hidden="true"
+                                  loading="lazy"
+                                  decoding="async"
+                                  draggable={false}
+                                  className="w-full h-full object-cover block"
+                                />
+                              ) : (
+                                <DrawingStageSvg
+                                  lesson={lesson}
+                                  currentStep={lesson.steps.length - 1}
+                                  preview
+                                  className="w-full h-full"
+                                />
+                              )}
+                              {isCompleted && (
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-[#140a24]/85 border border-amber-300/70 flex items-center justify-center shadow-sm"
+                                >
+                                  <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+
+                        {level.upcomingVariants?.map((variant) => (
+                          <button
+                            key={variant.code}
+                            type="button"
+                            onClick={() =>
+                              setSelectedVariant({
+                                variant,
+                                sectionCode: level.code,
+                                sectionTitle: level.title
+                              })
+                            }
+                            title={`${variant.code} · ${variant.title} (Próximamente)`}
+                            aria-label={`Ver vista previa de ${variant.code}: ${variant.title} (Próximamente)`}
+                            className="relative shrink-0 w-[58px] sm:w-[60px] aspect-[4/3] rounded-[10px] overflow-hidden bg-[#fffdf8] border-2 border-dashed border-sky-400/45 hover:border-sky-300/90 transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+                          >
+                            <img
+                              src={variant.coverImage}
+                              alt=""
+                              aria-hidden="true"
+                              loading="lazy"
+                              decoding="async"
+                              draggable={false}
+                              className="w-full h-full object-cover block"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
                     {isExpanded && (
                       <div className="p-4 sm:p-5 space-y-5 animate-fade-soft">
                         {hasLessons && (
