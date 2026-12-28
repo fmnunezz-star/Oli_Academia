@@ -37,6 +37,9 @@ export interface SongAuthorConfig {
   easyBpm?: number;
   hardBpm?: number;
   timeSignature: [number, number];
+  pickupBeats?: number;
+  keySignature?: 'G' | 'F' | 'A';
+  easyKeySignature?: 'G' | 'F' | 'A';
   /** Right-hand melody steps (used for Intermedio, and auto-simplified for Fácil if easyItems omitted) */
   melody: SongStepInput[];
   /** Optional explicit easy (Fácil) right-hand arrangement */
@@ -99,11 +102,12 @@ function buildSongSteps(
       if (midi < minMidi) minMidi = midi;
       if (midi > maxMidi) maxMidi = midi;
       const hand: 'right' | 'left' =
-        defaultHand === 'both'
+        expr?.hands?.[nIdx] ??
+        (defaultHand === 'both'
           ? midi < 57
             ? 'left'
             : 'right'
-          : defaultHand;
+          : defaultHand);
       return {
         midi,
         finger: fingerList[nIdx],
@@ -121,7 +125,7 @@ function buildSongSteps(
       pedal: expr?.pedal,
       staccato: expr?.staccato
     };
-    beat += duration;
+    beat = Math.round((beat + duration) * 1e6) / 1e6;
     return step;
   });
 
@@ -216,7 +220,7 @@ export function createSongbookEntry(cfg: SongAuthorConfig): SongbookEntry {
   const easyBuilt = buildSongSteps(`sb-${cfg.id}-facil`, easyInput, 'right');
   const medHasBass = mediumInput.some((s) => {
     const list = Array.isArray(s[0]) ? s[0] : [s[0]];
-    return list.some((n) => parseNoteName(n) < 57);
+    return list.some((n) => parseNoteName(n) < 57) || Boolean(s[4]?.hands?.includes('left'));
   });
   const medBuilt = buildSongSteps(
     `sb-${cfg.id}-medio`,
@@ -240,7 +244,9 @@ export function createSongbookEntry(cfg: SongAuthorConfig): SongbookEntry {
       'Arrancá tranquila con la mano derecha en Modo Espera: cada nota te espera sin apuro.',
     bpm: easyBpm,
     timeSignature: cfg.timeSignature,
+    pickupBeats: cfg.pickupBeats,
     clef: 'treble',
+    keySignature: cfg.easyKeySignature,
     difficulty: 'facil',
     handFocus: 'right',
     category: 'cancion',
@@ -262,7 +268,9 @@ export function createSongbookEntry(cfg: SongAuthorConfig): SongbookEntry {
       'Escuchá la Demo una vez y fijate en el ritmo y las teclas negras antes de tocarla.',
     bpm: cfg.bpm,
     timeSignature: cfg.timeSignature,
+    pickupBeats: cfg.pickupBeats,
     clef: medHasBass ? 'grand' : 'treble',
+    keySignature: cfg.keySignature,
     difficulty: 'medio',
     handFocus: medHasBass ? 'both' : 'right',
     category: 'cancion',
@@ -284,7 +292,9 @@ export function createSongbookEntry(cfg: SongAuthorConfig): SongbookEntry {
       'Practicá primero a 70% de velocidad para unir la mano izquierda con la melodía sin apuro.',
     bpm: hardBpm,
     timeSignature: cfg.timeSignature,
+    pickupBeats: cfg.pickupBeats,
     clef: 'grand',
+    keySignature: cfg.keySignature,
     difficulty: 'desafio',
     handFocus: 'both',
     category: 'cancion',

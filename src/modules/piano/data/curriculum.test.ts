@@ -21,13 +21,16 @@ describe('curriculum integrity', () => {
     }
   });
 
-  it('includes Fácil, Intermedio, and Avanzado tiers for Danse Macabre and River Flows in You', () => {
+  it('includes Fácil, Intermedio, and Difícil/Avanzado tiers for Para Elisa, Danse Macabre, and River Flows in You', () => {
     const expected: Array<{
       id: string;
       difficulty: 'facil' | 'medio' | 'desafio';
       handFocus: 'right' | 'both';
       beatsPerBar: number;
     }> = [
+      { id: 'n6-para-elisa-facil', difficulty: 'facil', handFocus: 'right', beatsPerBar: 3 },
+      { id: 'n6-para-elisa', difficulty: 'medio', handFocus: 'both', beatsPerBar: 3 },
+      { id: 'n6-para-elisa-2m', difficulty: 'desafio', handFocus: 'both', beatsPerBar: 3 },
       { id: 'n6-danse-macabre-facil', difficulty: 'facil', handFocus: 'right', beatsPerBar: 3 },
       { id: 'n6-danse-macabre', difficulty: 'medio', handFocus: 'right', beatsPerBar: 3 },
       { id: 'n6-danse-macabre-2m', difficulty: 'desafio', handFocus: 'both', beatsPerBar: 3 },
@@ -46,6 +49,9 @@ describe('curriculum integrity', () => {
       const last = lesson!.steps[lesson!.steps.length - 1];
       const totalBeats = last.beat + last.duration;
       expect(totalBeats % cfg.beatsPerBar).toBe(0);
+      if (cfg.id.startsWith('n6-para-elisa')) {
+        expect(lesson!.pickupBeats).toBe(1);
+      }
     }
   });
 
@@ -60,6 +66,7 @@ describe('curriculum integrity', () => {
   });
 
   it('assigns left/right hands accurately in 2-hand Avanzado arrangements', () => {
+    // Arrangements that strictly split at A3 (MIDI 57)
     for (const id of ['n6-danse-macabre-2m', 'n6-river-flows-avanzado']) {
       const lesson = getLessonById(id)!;
       let leftCount = 0;
@@ -73,6 +80,44 @@ describe('curriculum integrity', () => {
             expect(note.hand).toBe('right');
             rightCount++;
           }
+        }
+      }
+      expect(leftCount).toBeGreaterThan(20);
+      expect(rightCount).toBeGreaterThan(40);
+    }
+
+    // Para Elisa (Intermedio & Difícil) uses explicit cross-over hand overrides where LH plays A3–G4
+    for (const id of ['n6-para-elisa', 'n6-para-elisa-2m']) {
+      const lesson = getLessonById(id)!;
+      let leftCount = 0;
+      let rightCount = 0;
+      for (const step of lesson.steps) {
+        const lh = step.notes.filter((n) => n.hand === 'left');
+        const rh = step.notes.filter((n) => n.hand === 'right');
+        leftCount += lh.length;
+        rightCount += rh.length;
+        for (const note of step.notes) {
+          if (note.midi < 57) {
+            expect(note.hand, `${id} beat ${step.beat} midi ${note.midi}`).toBe('left');
+          }
+          expect(note.hand === 'left' || note.hand === 'right').toBe(true);
+        }
+        for (const [handLabel, handNotes] of [
+          ['left', lh],
+          ['right', rh]
+        ] as const) {
+          if (handNotes.length >= 2) {
+            const sorted = [...handNotes].sort((a, b) => a.midi - b.midi);
+            expect(
+              sorted[sorted.length - 1].midi - sorted[0].midi,
+              `${id} ${handLabel} span at beat ${step.beat}`
+            ).toBeLessThanOrEqual(12);
+          }
+          const fingers = handNotes.map((n) => n.finger).filter((f): f is 1 | 2 | 3 | 4 | 5 => f !== undefined);
+          expect(
+            new Set(fingers).size,
+            `${id} duplicate ${handLabel} finger at beat ${step.beat}`
+          ).toBe(fingers.length);
         }
       }
       expect(leftCount).toBeGreaterThan(20);
@@ -97,8 +142,14 @@ describe('curriculum integrity', () => {
     COURSES.forEach((course, idx) => {
       expect(course.order).toBe(idx + 1);
       expect(course.lessons.length).toBeGreaterThanOrEqual(3);
+      const lessonOrders = new Set<number>();
       for (const lesson of course.lessons) {
         expect(lesson.courseId).toBe(course.id);
+        expect(
+          lessonOrders.has(lesson.order),
+          `duplicate order ${lesson.order} in ${course.id} (${lesson.id})`
+        ).toBe(false);
+        lessonOrders.add(lesson.order);
       }
     });
   });

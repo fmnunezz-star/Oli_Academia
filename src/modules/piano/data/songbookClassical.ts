@@ -7,96 +7,49 @@ import {
   DANSE_MACABRE_INTERMEDIO_BPM,
   DANSE_MACABRE_INTERMEDIO_ITEMS
 } from './danseMacabre';
+import {
+  CANON_IN_D_DIFICIL_BPM,
+  CANON_IN_D_DIFICIL_ITEMS,
+  CANON_IN_D_FACIL_BPM,
+  CANON_IN_D_FACIL_ITEMS,
+  CANON_IN_D_INTERMEDIO_BPM,
+  CANON_IN_D_INTERMEDIO_ITEMS
+} from './canonInD';
+import {
+  PARA_ELISA_AVANZADO_BPM,
+  PARA_ELISA_AVANZADO_ITEMS,
+  PARA_ELISA_FACIL_BPM,
+  PARA_ELISA_FACIL_ITEMS,
+  PARA_ELISA_INTERMEDIO_BPM,
+  PARA_ELISA_INTERMEDIO_ITEMS
+} from './paraElisa';
 
 export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
-  // 1. Para Elisa — Ludwig van Beethoven
+  // 1. Para Elisa — Ludwig van Beethoven (versión completa de Kassia, WoO 59)
   createSongbookEntry({
     id: 'para-elisa',
     title: 'Para Elisa',
-    artist: 'Ludwig van Beethoven',
+    artist: 'Ludwig van Beethoven (Kassia)',
     genre: 'clasica',
     emoji: '🎹',
     featured: true,
     description:
-      'La melodía más querida y famosa del piano clásico: delicada, misteriosa y llena de magia desde las primeras notas.',
-    bpm: 92,
-    timeSignature: [3, 4],
-    melody: [
-      // Frase 1: motivo icónico Mi–Re#–Mi–Re#–Mi
-      ['E5', 0.5, 5],
-      ['D#5', 0.5, 4],
-      ['E5', 0.5, 5],
-      ['D#5', 0.5, 4],
-      ['E5', 0.5, 5],
-      ['B4', 0.5, 2],
-      ['D5', 0.5, 4],
-      ['C5', 0.5, 3],
-      ['A4', 1.5, 1],
-      ['C4', 0.5, 1],
-      ['E4', 0.5, 2],
-      ['A4', 0.5, 4],
-      ['B4', 1.5, 5],
-      ['E4', 0.5, 1],
-      ['G#4', 0.5, 3],
-      ['B4', 0.5, 4],
-      ['C5', 1.5, 5],
-      ['E4', 0.5, 1],
-      // Frase 2: regreso y cierre en La menor
-      ['E5', 0.5, 5],
-      ['D#5', 0.5, 4],
-      ['E5', 0.5, 5],
-      ['D#5', 0.5, 4],
-      ['E5', 0.5, 5],
-      ['B4', 0.5, 2],
-      ['D5', 0.5, 4],
-      ['C5', 0.5, 3],
-      ['A4', 1.5, 1],
-      ['E4', 0.5, 1],
-      ['B4', 1, 3],
-      ['C5', 0.5, 4],
-      ['B4', 0.5, 3],
-      ['A4', 2, 2]
-    ],
-    bassByStep: [
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      ['A2', 'E3'],
-      null,
-      'A2',
-      null,
-      ['E3', 'G#3'],
-      null,
-      'E3',
-      null,
-      ['A2', 'E3'],
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      ['A2', 'E3'],
-      null,
-      ['E3', 'G#3'],
-      null,
-      'E3',
-      ['A2', 'E3']
-    ],
+      '¡La versión completa de Kassia (125 compases en 3/8, sin cortes)! Tema A con repeticiones, Episodio B con eco de Mi, Fa Mayor, cascada en Do Mayor, Tempestad en La menor, arpegio ascendente y bajada cromática — con Re4 en las cadencias del compás 7.',
+    bpm: PARA_ELISA_INTERMEDIO_BPM,
+    easyBpm: PARA_ELISA_FACIL_BPM,
+    hardBpm: PARA_ELISA_AVANZADO_BPM,
+    timeSignature: [3, 8],
+    pickupBeats: 1,
+    melody: PARA_ELISA_INTERMEDIO_ITEMS,
+    easyItems: PARA_ELISA_FACIL_ITEMS,
+    mediumItems: PARA_ELISA_INTERMEDIO_ITEMS,
+    hardItems: PARA_ELISA_AVANZADO_ITEMS,
     tipFacil:
-      'Arrancá bien tranquila en teclas blancas: dejá que los dedos 5 y 4 bailen suave sobre Mi y Re antes de caer al La.',
+      '¡Los 125 compases completos en tu mano derecha (Do4–Do6)! Mantiene las teclas negras reales (Re#, Sol#, Sib, Do#, Mib, Fa#) y Re4 en la cadencia de Kassia.',
     tipMedio:
-      '¡Sumamos las teclas negras Re# y Sol#! Escuchá la Demo para sentir cómo la mano izquierda sostiene cada descanso de la melodía.',
+      'Obra completa a 2 manos con bajos en cada tiempo fuerte, la cascada de Do Mayor en fusas y la bajada cromática Mi6→Fa5.',
     tipDificil:
-      'Mantené el toque liviano y expresivo: que los acordes graves de La menor y Mi mayor acompañen sin tapar el canto agudo.'
+      'Partitura de concierto completa nota por nota (La1–Mi7), fiel a Beethoven WoO 59 y Kassia: incluye adornos, pedalización y arco dinámico pp→ff→pp.'
   }),
 
   // 2. Himno a la Alegría — Ludwig van Beethoven
@@ -374,6 +327,32 @@ export const CLASSICAL_SONGBOOK: SongbookEntry[] = [
       'Escuchá cómo cada par de tiempos cambia la armonía mágica de Pachelbel: mantené la muñeca relajada para ligar todo.',
     tipDificil:
       'Coordiná la secuencia clásica de bajos (Do–Sol–Lam–Mim–Fa–Do–Fa–Sol) con una mano derecha cantada y sin cortes.'
+  }),
+
+  // 5b. Canon en Re — Johann Pachelbel (versión completa de concierto, 57 compases)
+  createSongbookEntry({
+    id: 'canon-en-re',
+    title: 'Canon en Re (Completo)',
+    artist: 'Johann Pachelbel (Concierto)',
+    genre: 'clasica',
+    emoji: '🕊️',
+    featured: true,
+    description:
+      'Los 57 compases completos del Canon en Re mayor (Fa# y Do#): desde la intro serena del bajo hasta la cascada de semicorcheas, el Gran Clímax y la coda en paz. Basado en la partitura original de dominio público.',
+    bpm: CANON_IN_D_INTERMEDIO_BPM,
+    easyBpm: CANON_IN_D_FACIL_BPM,
+    hardBpm: CANON_IN_D_DIFICIL_BPM,
+    timeSignature: [4, 4],
+    melody: CANON_IN_D_INTERMEDIO_ITEMS,
+    easyItems: CANON_IN_D_FACIL_ITEMS,
+    mediumItems: CANON_IN_D_INTERMEDIO_ITEMS,
+    hardItems: CANON_IN_D_DIFICIL_ITEMS,
+    tipFacil:
+      '¡Recorre los 57 compases completos en Re mayor (Fa# y Do#) con notas parejas y sin apuro! Activá Modo Espera para disfrutar cada variación.',
+    tipMedio:
+      'Acompañá con el bajo eterno de Pachelbel (Re–La–Si–Fa#–Sol–Re–Sol–La) en la izquierda mientras la derecha canta todas las variaciones en corcheas.',
+    tipDificil:
+      'Versión concierto a 2 manos (57 compases) en el rango exacto de tus 49 teclas: cuidá la claridad en las semicorcheas y dejá crecer el volumen hasta el Gran Clímax.'
   }),
 
   // 6. Marcha Turca — Wolfgang A. Mozart

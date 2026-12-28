@@ -187,6 +187,18 @@ const SONG_COVER_THEMES: Record<string, CoverTheme> = {
     catFur: '#fff7ed',
     angle: 'wide'
   },
+  'canon-en-re': {
+    from: '#3b0764',
+    via: '#9d174d',
+    to: '#f59e0b',
+    glow: '#fef3c7',
+    ink: '#fffbeb',
+    accent: '#fde68a',
+    motif: 'rose-petals',
+    defaultEmoji: '🕊️',
+    catFur: '#fff7ed',
+    angle: 'diag'
+  },
   'marcha-turca': {
     from: '#450a0a',
     via: '#b91c1c',

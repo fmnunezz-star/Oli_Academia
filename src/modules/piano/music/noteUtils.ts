@@ -120,20 +120,21 @@ export function getWhiteKeysInRange(minMidi: number, maxMidi: number): number[] 
 }
 
 export function clampKeyRange(minMidi: number, maxMidi: number): [number, number] {
-  // Always start and end on a white key, at least 15 white keys (~2 octaves)
-  let low = Math.max(24, minMidi);
-  let high = Math.min(96, maxMidi);
-  while (isBlackKey(low) && low > 24) low--;
-  while (isBlackKey(high) && high < 96) high++;
+  // Always start and end on a white key, at least 15 white keys (~2 octaves),
+  // supporting the full 88-key grand piano range (A0=21 .. C8=108).
+  let low = Math.max(21, minMidi);
+  let high = Math.min(108, maxMidi);
+  while (isBlackKey(low) && low > 21) low--;
+  while (isBlackKey(high) && high < 108) high++;
   while (getWhiteKeysInRange(low, high).length < 15) {
     if (low > 36) {
       low--;
-      while (isBlackKey(low) && low > 24) low--;
+      while (isBlackKey(low) && low > 21) low--;
     }
-    if (getWhiteKeysInRange(low, high).length < 15 && high < 96) {
+    if (getWhiteKeysInRange(low, high).length < 15 && high < 108) {
       high++;
-      while (isBlackKey(high) && high < 96) high++;
-    } else if (low <= 36 && high >= 96) {
+      while (isBlackKey(high) && high < 108) high++;
+    } else if (low <= 36 && high >= 108) {
       break;
     }
   }

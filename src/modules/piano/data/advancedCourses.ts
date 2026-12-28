@@ -28,11 +28,12 @@ export function buildSteps(
       if (midi < minMidi) minMidi = midi;
       if (midi > maxMidi) maxMidi = midi;
       const hand: 'right' | 'left' =
-        defaultHand === 'both' || noteList.length > 1
+        expr?.hands?.[nIdx] ??
+        (defaultHand === 'both' || noteList.length > 1
           ? midi < 57
             ? 'left'
             : 'right'
-          : defaultHand;
+          : defaultHand);
       return {
         midi,
         finger: fingerList[nIdx],
@@ -50,7 +51,7 @@ export function buildSteps(
       pedal: expr?.pedal,
       staccato: expr?.staccato
     };
-    beat += duration;
+    beat = Math.round((beat + duration) * 1e6) / 1e6;
     return step;
   });
 

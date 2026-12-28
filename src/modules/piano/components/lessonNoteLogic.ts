@@ -724,3 +724,44 @@ export function isWithinRhythmHitWindow(
 ): boolean {
   return currentBeat >= stepBeat - earlyWindowBeats;
 }
+
+/**
+ * Compute the effective sustain-pedal span (in seconds) for Demo playback so chords change
+ * cleanly at the next pedal mark (e.g. every 2 beats on F#m | D | A | E in 4/4) rather than
+ * always holding for a full bar and smearing across harmonic changes.
+ */
+export function computePedalBarDurSec(
+  steps: ReadonlyArray<{ beat: number; pedal?: boolean; notes: ReadonlyArray<{ midi: number }> }>,
+  stepIndex: number,
+  beatsPerBar: number,
+  beatsPerSec: number,
+  pickupBeats = 0
+): number {
+  const safeBeatsPerBar = beatsPerBar > 0 ? beatsPerBar : 4;
+  if (beatsPerSec <= 0) return 0;
+  const fullBarDurSec = safeBeatsPerBar / beatsPerSec;
+  const curr = steps[stepIndex];
+  if (!curr) return fullBarDurSec;
+
+  for (let j = stepIndex + 1; j < steps.length; j++) {
+    const next = steps[j];
+    const nextBeatInBar =
+      (((next.beat - pickupBeats) % safeBeatsPerBar) + safeBeatsPerBar) % safeBeatsPerBar;
+    const nextIsDownbeat = Math.abs(nextBeatInBar) < 0.02;
+    const nextHasPedal =
+      next.pedal === true ||
+      (next.pedal === undefined &&
+        nextIsDownbeat &&
+        next.notes.some((n) => n.midi < 57) &&
+        safeBeatsPerBar === 3);
+
+    if (nextHasPedal) {
+      const spanBeats = next.beat - curr.beat;
+      if (spanBeats > 0) {
+        return Math.min(fullBarDurSec, Math.max(0.25, spanBeats) / beatsPerSec);
+      }
+    }
+  }
+
+  return fullBarDurSec;
+}

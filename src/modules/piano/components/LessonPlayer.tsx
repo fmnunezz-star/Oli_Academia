@@ -43,6 +43,7 @@ import {
   MIC_CHORD_WINDOW_RHYTHM_MS,
   SustainedHitEntry,
   TriggeredNotePacket,
+  computePedalBarDurSec,
   extractUnprocessedTriggers,
   filterOctaveLenientHarmonicGhosts,
   findHeldWrongMidi,
@@ -484,15 +485,19 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       const b = beatRef.current;
       setCurrentBeat(b);
 
-      // Metronome click on integer beats
+      // Metronome click on integer beats (aligned to bar downbeats after any pickup/anacrusis)
       const wholeBeat = Math.floor(b);
+      const beatsPerBarMet = lesson.timeSignature[0] || 4;
+      const pickupBeats = lesson.pickupBeats ?? 0;
       if (
         wholeBeat >= 0 &&
         wholeBeat !== lastMetronomeBeatRef.current &&
         settings.metronomeEnabled
       ) {
         lastMetronomeBeatRef.current = wholeBeat;
-        pianoSynth.playMetronomeClick(wholeBeat % lesson.timeSignature[0] === 0);
+        const metBeatInBar =
+          (((wholeBeat - pickupBeats) % beatsPerBarMet) + beatsPerBarMet) % beatsPerBarMet;
+        pianoSynth.playMetronomeClick(Math.abs(metBeatInBar) < 0.02);
       }
 
       if (playMode === 'demo') {
@@ -503,12 +508,16 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             setActiveStepIndex(i);
             const beatsPerBar = lesson.timeSignature[0] || 4;
             const barDurSec = beatsPerBar / beatsPerSec;
-            const beatInBar = ((st.beat % beatsPerBar) + beatsPerBar) % beatsPerBar;
+            const beatInBar =
+              (((st.beat - pickupBeats) % beatsPerBar) + beatsPerBar) % beatsPerBar;
             const isDownbeat = Math.abs(beatInBar) < 0.02;
             const durSec = Math.max(0.14, (st.duration / beatsPerSec) * 0.94);
             const expressiveVel = st.velocity ?? (isDownbeat ? 0.78 : 0.68);
             const autoPedal =
               st.pedal ?? (isDownbeat && st.notes.some((n) => n.midi < 57) && beatsPerBar === 3);
+            const pedalBarDurSec = autoPedal
+              ? computePedalBarDurSec(lesson.steps, i, beatsPerBar, beatsPerSec, pickupBeats)
+              : barDurSec;
             pianoSynth.playChord(
               st.notes.map((n) => n.midi),
               durSec,
@@ -517,7 +526,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               {
                 pedal: autoPedal,
                 staccato: st.staccato,
-                barDurSec
+                barDurSec: pedalBarDurSec
               }
             );
             setHitFlashMidis(st.notes.map((n) => n.midi));
@@ -583,6 +592,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     countIn,
     isPlayingAuto,
     lesson.bpm,
+    lesson.pickupBeats,
     lesson.steps,
     lesson.timeSignature,
     micModalOpen,
@@ -1620,7 +1630,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             <SheetMusicView
               steps={lesson.steps}
               clef={lesson.clef}
+              keySignature={lesson.keySignature}
               timeSignature={lesson.timeSignature}
+              pickupBeats={lesson.pickupBeats}
               currentBeat={currentBeat}
               activeStepIndex={activeStepIndex}
               stepStatuses={stepStatuses}

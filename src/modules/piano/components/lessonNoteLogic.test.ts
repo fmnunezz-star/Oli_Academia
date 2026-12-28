@@ -8,6 +8,7 @@ import {
   SUSTAINED_RELEASE_GRACE_MS,
   TriggeredNotePacket,
   computeVisualWrongMidis,
+  computePedalBarDurSec,
   extractUnprocessedTriggers,
   filterOctaveLenientHarmonicGhosts,
   findHeldWrongMidi,
@@ -812,5 +813,54 @@ describe('lessonNoteLogic: wrong-branch sustained suppression & rhythm beat wind
         nowMs: 1350
       })
     ).toEqual([]);
+  });
+});
+
+describe('lessonNoteLogic: computePedalBarDurSec', () => {
+  it('scopes sustain pedal to the next pedal change for half-bar 4/4 harmonies while keeping 3/4 and final chords full length', () => {
+    const fourFourSteps = [
+      { beat: 0, pedal: true, notes: [{ midi: 42 }, { midi: 81 }] },
+      { beat: 0.5, notes: [{ midi: 49 }] },
+      { beat: 2, pedal: true, notes: [{ midi: 38 }, { midi: 81 }] },
+      { beat: 4, pedal: true, notes: [{ midi: 45 }, { midi: 81 }] }
+    ];
+    const bps64 = 64 / 60;
+    // Beat 0 -> next pedal at beat 2 => 2 beats (1.875s), NOT full 4-beat bar (3.75s)
+    expect(computePedalBarDurSec(fourFourSteps, 0, 4, bps64)).toBeCloseTo(2 / bps64, 5);
+    // Final pedaled chord keeps full bar duration
+    expect(computePedalBarDurSec(fourFourSteps, 3, 4, bps64)).toBeCloseTo(4 / bps64, 5);
+
+    // Danse Macabre 3/4 full-bar auto-pedal keeps full 3-beat bar duration
+    const waltzSteps = [
+      { beat: 0, pedal: true, notes: [{ midi: 38 }] },
+      { beat: 3, notes: [{ midi: 43 }] }, // auto-pedaled 3/4 downbeat with bass
+      { beat: 6, pedal: true, notes: [{ midi: 46 }] }
+    ];
+    expect(computePedalBarDurSec(waltzSteps, 0, 3, 2)).toBeCloseTo(1.5, 5);
+    expect(computePedalBarDurSec(waltzSteps, 1, 3, 2)).toBeCloseTo(1.5, 5);
+
+    // Zero beatsPerSec returns 0 safely instead of Infinity/NaN
+    expect(computePedalBarDurSec(fourFourSteps, 0, 4, 0)).toBe(0);
+
+    // Multi-bar gap (e.g. River Flows in You m1 beat 2 D2 -> next pedal at m3 beat 8, 6 beats away):
+    // intentionally caps at fullBarDurSec (4 beats = beat 6.0 hold, not 6 beats) to prevent multi-bar smear.
+    const openingGapSteps = [
+      { beat: 0, pedal: true, notes: [{ midi: 42 }, { midi: 81 }] },
+      { beat: 2, pedal: true, notes: [{ midi: 38 }, { midi: 81 }] },
+      { beat: 3.5, notes: [{ midi: 74 }] }, // no redundant pedal mark on D5
+      { beat: 8, pedal: true, notes: [{ midi: 42 }, { midi: 81 }] }
+    ];
+    expect(computePedalBarDurSec(openingGapSteps, 1, 4, bps64)).toBeCloseTo(4 / bps64, 5);
+
+    // Pickup / anacrusis alignment (e.g. Para Elisa in 3/8 with pickupBeats = 1):
+    // downbeats fall on beats 1, 4, 7 — NOT 0, 3, 6
+    const pickupSteps = [
+      { beat: 0, notes: [{ midi: 76 }] }, // pickup E5
+      { beat: 1, notes: [{ midi: 76 }] }, // bar 1
+      { beat: 3, notes: [{ midi: 45 }] }, // beat 3 of bar 1 (NOT a downbeat, must NOT cut pedal early!)
+      { beat: 4, notes: [{ midi: 45 }, { midi: 69 }] } // bar 2 downbeat (bass auto-pedals here!)
+    ];
+    expect(computePedalBarDurSec(pickupSteps, 1, 3, 2, 1)).toBeCloseTo(1.5, 5);
+    expect(computePedalBarDurSec(pickupSteps, 2, 3, 2, 1)).toBeCloseTo(0.5, 5);
   });
 });

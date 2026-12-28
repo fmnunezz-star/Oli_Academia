@@ -15,6 +15,7 @@ export interface StepExpression {
   velocity?: number; // 0.15..1.0 expressive dynamic (pp..ff) for Demo playback
   pedal?: boolean; // true = concert sustain pedal rings generously across the bar
   staccato?: boolean; // true = crisp, short, playful staccato articulation
+  hands?: Hand[]; // optional explicit per-note hand override (e.g. LH playing A3–G4 on grand staff)
 }
 
 export interface SongStep {
@@ -38,7 +39,9 @@ export interface Lesson {
   tip: string;
   bpm: number;
   timeSignature: [number, number];
+  pickupBeats?: number; // optional anacrusis / pickup length in beats (e.g. 1 for Para Elisa in 3/8)
   clef: ClefType;
+  keySignature?: 'G' | 'F' | 'A';
   difficulty: 'facil' | 'medio' | 'desafio';
   handFocus: 'right' | 'left' | 'both';
   keyRange: [number, number];
