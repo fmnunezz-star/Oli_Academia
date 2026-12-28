@@ -19,12 +19,14 @@ interface SettingToggleItem {
     | 'showNoteNames'
     | 'showFingerNumbers'
     | 'colorizeNotes'
+    | 'kassiaIceFire'
     | 'metronomeEnabled'
     | 'enableGuidePianoOnTouch'
     | 'enableFeedbackSounds';
   emoji: string;
   title: string;
   desc: string;
+  defaultValue?: boolean;
 }
 
 const SETTING_TOGGLES: SettingToggleItem[] = [
@@ -45,6 +47,13 @@ const SETTING_TOGGLES: SettingToggleItem[] = [
     emoji: '🌈',
     title: 'Colores arcoíris por nota',
     desc: 'Cada nota tiene un color alegre fácil de recordar'
+  },
+  {
+    key: 'kassiaIceFire',
+    emoji: '❄️',
+    title: 'Transición Fuego Gris Hielo (Kassia)',
+    desc: 'Llamas suaves gris hielo al bajar las teclas y caer las notas',
+    defaultValue: true
   },
   {
     key: 'metronomeEnabled',
@@ -278,7 +287,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
 
             {SETTING_TOGGLES.map((item) => {
-              const checked = settings[item.key];
+              const checked = settings[item.key] ?? item.defaultValue ?? false;
               return (
                 <button
                   key={item.key}

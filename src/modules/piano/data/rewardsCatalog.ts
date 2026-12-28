@@ -201,6 +201,14 @@ export const KEY_EFFECTS_CATALOG: KeyEffectDefinition[] = [
     previewColor: '#FBBF24'
   },
   {
+    id: 'ice-fire',
+    name: 'Fuego Gris Hielo',
+    emoji: '❄️',
+    description: 'Llamas suaves gris hielo estilo Kassia cuando bajan las teclas.',
+    price: 0,
+    previewColor: '#94A3B8'
+  },
+  {
     id: 'paws',
     name: 'Huellitas Pastel',
     emoji: '🐾',

@@ -53,7 +53,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   octaveLenient: false,
   enableFeedbackSounds: true,
   enableGuidePianoOnTouch: true,
-  metronomeEnabled: true
+  metronomeEnabled: true,
+  kassiaIceFire: true
 };
 
 export function getTodayIso(now: Date = new Date()): string {
@@ -91,7 +92,7 @@ export function createDefaultRewards(todayIso: string = getTodayIso()): RewardsS
     equippedCatId: 'lulu',
     unlockedAccessories: [],
     equippedAccessories: [],
-    unlockedEffects: ['sparkles'],
+    unlockedEffects: ['sparkles', 'ice-fire'],
     equippedEffectId: 'sparkles',
     unlockedThemes: ['noche-estrellas', 'oceano-zafiro'],
     equippedThemeId: 'noche-estrellas',
@@ -166,6 +167,7 @@ export function ensureRewards(
   const unlockedEffects: KeyEffectId[] = Array.from(
     new Set<KeyEffectId>([
       'sparkles',
+      'ice-fire',
       ...(Array.isArray(raw?.unlockedEffects) ? raw.unlockedEffects : [])
     ])
   ).filter((id) => Boolean(KEY_EFFECT_MAP[id]));
@@ -301,7 +303,11 @@ export function loadProfile(todayIso: string = getTodayIso()): UserProfile {
     const needsMicSettingsMigration = (micSettingsVersion ?? 0) < CURRENT_MIC_SETTINGS_VERSION;
     const rawSettings: UserSettings = {
       ...DEFAULT_SETTINGS,
-      ...(parsedProfile.settings ?? {})
+      ...(parsedProfile.settings ?? {}),
+      kassiaIceFire:
+        typeof parsedProfile.settings?.kassiaIceFire === 'boolean'
+          ? parsedProfile.settings.kassiaIceFire
+          : true
     };
     const migratedSettings: UserSettings = needsMicSettingsMigration
       ? {
@@ -343,12 +349,17 @@ export function loadProfile(todayIso: string = getTodayIso()): UserProfile {
         parsedProfile.rewards?.unlockedThemes?.some((id) => id in LEGACY_THEME_MIGRATION)
       );
 
+    const needsKassiaIceFireMigration =
+      typeof parsedProfile.settings?.kassiaIceFire !== 'boolean' ||
+      !parsedProfile.rewards?.unlockedEffects?.includes('ice-fire');
+
     // Persist one-time migrations cleanly
     if (
       !parsedProfile.rewards?.retroactiveBonusGranted ||
       !parsedProfile.rewards?.darkDefaultMigrated ||
       hasLegacyTheme ||
-      needsMicSettingsMigration
+      needsMicSettingsMigration ||
+      needsKassiaIceFireMigration
     ) {
       saveProfile(hydrated);
     }

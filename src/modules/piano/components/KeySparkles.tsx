@@ -31,7 +31,8 @@ const EFFECT_COLORS: Record<KeyEffectId, string[]> = {
   hearts: ['#ec4899', '#f472b6', '#a855f7', '#fb7185', '#e879f9'],
   bubbles: ['#7dd3fc', '#c4b5fd', '#f9a8d4', '#6ee7b7', '#bae6fd'],
   notes: ['#a855f7', '#ec4899', '#f59e0b', '#10b981', '#38bdf8'],
-  rainbow: ['#f43f5e', '#fb923c', '#facc15', '#34d399', '#a855f7']
+  rainbow: ['#f43f5e', '#fb923c', '#facc15', '#34d399', '#a855f7'],
+  'ice-fire': ['#f8fafc', '#bae6fd', '#cbd5e1', '#94a3b8', '#e0f2fe']
 };
 
 function renderParticleShape(effectId: KeyEffectId, index: number, color: string) {
@@ -70,6 +71,53 @@ function renderParticleShape(effectId: KeyEffectId, index: number, color: string
           <path d="M11 4v11.2a3.5 3.5 0 1 1-2-3.16V6.2l9-2.2v9.2a3.5 3.5 0 1 1-2-3.16V6.4L11 7.6z" />
         </svg>
       );
+    case 'ice-fire': {
+      const variant = index % 3;
+      const glowStyle: React.CSSProperties = {
+        filter: 'drop-shadow(0 0 4px rgba(186, 230, 253, 0.72))'
+      };
+      if (variant === 0) {
+        // Organic rising grey-ice flame tongue with glacial core
+        return (
+          <svg viewBox="0 0 24 24" className="w-4 h-5" style={glowStyle}>
+            <path
+              d="M12 2.2C10.5 6 7 8.4 7 13.4C7 17.5 9.3 20.5 12 21.5C15.1 20.4 17.2 17.3 17.2 13.5C17.2 10.6 15.8 8.3 14.3 6.7C14.1 8.4 13.3 9.4 12.6 9.8C13.4 7.3 13.1 4.5 12 2.2Z"
+              fill={color}
+              fillOpacity="0.92"
+            />
+            <path
+              d="M12 11.2C10.8 13.1 9.9 14.5 9.9 16.3C9.9 17.9 10.9 19.2 12 19.7C13.2 19.1 14.1 17.9 14.1 16.3C14.1 14.6 13.1 13.1 12 11.2Z"
+              fill="#ffffff"
+              fillOpacity="0.84"
+            />
+          </svg>
+        );
+      }
+      if (variant === 1) {
+        // Slender curled icy smoke-wisp with silver-white ember core
+        return (
+          <svg viewBox="0 0 24 24" className="w-4 h-5" style={glowStyle}>
+            <path
+              d="M13.2 2.5C10.4 5.8 8.2 8.9 8.4 13.6C8.5 17.1 10.3 19.8 12.6 21C15.1 19.4 16.4 16.7 16.1 13.3C15.8 10.4 13.7 8.6 13.9 5.6C13.9 4.4 13.6 3.4 13.2 2.5Z"
+              fill={color}
+              fillOpacity="0.88"
+            />
+            <ellipse cx="12.2" cy="15.6" rx="1.6" ry="2.8" fill="#f8fafc" fillOpacity="0.86" />
+          </svg>
+        );
+      }
+      // Glacial frost-ember spark
+      return (
+        <svg viewBox="0 0 24 24" className="w-4 h-4" style={glowStyle}>
+          <path
+            d="M12 3.2C13.1 8.2 14.2 10.2 18.8 12C14.2 13.8 13.1 15.8 12 20.8C10.9 15.8 9.8 13.8 5.2 12C9.8 10.2 10.9 8.2 12 3.2Z"
+            fill={color}
+            fillOpacity="0.92"
+          />
+          <circle cx="12" cy="12" r="2" fill="#ffffff" fillOpacity="0.9" />
+        </svg>
+      );
+    }
     case 'sparkles':
     default:
       return (

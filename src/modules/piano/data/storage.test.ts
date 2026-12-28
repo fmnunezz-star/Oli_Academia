@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ALL_LESSONS } from './curriculum';
-import { ECONOMY, THEMES } from './rewardsCatalog';
+import { ECONOMY, KEY_EFFECTS_CATALOG, KEY_EFFECT_MAP, THEMES } from './rewardsCatalog';
 import {
   canAffordAnyLockedItem,
   computeBadges,
@@ -55,6 +55,10 @@ describe('storage rewards & gamification system', () => {
     expect(rewards.unlockedThemes).toEqual(['noche-estrellas', 'oceano-zafiro']);
     expect(rewards.darkDefaultMigrated).toBe(true);
     expect(rewards.equippedEffectId).toBe('sparkles');
+    expect(rewards.unlockedEffects).toEqual(['sparkles', 'ice-fire']);
+    expect(profile.settings.kassiaIceFire).toBe(true);
+    expect(KEY_EFFECT_MAP['ice-fire']?.price).toBe(0);
+    expect(KEY_EFFECTS_CATALOG.some((eff) => eff.id === 'ice-fire')).toBe(true);
     expect(rewards.dailyGoal.date).toBe('2026-12-27');
     expect(canAffordAnyLockedItem(profile)).toBe(false);
     expect(THEMES).toHaveLength(5);
@@ -448,5 +452,53 @@ describe('storage rewards & gamification system', () => {
     const migratedSuave = loadProfile('2026-12-27');
     expect(migratedSuave.settings.sensitivity).toBe('suave');
     expect(migratedSuave.settings.noiseFloor).toBe(DEFAULT_NOISE_FLOOR);
+  });
+
+  it('defaults kassiaIceFire to true for new and legacy profiles, respects explicit false, and auto-unlocks ice-fire without changing equipped effect', () => {
+    // 1. Fresh profile defaults kassiaIceFire to true and unlocks ice-fire for free
+    const fresh = loadProfile('2026-12-27');
+    expect(fresh.settings.kassiaIceFire).toBe(true);
+    expect(fresh.rewards?.unlockedEffects).toContain('ice-fire');
+    expect(fresh.rewards?.equippedEffectId).toBe('sparkles');
+
+    // 2. Legacy profile predating kassiaIceFire and ice-fire auto-defaults & auto-unlocks
+    const { kassiaIceFire: _omitted, ...legacySettings } = DEFAULT_PROFILE.settings;
+    const legacySaved = {
+      ...DEFAULT_PROFILE,
+      micSettingsVersion: 2,
+      settings: legacySettings,
+      rewards: {
+        ...DEFAULT_PROFILE.rewards!,
+        unlockedEffects: ['sparkles', 'paws'],
+        equippedEffectId: 'paws'
+      }
+    };
+    localStorage.setItem('simply-olivia-profile-v1', JSON.stringify(legacySaved));
+
+    const migratedLegacy = loadProfile('2026-12-27');
+    expect(migratedLegacy.settings.kassiaIceFire).toBe(true);
+    expect(migratedLegacy.rewards?.unlockedEffects).toEqual(['sparkles', 'ice-fire', 'paws']);
+    // Must preserve the user's chosen equippedEffectId
+    expect(migratedLegacy.rewards?.equippedEffectId).toBe('paws');
+
+    // 3. Explicit kassiaIceFire: false is respected across save & reload
+    const disabledProfile: UserProfile = {
+      ...migratedLegacy,
+      settings: {
+        ...migratedLegacy.settings,
+        kassiaIceFire: false
+      }
+    };
+    saveProfile(disabledProfile);
+    const reloadedDisabled = loadProfile('2026-12-27');
+    expect(reloadedDisabled.settings.kassiaIceFire).toBe(false);
+    expect(reloadedDisabled.rewards?.equippedEffectId).toBe('paws');
+
+    // 4. Equipping the free ice-fire effect works immediately and persists
+    const equippedIceFire = equipRewardItem(reloadedDisabled, 'effect', 'ice-fire');
+    expect(equippedIceFire.rewards?.equippedEffectId).toBe('ice-fire');
+    const reloadedEquipped = loadProfile('2026-12-27');
+    expect(reloadedEquipped.rewards?.equippedEffectId).toBe('ice-fire');
+    expect(reloadedEquipped.settings.kassiaIceFire).toBe(false);
   });
 });

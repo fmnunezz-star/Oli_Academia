@@ -87,6 +87,8 @@ export interface UserSettings {
   enableFeedbackSounds: boolean;
   enableGuidePianoOnTouch: boolean;
   metronomeEnabled: boolean;
+  /** Enables the Kassia-style grey-ice fire ("fuego gris hielo") transition when keys go down or falling notes reach the keyboard (default: true). */
+  kassiaIceFire?: boolean;
 }
 
 export type CatId = 'lulu' | 'michi' | 'luna' | 'mochi' | 'nube' | 'chispita' | 'princesa';
@@ -100,7 +102,14 @@ export type AccessoryId =
   | 'crown'
   | 'fairy-wings';
 export type AccessorySlot = 'head' | 'face' | 'neck' | 'back';
-export type KeyEffectId = 'sparkles' | 'paws' | 'hearts' | 'bubbles' | 'notes' | 'rainbow';
+export type KeyEffectId =
+  | 'sparkles'
+  | 'paws'
+  | 'hearts'
+  | 'bubbles'
+  | 'notes'
+  | 'rainbow'
+  | 'ice-fire';
 export type ThemeId =
   | 'noche-estrellas'
   | 'oceano-zafiro'
