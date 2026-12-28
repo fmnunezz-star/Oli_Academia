@@ -16,7 +16,7 @@ import {
 import { DEFAULT_DRAWING_PROFILE } from './storage';
 import type { DrawingStep, PencilAction } from './types';
 
-describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 clases + Línea Princesas · 6 clases · 30 pasos c/u)', () => {
+describe('Oli Dibuja Style Lines curriculum (Línea Anime · 12 secciones / 68 clases + Línea Princesas · 6 clases · 30 pasos c/u)', () => {
   it('defines extensible style lines with Línea Anime active first, Línea Princesas active, and Línea Realismo coming soon', () => {
     expect(DRAWING_STYLE_LINES.map((l) => l.id)).toEqual(['anime', 'princesas', 'realismo']);
     expect(DRAWING_STYLE_LINES.find((l) => l.id === 'anime')?.status).toBe('active');
@@ -24,7 +24,7 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 c
     expect(DRAWING_STYLE_LINES.find((l) => l.id === 'realismo')?.status).toBe('coming-soon');
 
     const animeLevels = getLevelsForStyleLine('anime');
-    expect(animeLevels).toHaveLength(10);
+    expect(animeLevels).toHaveLength(12);
     expect(animeLevels.map((l) => l.category)).toEqual([
       'anime-caras',
       'anime-expresiones',
@@ -35,7 +35,9 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 c
       'anime-chibi',
       'anime-fantasia',
       'anime-objetos',
-      'anime-escenas'
+      'anime-escenas',
+      'anime-roblox',
+      'anime-maniquies'
     ]);
     expect(getLessonsForStyleLine('anime')).toHaveLength(68);
     expect(animeLevels.find((l) => l.code === 'A1')?.lessons).toHaveLength(13);
@@ -44,7 +46,7 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 c
     expect(animeLevels.find((l) => l.code === 'A4')?.lessons).toHaveLength(14);
     expect(animeLevels.find((l) => l.code === 'A5')?.lessons).toHaveLength(14);
     expect(getLessonsForStyleLine('princesas')).toHaveLength(6);
-    expect(DRAWING_LEVELS).toHaveLength(11);
+    expect(DRAWING_LEVELS).toHaveLength(13);
     expect(ALL_DRAWING_LESSONS).toHaveLength(74);
   });
 
@@ -237,7 +239,7 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 c
     }
   });
 
-  it('leaves zero Próximamente placeholders on A1..A5 and P1 and validates all 50 Próximamente ideas on A6..A10', () => {
+  it('leaves zero Próximamente placeholders on A1..A5 and P1 and validates all 70 Próximamente ideas on A6..A12', () => {
     const publicDir = path.resolve(process.cwd(), 'public');
     const animeLevels = getLevelsForStyleLine('anime');
     expect(animeLevels.map((l) => l.code)).toEqual([
@@ -250,7 +252,9 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 c
       'A7',
       'A8',
       'A9',
-      'A10'
+      'A10',
+      'A11',
+      'A12'
     ]);
 
     for (const completedCode of ['A1', 'A2', 'A3', 'A4', 'A5']) {
@@ -262,7 +266,7 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 c
       ).toBeUndefined();
     }
 
-    const upcomingSectionCodes = ['A6', 'A7', 'A8', 'A9', 'A10'];
+    const upcomingSectionCodes = ['A6', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12'];
     const seenCodes = new Set<string>();
     let totalVariants = 0;
 
@@ -279,7 +283,7 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 c
         expect(variant.title.trim().length, `Empty title for ${variant.code}`).toBeGreaterThan(0);
         expect(variant.emoji.trim().length, `Empty emoji for ${variant.code}`).toBeGreaterThan(0);
         expect(variant.coverImage).toMatch(
-          /^\.\/images\/dibujo\/anime\/variants\/a([6-9]|10)-([1-9]|10)\.webp$/
+          /^\.\/images\/dibujo\/anime\/variants\/a([6-9]|1[0-2])-([1-9]|10)\.webp$/
         );
 
         const absFile = path.join(publicDir, variant.coverImage.replace(/^\.\//, ''));
@@ -289,8 +293,8 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 c
       });
     }
 
-    expect(totalVariants).toBe(50);
-    expect(seenCodes.size).toBe(50);
+    expect(totalVariants).toBe(70);
+    expect(seenCodes.size).toBe(70);
 
     const princessLevel = DRAWING_LEVELS.find((l) => l.id === 'nivel-cuentos');
     expect(princessLevel).toBeDefined();

@@ -15,6 +15,8 @@ export type DrawingCategory =
   | 'anime-fantasia'
   | 'anime-objetos'
   | 'anime-escenas'
+  | 'anime-roblox'
+  | 'anime-maniquies'
   | 'princesas';
 
 export interface DrawingStyleLine {

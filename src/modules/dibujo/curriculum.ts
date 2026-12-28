@@ -18,6 +18,8 @@ import { A7_UPCOMING_VARIANTS } from './variants/a7Variants';
 import { A8_UPCOMING_VARIANTS } from './variants/a8Variants';
 import { A9_UPCOMING_VARIANTS } from './variants/a9Variants';
 import { A10_UPCOMING_VARIANTS } from './variants/a10Variants';
+import { A11_UPCOMING_VARIANTS } from './variants/a11Variants';
+import { A12_UPCOMING_VARIANTS } from './variants/a12Variants';
 
 /**
  * Líneas de estilo de Oli Dibuja.
@@ -30,7 +32,7 @@ export const DRAWING_STYLE_LINES: DrawingStyleLine[] = [
     codePrefix: 'A',
     title: 'Línea Anime',
     shortTitle: 'Anime',
-    subtitle: 'Caras, expresiones, pelos, poses, animales, ropa, chibis, fantasía, objetos y escenas anime',
+    subtitle: 'Caras, expresiones, pelos, poses, animales, ropa, chibis, fantasía, objetos, escenas, avatares y maniquíes Roblox',
     emoji: '🌸',
     status: 'active',
     gradient: 'from-pink-500/20 via-fuchsia-500/15 to-amber-300/20',
@@ -226,10 +228,42 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     upcomingVariants: A10_UPCOMING_VARIANTS
   },
   {
+    id: 'nivel-anime-roblox',
+    code: 'A11',
+    styleLine: 'anime',
+    number: 11,
+    title: 'Avatares Roblox',
+    subtitle: 'Avatares femeninos estilo Roblox: softies, punk, invierno, preppy, gamer, Y2K, hada y princesa galaxia',
+    emoji: '🎮',
+    category: 'anime-roblox',
+    gradient: 'from-sky-400/20 via-pink-400/15 to-violet-400/15',
+    accentBorder: 'border-sky-400/45',
+    badgeTitle: 'Creadora de Avatares',
+    badgeEmoji: '🎮',
+    lessons: [],
+    upcomingVariants: A11_UPCOMING_VARIANTS
+  },
+  {
+    id: 'nivel-anime-maniquies',
+    code: 'A12',
+    styleLine: 'anime',
+    number: 12,
+    title: 'Maniquíes Roblox',
+    subtitle: 'Formas base del cuerpo en 10 posturas diferentes con líneas guía para diseñar tus propios avatares',
+    emoji: '🧍‍♀️',
+    category: 'anime-maniquies',
+    gradient: 'from-slate-400/20 via-purple-400/15 to-pink-300/15',
+    accentBorder: 'border-violet-300/45',
+    badgeTitle: 'Maestra de Poses Roblox',
+    badgeEmoji: '🧍‍♀️',
+    lessons: [],
+    upcomingVariants: A12_UPCOMING_VARIANTS
+  },
+  {
     id: 'nivel-cuentos',
     code: 'P1',
     styleLine: 'princesas',
-    number: 11,
+    number: 13,
     title: 'Cuento de Princesas',
     subtitle: 'Dibujos de cuento en acuarela pastel paso a paso: princesas, gatitos reales, castillo, hada y unicornio',
     emoji: '👑',

@@ -74,7 +74,9 @@ const ANIME_SECTION_FILTERS: Array<{
   { id: 'anime-chibi', label: 'Chibis', emoji: '🧸', code: 'A7' },
   { id: 'anime-fantasia', label: 'Fantasía', emoji: '🧚', code: 'A8' },
   { id: 'anime-objetos', label: 'Objetos', emoji: '🧁', code: 'A9' },
-  { id: 'anime-escenas', label: 'Escenas', emoji: '🌸', code: 'A10' }
+  { id: 'anime-escenas', label: 'Escenas', emoji: '🌸', code: 'A10' },
+  { id: 'anime-roblox', label: 'Roblox', emoji: '🎮', code: 'A11' },
+  { id: 'anime-maniquies', label: 'Maniquíes', emoji: '🧍‍♀️', code: 'A12' }
 ];
 
 export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partial<ModuleProps> = {}) {
