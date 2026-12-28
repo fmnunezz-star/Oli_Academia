@@ -78,14 +78,14 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
       'roblox-escenas'
     ]);
 
-    expect(getLessonsForStyleLine('roblox')).toHaveLength(29);
+    expect(getLessonsForStyleLine('roblox')).toHaveLength(99);
     expect(robloxLevels.find((l) => l.code === 'B1')?.lessons).toHaveLength(10);
     expect(robloxLevels.find((l) => l.code === 'B2')?.lessons).toHaveLength(10);
     expect(robloxLevels.find((l) => l.code === 'B3')?.lessons).toHaveLength(9);
     for (const code of ['B4', 'B5', 'B6', 'B7', 'B8', 'B9', 'B10']) {
       const level = robloxLevels.find((l) => l.code === code);
-      expect(level?.lessons, `Expected empty lessons on ${code}`).toHaveLength(0);
-      expect(level?.upcomingVariants ?? [], `Expected no upcomingVariants on ${code}`).toHaveLength(0);
+      expect(level?.lessons, `Expected 10 lessons on ${code}`).toHaveLength(10);
+      expect(level?.upcomingVariants, `Expected no upcomingVariants on ${code}`).toBeUndefined();
     }
 
     expect(getLessonsForStyleLine('princesas')).toHaveLength(6);
@@ -116,10 +116,10 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
       'princesas-escenas'
     ]);
     expect(DRAWING_LEVELS).toHaveLength(40);
-    expect(ALL_DRAWING_LESSONS).toHaveLength(103);
+    expect(ALL_DRAWING_LESSONS).toHaveLength(173);
   });
 
-  it('has unique lesson IDs, 30 illustrated steps per lesson, valid 4-phase progression, and all 3090 WebP assets non-empty on disk', () => {
+  it('has unique lesson IDs, 30 illustrated steps per lesson, valid 4-phase progression, and all 5190 WebP assets non-empty on disk', () => {
     const ids = ALL_DRAWING_LESSONS.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
 
@@ -227,7 +227,7 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
     }
 
     expect(getDrawingLessonById('anime-rostro-frontal')?.phaseVideos).toHaveLength(4);
-    expect(verifiedAssets).toBe(3090);
+    expect(verifiedAssets).toBe(5190);
   });
 
   it('resolves next and following lessons scoped to each style line starting with Línea Anime', () => {
@@ -329,7 +329,28 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
     expect(getFollowingLesson('roblox-princesa-galaxia-corona')?.id).toBe(
       'roblox-cara-sonrisa-brillante'
     );
-    expect(getFollowingLesson('roblox-cara-gatito')).toBeNull();
+    expect(getFollowingLesson('roblox-cara-gatito')?.id).toBe(
+      'roblox-peinado-coletas-gemelas-altas'
+    );
+    expect(getFollowingLesson('roblox-peinado-flequillo-cortina-suave')?.id).toBe(
+      'roblox-outfit-buzo-oversize-pastel'
+    );
+    expect(getFollowingLesson('roblox-outfit-conjunto-deportivo-retro')?.id).toBe(
+      'roblox-accesorio-orejas-conejo-lazos'
+    );
+    expect(getFollowingLesson('roblox-accesorio-bolso-nube-arcoiris')?.id).toBe(
+      'roblox-chico-skater-gorra-tabla'
+    );
+    expect(getFollowingLesson('roblox-chico-explorador-mochila-brujula')?.id).toBe(
+      'roblox-mascota-shiba-sonriente-panuelo'
+    );
+    expect(getFollowingLesson('roblox-mascota-zorrito-nieve-bufanda')?.id).toBe(
+      'roblox-duo-amigas-signo-paz'
+    );
+    expect(getFollowingLesson('roblox-duo-picnic-helados-amigas')?.id).toBe(
+      'roblox-escena-casita-pastel-jardin'
+    );
+    expect(getFollowingLesson('roblox-escena-islas-flotantes-puentes')).toBeNull();
 
     const expectedRobloxCodes: Array<[string, string]> = [
       ['roblox-maniqui-de-pie-frontal-clasica', 'B1a'],
@@ -360,14 +381,84 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
       ['roblox-cara-sorpresa-comica', 'B3f'],
       ['roblox-cara-dormilona-suave', 'B3g'],
       ['roblox-cara-lentes-redondos', 'B3h'],
-      ['roblox-cara-gatito', 'B3i']
+      ['roblox-cara-gatito', 'B3i'],
+      ['roblox-peinado-coletas-gemelas-altas', 'B4a'],
+      ['roblox-peinado-ondas-sirena-largas', 'B4b'],
+      ['roblox-peinado-bob-corto-con-vincha', 'B4c'],
+      ['roblox-peinado-rodetes-altos-espaciales', 'B4d'],
+      ['roblox-peinado-trenzas-dobles-lazos', 'B4e'],
+      ['roblox-peinado-pelo-bicolor-rosa-negro', 'B4f'],
+      ['roblox-peinado-cola-de-caballo-larga', 'B4g'],
+      ['roblox-peinado-rulos-esponjosos-pastel', 'B4h'],
+      ['roblox-peinado-medio-recogido-mono', 'B4i'],
+      ['roblox-peinado-flequillo-cortina-suave', 'B4j'],
+      ['roblox-outfit-buzo-oversize-pastel', 'B5a'],
+      ['roblox-outfit-uniforme-escolar-tablas', 'B5b'],
+      ['roblox-outfit-vestido-coquette-lazos', 'B5c'],
+      ['roblox-outfit-conjunto-y2k-mariposas', 'B5d'],
+      ['roblox-outfit-kimono-pastel-flores', 'B5e'],
+      ['roblox-outfit-pijama-osito-celeste', 'B5f'],
+      ['roblox-outfit-jardinera-denim-dulce', 'B5g'],
+      ['roblox-outfit-tapado-invierno-bufanda', 'B5h'],
+      ['roblox-outfit-vestido-ballet-tutu', 'B5i'],
+      ['roblox-outfit-conjunto-deportivo-retro', 'B5j'],
+      ['roblox-accesorio-orejas-conejo-lazos', 'B6a'],
+      ['roblox-accesorio-auriculares-gatito-pastel', 'B6b'],
+      ['roblox-accesorio-boina-francesa-corazon', 'B6c'],
+      ['roblox-accesorio-mochila-osito-peluche', 'B6d'],
+      ['roblox-accesorio-cartera-estrella-brillos', 'B6e'],
+      ['roblox-accesorio-alas-hada-mariposa', 'B6f'],
+      ['roblox-accesorio-gorro-rana-tierno', 'B6g'],
+      ['roblox-accesorio-corona-cristal-lunas', 'B6h'],
+      ['roblox-accesorio-anteojos-corazon-y2k', 'B6i'],
+      ['roblox-accesorio-bolso-nube-arcoiris', 'B6j'],
+      ['roblox-chico-skater-gorra-tabla', 'B7a'],
+      ['roblox-chico-gamer-hoodie-auriculares', 'B7b'],
+      ['roblox-chico-soft-boy-cardigan', 'B7c'],
+      ['roblox-chico-ninja-kawaii-bandana', 'B7d'],
+      ['roblox-chico-astronauta-espacial-pastel', 'B7e'],
+      ['roblox-chico-invierno-gorro-bufanda', 'B7f'],
+      ['roblox-chico-y2k-campera-denim', 'B7g'],
+      ['roblox-chico-principe-estelar-capa', 'B7h'],
+      ['roblox-chico-gatito-streetwear-buzo', 'B7i'],
+      ['roblox-chico-explorador-mochila-brujula', 'B7j'],
+      ['roblox-mascota-shiba-sonriente-panuelo', 'B8a'],
+      ['roblox-mascota-gatito-calico-cascabel', 'B8b'],
+      ['roblox-mascota-conejito-nube-orejudo', 'B8c'],
+      ['roblox-mascota-unicornio-bebe-arcoiris', 'B8d'],
+      ['roblox-mascota-dragon-pastel-alitas', 'B8e'],
+      ['roblox-mascota-panda-rojo-tierno', 'B8f'],
+      ['roblox-mascota-axolotl-rosado-branquias', 'B8g'],
+      ['roblox-mascota-corgi-corazon-pastel', 'B8h'],
+      ['roblox-mascota-pinguino-gorrito-azul', 'B8i'],
+      ['roblox-mascota-zorrito-nieve-bufanda', 'B8j'],
+      ['roblox-duo-amigas-signo-paz', 'B9a'],
+      ['roblox-duo-abrazo-mejores-amigas', 'B9b'],
+      ['roblox-duo-compartiendo-paraguas-pastel', 'B9c'],
+      ['roblox-duo-patinando-juntas-estrellas', 'B9d'],
+      ['roblox-duo-tarde-lectura-cojines', 'B9e'],
+      ['roblox-duo-salto-doble-alegre', 'B9f'],
+      ['roblox-duo-paseo-con-mascotas', 'B9g'],
+      ['roblox-duo-selfie-corazon-manos', 'B9h'],
+      ['roblox-duo-pijamada-almohadas-nubes', 'B9i'],
+      ['roblox-duo-picnic-helados-amigas', 'B9j'],
+      ['roblox-escena-casita-pastel-jardin', 'B10a'],
+      ['roblox-escena-obby-colores-nubes', 'B10b'],
+      ['roblox-escena-cuarto-gamer-pastel', 'B10c'],
+      ['roblox-escena-cafe-gatitos-dulce', 'B10d'],
+      ['roblox-escena-playa-soleada-palmeras', 'B10e'],
+      ['roblox-escena-escuela-magica-estrellas', 'B10f'],
+      ['roblox-escena-feria-rueda-gigante', 'B10g'],
+      ['roblox-escena-heladeria-camion-pastel', 'B10h'],
+      ['roblox-escena-parque-cerezo-puente', 'B10i'],
+      ['roblox-escena-islas-flotantes-puentes', 'B10j']
     ];
     for (const [id, code] of expectedRobloxCodes) {
       expect(getDrawingLessonById(id)?.code, `Code mismatch for ${id}`).toBe(code);
     }
   });
 
-  it('leaves zero Próximamente placeholders on A1..A5 and B1..B3, validates A6..A10 (50 ideas), P1 (9 ideas) + P2..P10, and B4..B10 empty', () => {
+  it('leaves zero Próximamente placeholders on A1..A5 and B1..B10, validates A6..A10 (50 ideas) and P1 (9 ideas) + P2..P10', () => {
     const publicDir = path.resolve(process.cwd(), 'public');
     const animeLevels = getLevelsForStyleLine('anime');
     expect(animeLevels.map((l) => l.code)).toEqual([
@@ -422,19 +513,13 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
     expect(totalAnimeVariants).toBe(50);
 
     const robloxLevels = getLevelsForStyleLine('roblox');
-    for (const completedCode of ['B1', 'B2', 'B3']) {
+    for (const completedCode of ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B9', 'B10']) {
       const level = robloxLevels.find((l) => l.code === completedCode);
       expect(level, `Missing level ${completedCode}`).toBeDefined();
       expect(
         level?.upcomingVariants,
         `Expected no upcomingVariants on ${completedCode}`
       ).toBeUndefined();
-    }
-    for (const code of ['B4', 'B5', 'B6', 'B7', 'B8', 'B9', 'B10']) {
-      const level = robloxLevels.find((l) => l.code === code);
-      expect(level, `Missing level ${code}`).toBeDefined();
-      expect(level!.lessons).toHaveLength(0);
-      expect(level!.upcomingVariants ?? []).toHaveLength(0);
     }
     expect(seenCodes.size).toBe(50);
 

@@ -14,9 +14,16 @@ import {
 } from './lessons/animeLine';
 import { PRINCESS_STORYBOOK_LESSONS } from './lessons/princessStorybook';
 import {
+  ROBLOX_ACCESSORY_LESSONS,
   ROBLOX_AVATAR_LESSONS,
+  ROBLOX_BOY_LESSONS,
+  ROBLOX_DUO_LESSONS,
   ROBLOX_FACE_LESSONS,
-  ROBLOX_MANNEQUIN_LESSONS
+  ROBLOX_HAIR_LESSONS,
+  ROBLOX_MANNEQUIN_LESSONS,
+  ROBLOX_OUTFIT_LESSONS,
+  ROBLOX_PET_LESSONS,
+  ROBLOX_SCENE_LESSONS
 } from './lessons/robloxLine';
 import { A6_UPCOMING_VARIANTS } from './variants/a6Variants';
 import { A7_UPCOMING_VARIANTS } from './variants/a7Variants';
@@ -467,7 +474,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-violet-400/45',
     badgeTitle: 'Estilista Roblox',
     badgeEmoji: '💇‍♀️',
-    lessons: []
+    coverImage: './images/dibujo/roblox/peinado-coletas-gemelas-altas-paso-30.webp',
+    lessons: ROBLOX_HAIR_LESSONS
   },
   {
     id: 'nivel-roblox-ropa',
@@ -482,7 +490,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-rose-400/45',
     badgeTitle: 'Diseñadora Roblox',
     badgeEmoji: '👗',
-    lessons: []
+    coverImage: './images/dibujo/roblox/outfit-buzo-oversize-pastel-paso-30.webp',
+    lessons: ROBLOX_OUTFIT_LESSONS
   },
   {
     id: 'nivel-roblox-accesorios',
@@ -497,7 +506,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-cyan-400/45',
     badgeTitle: 'Coleccionista UGC',
     badgeEmoji: '🧢',
-    lessons: []
+    coverImage: './images/dibujo/roblox/accesorio-orejas-conejo-lazos-paso-30.webp',
+    lessons: ROBLOX_ACCESSORY_LESSONS
   },
   {
     id: 'nivel-roblox-chicos',
@@ -512,7 +522,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-blue-400/45',
     badgeTitle: 'Creadora de Personajes',
     badgeEmoji: '👦',
-    lessons: []
+    coverImage: './images/dibujo/roblox/chico-skater-gorra-tabla-paso-30.webp',
+    lessons: ROBLOX_BOY_LESSONS
   },
   {
     id: 'nivel-roblox-mascotas',
@@ -527,7 +538,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-emerald-400/45',
     badgeTitle: 'Amiga de Mascotas',
     badgeEmoji: '🐾',
-    lessons: []
+    coverImage: './images/dibujo/roblox/mascota-shiba-sonriente-panuelo-paso-30.webp',
+    lessons: ROBLOX_PET_LESSONS
   },
   {
     id: 'nivel-roblox-duos',
@@ -542,7 +554,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-fuchsia-400/45',
     badgeTitle: 'Dúo Dinámico',
     badgeEmoji: '👯‍♀️',
-    lessons: []
+    coverImage: './images/dibujo/roblox/duo-amigas-signo-paz-paso-30.webp',
+    lessons: ROBLOX_DUO_LESSONS
   },
   {
     id: 'nivel-roblox-escenas',
@@ -557,7 +570,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-teal-400/45',
     badgeTitle: 'Arquitecta de Mundos',
     badgeEmoji: '🏡',
-    lessons: []
+    coverImage: './images/dibujo/roblox/escena-casita-pastel-jardin-paso-30.webp',
+    lessons: ROBLOX_SCENE_LESSONS
   },
   {
     id: 'nivel-realismo-base',
