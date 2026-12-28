@@ -237,7 +237,7 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 c
     }
   });
 
-  it('leaves zero Próximamente placeholders on A1..A5 and P1 and validates the 18 initial Próximamente ideas on A6..A10', () => {
+  it('leaves zero Próximamente placeholders on A1..A5 and P1 and validates all 50 Próximamente ideas on A6..A10', () => {
     const publicDir = path.resolve(process.cwd(), 'public');
     const animeLevels = getLevelsForStyleLine('anime');
     expect(animeLevels.map((l) => l.code)).toEqual([
@@ -262,19 +262,13 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 c
       ).toBeUndefined();
     }
 
-    const expectedCodesByLevel: Record<string, string[]> = {
-      A6: ['A6-1', 'A6-2', 'A6-3', 'A6-4', 'A6-5'],
-      A7: ['A7-1', 'A7-2', 'A7-5'],
-      A8: ['A8-1', 'A8-2', 'A8-3', 'A8-4', 'A8-5'],
-      A9: ['A9-1', 'A9-2', 'A9-4', 'A9-5'],
-      A10: ['A10-1']
-    };
-
+    const upcomingSectionCodes = ['A6', 'A7', 'A8', 'A9', 'A10'];
     const seenCodes = new Set<string>();
     let totalVariants = 0;
 
-    for (const [levelCode, expectedCodes] of Object.entries(expectedCodesByLevel)) {
+    for (const levelCode of upcomingSectionCodes) {
       const level = animeLevels.find((l) => l.code === levelCode);
+      const expectedCodes = Array.from({ length: 10 }, (_, idx) => `${levelCode}-${idx + 1}`);
       expect(level?.upcomingVariants, `Missing upcomingVariants on ${levelCode}`).toBeDefined();
       expect(level!.upcomingVariants!.map((v) => v.code)).toEqual(expectedCodes);
 
@@ -295,8 +289,8 @@ describe('Oli Dibuja Style Lines curriculum (Línea Anime · 10 secciones / 68 c
       });
     }
 
-    expect(totalVariants).toBe(18);
-    expect(seenCodes.size).toBe(18);
+    expect(totalVariants).toBe(50);
+    expect(seenCodes.size).toBe(50);
 
     const princessLevel = DRAWING_LEVELS.find((l) => l.id === 'nivel-cuentos');
     expect(princessLevel).toBeDefined();
