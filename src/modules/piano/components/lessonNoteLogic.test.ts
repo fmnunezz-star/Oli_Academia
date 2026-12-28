@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MIC_CHORD_WINDOW_MS,
+  MIC_CHORD_WINDOW_RHYTHM_MS,
   OCTAVE_LENIENT_GHOST_GUARD_MS,
+  PARTIAL_CHORD_WRONG_GRACE_MS,
   POST_ADVANCE_WRONG_GRACE_MS,
   SUSTAINED_RELEASE_GRACE_MS,
   TriggeredNotePacket,
@@ -14,11 +17,16 @@ import {
   groupTriggerEvents,
   isWithinRhythmHitWindow,
   matchChordNotes,
+  pickCoachingTargetMidi,
   recordSustainedHits,
   reconcileSustainedHits,
   retainChordHits,
   shouldSuppressWrongMicTrigger
 } from './lessonNoteLogic';
+import {
+  advanceMicCalibrationChecks,
+  shouldShowAlignMiddleC
+} from './MicCalibrationModal';
 
 describe('lessonNoteLogic: trigger queue & React 18 batching safety', () => {
   it('recovers and groups simultaneous MIDI chord triggers into one atomic batch without dropping notes', () => {
@@ -126,13 +134,196 @@ describe('lessonNoteLogic: microphone chords and step boundaries', () => {
     const chord = { ...firstStrike, targetMidis: [60, 64, 67] };
     const first = matchChordNotes(chord);
     const second = matchChordNotes({
-      ...chord, previous: first.hits, playedMidis: [64], activeMidis: [64], capturedAtMs: 1140
+      ...chord,
+      previous: first.hits,
+      playedMidis: [64],
+      activeMidis: [64],
+      capturedAtMs: 1000 + Math.round(MIC_CHORD_WINDOW_MS * 0.6)
     });
     const third = matchChordNotes({
-      ...chord, previous: second.hits, playedMidis: [67], activeMidis: [67], capturedAtMs: 1280
+      ...chord,
+      previous: second.hits,
+      playedMidis: [67],
+      activeMidis: [67],
+      capturedAtMs: 1000 + MIC_CHORD_WINDOW_MS + 90
     });
     expect(third.complete).toBe(false);
     expect(third.hits.map((hit) => hit.playedMidi)).toEqual([64, 67]);
+  });
+
+  it('survives staggered 2-hand strikes and 3-note triads up to 550ms in Wait Mode without ping-pong dropping Key 1', () => {
+    expect(MIC_CHORD_WINDOW_MS).toBeGreaterThanOrEqual(500);
+    expect(MIC_CHORD_WINDOW_RHYTHM_MS).toBeLessThan(MIC_CHORD_WINDOW_MS);
+
+    // 2-hand bass + melody landing 420ms apart even when Key 2 hammer masks bass Key 1 for a frame
+    const bassHit = matchChordNotes({
+      ...firstStrike,
+      targetMidis: [48, 64],
+      playedMidis: [48],
+      activeMidis: [48],
+      capturedAtMs: 2000
+    });
+    expect(bassHit.complete).toBe(false);
+
+    const trebleHit = matchChordNotes({
+      ...firstStrike,
+      targetMidis: [48, 64],
+      previous: bassHit.hits,
+      playedMidis: [64],
+      activeMidis: [64], // bass momentarily masked on attack frame
+      capturedAtMs: 2420
+    });
+    expect(trebleHit.complete).toBe(true);
+    expect(trebleHit.hits.map((h) => h.targetMidi).sort((a, b) => a - b)).toEqual([48, 64]);
+
+    // 3-note triad rolled across 380ms (0ms -> 190ms -> 380ms) completes cleanly
+    const c = matchChordNotes({ ...firstStrike, targetMidis: [60, 64, 67], playedMidis: [60], activeMidis: [60], capturedAtMs: 3000 });
+    const e = matchChordNotes({ ...firstStrike, targetMidis: [60, 64, 67], previous: c.hits, playedMidis: [64], activeMidis: [64], capturedAtMs: 3190 });
+    const g = matchChordNotes({ ...firstStrike, targetMidis: [60, 64, 67], previous: e.hits, playedMidis: [67], activeMidis: [67], capturedAtMs: 3380 });
+    expect(g.complete).toBe(true);
+
+    // Sustained-with-grace activeMidis preserves Key 1 even past 550ms when Key 1 was held until 20ms before Key 2
+    let sustained = recordSustainedHits([], [{ playedMidi: 48, targetMidi: 48 }], [48], 4000);
+    sustained = reconcileSustainedHits(sustained, [48], 4680);
+    sustained = reconcileSustainedHits(sustained, [], 4700); // 1-frame masking dip during Key 2 attack
+    const visibleSustained = getVisibleSustainedMidis(sustained, 4700);
+    const lateSecond = matchChordNotes({
+      ...firstStrike,
+      targetMidis: [48, 64],
+      previous: [{ targetMidi: 48, playedMidi: 48, micAtMs: 4000 }],
+      playedMidis: [64],
+      activeMidis: Array.from(new Set([64, ...visibleSustained])),
+      capturedAtMs: 4700
+    });
+    expect(lateSecond.complete).toBe(true);
+  });
+
+  it('completes consecutive chord steps sharing an anchor key once fresh targets fire, while blocking held-repeat auto-advances', () => {
+    // Danse Macabre pattern: Step N-1 = [41, 68] -> Step N = [41, 72] (shared bass F2=41, fresh C5=72)
+    const sharedAdvance = matchChordNotes({
+      ...firstStrike,
+      targetMidis: [41, 72],
+      playedMidis: [72],
+      previous: [],
+      activeMidis: [41, 72],
+      previousStepMidis: [41, 68],
+      heldAnchorMidis: [41],
+      capturedAtMs: 2000
+    });
+    expect(sharedAdvance.complete).toBe(true);
+    expect(sharedAdvance.hits.map((h) => h.targetMidi).sort((a, b) => a - b)).toEqual([41, 72]);
+
+    // If bass anchor 41 was already released (not in heldAnchorMidis), fresh 72 alone must NOT complete
+    const releasedAnchor = matchChordNotes({
+      ...firstStrike,
+      targetMidis: [41, 72],
+      playedMidis: [72],
+      previous: [],
+      activeMidis: [72],
+      previousStepMidis: [41, 68],
+      heldAnchorMidis: [],
+      capturedAtMs: 2000
+    });
+    expect(releasedAnchor.complete).toBe(false);
+
+    // 3-note chord change [60, 64, 67] -> [60, 65, 69]: requires BOTH fresh 65 and 69 before using held 60
+    const halfTriad = matchChordNotes({
+      ...firstStrike,
+      targetMidis: [60, 65, 69],
+      playedMidis: [65],
+      previous: [],
+      activeMidis: [60, 65],
+      previousStepMidis: [60, 64, 67],
+      heldAnchorMidis: [60],
+      capturedAtMs: 3000
+    });
+    expect(halfTriad.complete).toBe(false);
+    expect(halfTriad.hits.map((h) => h.targetMidi)).toEqual([65]);
+
+    const fullTriad = matchChordNotes({
+      ...firstStrike,
+      targetMidis: [60, 65, 69],
+      playedMidis: [69],
+      previous: halfTriad.hits,
+      activeMidis: [60, 65, 69],
+      previousStepMidis: [60, 64, 67],
+      heldAnchorMidis: [60],
+      capturedAtMs: 3120
+    });
+    expect(fullTriad.complete).toBe(true);
+    expect(fullTriad.hits.map((h) => h.targetMidi).sort((a, b) => a - b)).toEqual([60, 65, 69]);
+
+    // CRITICAL HELD-REPEAT GUARD: Identical chord [38, 62] -> [38, 62] has NO freshOnlyTargets,
+    // so holding [38, 62] or re-triggering only 62 must NEVER complete without fresh strikes on BOTH keys!
+    const identicalRepeat = matchChordNotes({
+      ...firstStrike,
+      targetMidis: [38, 62],
+      playedMidis: [62],
+      previous: [],
+      activeMidis: [38, 62],
+      previousStepMidis: [38, 62],
+      heldAnchorMidis: [38, 62],
+      capturedAtMs: 4000
+    });
+    expect(identicalRepeat.complete).toBe(false);
+    expect(identicalRepeat.hits.map((h) => h.targetMidi)).toEqual([62]);
+
+    // CRITICAL INPUT-SOURCE GUARD: Touch, keyboard, and USB MIDI must NEVER use shared-anchor
+    // completion — tapping [48, 64] on Step 1 then only 67 on Step 2 [48, 67] must still require 48!
+    for (const nonMicSource of ['touch', 'keyboard', 'midi'] as const) {
+      const nonMic = matchChordNotes({
+        ...firstStrike,
+        source: nonMicSource,
+        targetMidis: [48, 67],
+        playedMidis: [67],
+        previous: [],
+        activeMidis: [],
+        previousStepMidis: [48, 64],
+        heldAnchorMidis: [48],
+        capturedAtMs: 2100
+      });
+      expect(nonMic.complete).toBe(false);
+      expect(nonMic.hits.map((h) => h.targetMidi)).toEqual([67]);
+    }
+  });
+
+  it('offers "Alinear como Do4" on -5..-12 st transposed keyboards before Do4 passes without checking off Bass early', () => {
+    const initial = { testedMiddleC: false, testedPair: false, testedBass: false };
+
+    // Keyboard transposed -12 st: pressing physical Do4 plays C3(48) during Step 1
+    const afterShiftedC4 = advanceMicCalibrationChecks(initial, [48], false);
+    expect(afterShiftedC4).toEqual({ testedMiddleC: false, testedPair: false, testedBass: false });
+    expect(shouldShowAlignMiddleC(afterShiftedC4, { midi: 48, activeMidis: [48] })).toBe(true);
+
+    // Same for -5 st (G3 = 55)
+    const afterShiftedG3 = advanceMicCalibrationChecks(initial, [55], false);
+    expect(afterShiftedG3.testedBass).toBe(false);
+    expect(shouldShowAlignMiddleC(afterShiftedG3, { midi: 55, activeMidis: [55] })).toBe(true);
+
+    // Once Do4 passes, Do4+Mi4 (even with transient 3rd overtone C5=72) and then Bass Do3(48) complete cleanly
+    const afterDo4 = advanceMicCalibrationChecks(initial, [60], false);
+    expect(afterDo4.testedMiddleC).toBe(true);
+    expect(shouldShowAlignMiddleC(afterDo4, { midi: 48, activeMidis: [48] })).toBe(false);
+
+    const afterPair = advanceMicCalibrationChecks(afterDo4, [60, 64, 72], false);
+    expect(afterPair.testedPair).toBe(true);
+    expect(afterPair.testedBass).toBe(false);
+
+    const afterBass = advanceMicCalibrationChecks(afterPair, [48], false);
+    expect(afterBass).toEqual({ testedMiddleC: true, testedPair: true, testedBass: true });
+  });
+
+  it('picks remaining unsatisfied chord target for directional coaching instead of already-hit bass note', () => {
+    // Already hit Do3(48) on [48, 64], played wrong Fa4(65) -> must coach Mi4(64), NOT Do3(48)!
+    expect(
+      pickCoachingTargetMidi(65, [48, 64], [{ targetMidi: 48, playedMidi: 48, micAtMs: 1000 }])
+    ).toBe(64);
+    // Single note target still returns the single target
+    expect(pickCoachingTargetMidi(65, [60], [])).toBe(60);
+    // Multiple remaining targets picks nearest unsatisfied target
+    expect(
+      pickCoachingTargetMidi(66, [48, 64, 67], [{ targetMidi: 48, playedMidi: 48, micAtMs: 1000 }])
+    ).toBe(67);
   });
 
   it('requires two distinct microphone pitches for an octave even with octave tolerance enabled', () => {
@@ -408,6 +599,56 @@ describe('lessonNoteLogic: octaveLenient held-key harmonic ghost guard vs genuin
       })
     ).toEqual([67]);
   });
+
+  it('never blocks Key 2 of an octave, 2-octave, twelfth, or 17th chord after a partial hit under octaveLenient', () => {
+    // Case B regression: Danse Macabre [38, 62] (D2+D4); bass D2 heard/played as D3(50) first -> D4(62) is +12!
+    const partialD3 = [{ targetMidi: 38, playedMidi: 50, micAtMs: 1000 }];
+    const sustainedD3 = recordSustainedHits([], [{ playedMidi: 50, targetMidi: 38 }], [50], 1000);
+    expect(
+      filterOctaveLenientHarmonicGhosts({
+        playedMidis: [62],
+        targetMidis: [38, 62],
+        sustainedEntries: sustainedD3,
+        activeMidis: [50, 62],
+        octaveLenient: true,
+        source: 'mic',
+        nowMs: 1080,
+        partialHits: partialD3
+      })
+    ).toEqual([62]);
+
+    // Case A regression: Target [48, 60] (C3+C4); player plays shifted octave [60, 72] staggered -> 72 (+12) must pass!
+    const partialC4 = [{ targetMidi: 60, playedMidi: 60, micAtMs: 2000 }];
+    const sustainedC4 = recordSustainedHits([], [{ playedMidi: 60, targetMidi: 60 }], [60], 2000);
+    expect(
+      filterOctaveLenientHarmonicGhosts({
+        playedMidis: [72],
+        targetMidis: [48, 60],
+        sustainedEntries: sustainedC4,
+        activeMidis: [60, 72],
+        octaveLenient: true,
+        source: 'mic',
+        nowMs: 2090,
+        partialHits: partialC4
+      })
+    ).toEqual([72]);
+
+    // Twelfth & 17th chords: [48, 67] (transposed bass 36 -> +19/+31) and [48, 64] (transposed bass 36 -> +28)
+    const partialC2 = [{ targetMidi: 48, playedMidi: 36, micAtMs: 3000 }];
+    const sustainedC2 = recordSustainedHits([], [{ playedMidi: 36, targetMidi: 48 }], [36], 3000);
+    expect(
+      filterOctaveLenientHarmonicGhosts({
+        playedMidis: [64],
+        targetMidis: [48, 64],
+        sustainedEntries: sustainedC2,
+        activeMidis: [36, 64],
+        octaveLenient: true,
+        source: 'mic',
+        nowMs: 3110,
+        partialHits: partialC2
+      })
+    ).toEqual([64]);
+  });
 });
 
 describe('lessonNoteLogic: wrong-branch sustained suppression & rhythm beat window', () => {
@@ -469,6 +710,33 @@ describe('lessonNoteLogic: wrong-branch sustained suppression & rhythm beat wind
         lastStepAdvanceMs: 1000,
         nowMs: 1050,
         source: 'touch'
+      })
+    ).toBe(false);
+
+    // Brief mid-chord transient interference right after a valid partial mic hit is suppressed
+    const partial = [{ targetMidi: 48, playedMidi: 48, micAtMs: 2000 }];
+    expect(
+      shouldSuppressWrongMicTrigger({
+        playedMidis: [55],
+        sustainedEntries: [],
+        activeMidis: [48, 55],
+        lastStepAdvanceMs: 1000,
+        nowMs: 2000 + PARTIAL_CHORD_WRONG_GRACE_MS - 40,
+        source: 'mic',
+        partialHits: partial
+      })
+    ).toBe(true);
+
+    // After partial grace expires, a genuinely wrong second key IS coached
+    expect(
+      shouldSuppressWrongMicTrigger({
+        playedMidis: [65],
+        sustainedEntries: [],
+        activeMidis: [48, 65],
+        lastStepAdvanceMs: 1000,
+        nowMs: 2000 + PARTIAL_CHORD_WRONG_GRACE_MS + 40,
+        source: 'mic',
+        partialHits: partial
       })
     ).toBe(false);
   });

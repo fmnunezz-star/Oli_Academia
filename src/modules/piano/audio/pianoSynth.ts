@@ -106,6 +106,34 @@ export function computePianoPan(midi: number): number {
   return Math.max(-0.36, Math.min(0.36, normalized * 0.34));
 }
 
+export const METRONOME_ACCENT_FREQ_HZ = 4400;
+export const METRONOME_BEAT_FREQ_HZ = 3650;
+export const METRONOME_CLICK_DURATION_SEC = 0.014;
+
+/**
+ * Safari/iPadOS adds a non-standard `'interrupted'` AudioContextState alongside `'suspended'`.
+ */
+export function isAudioContextResumable(state: string): boolean {
+  return state === 'suspended' || state === 'interrupted';
+}
+
+/**
+ * Compute realistic microphone blanking duration (ms) for a dry (`blankMic=true`) self-sound note
+ * so the tablet speaker's damper tail never leaks back into the pitch detector after 500 ms.
+ */
+export function computeBlankMicDurationMs(
+  midi: number,
+  durationSec: number,
+  sustainScale = 1
+): number {
+  const holdSec = Math.max(0.14, durationSec);
+  const clampedSustain = Math.max(0.35, Math.min(2.6, sustainScale));
+  const damperSec = computeDamperReleaseSec(midi) * clampedSustain;
+  // Cover full hold + audible damper tail (~75%) + 140ms room-settle margin, capped reasonably
+  const totalMs = Math.round((holdSec + damperSec * 0.75) * 1000) + 140;
+  return Math.max(320, Math.min(1800, totalMs));
+}
+
 /**
  * Compute realistic felt-damper release duration in seconds by piano register.
  * Bass strings vibrate longer; top treble notes above F6 (MIDI 89) have no dampers on a real grand.
@@ -233,6 +261,7 @@ class PianoSynthEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private pianoBus: GainNode | null = null;
+  private dryPianoBus: GainNode | null = null;
   private lastOutputUntil = 0;
   private festiveTimers: Set<number> = new Set();
 
@@ -316,16 +345,20 @@ class PianoSynthEngine {
       presenceShelf.frequency.setValueAtTime(2800, this.ctx.currentTime);
       presenceShelf.gain.setValueAtTime(1.8, this.ctx.currentTime);
 
-      // Dry path
+      // Dry path (also shared by `dryPianoBus` so `blankMic=true` guide/touch notes bypass the 1.9s hall reverb)
       const dryGain = this.ctx.createGain();
       dryGain.gain.value = 0.95;
+
+      this.dryPianoBus = this.ctx.createGain();
+      this.dryPianoBus.gain.value = 0.92;
+      this.dryPianoBus.connect(dryGain);
 
       this.pianoBus.connect(warmthShelf);
       warmthShelf.connect(presenceShelf);
       presenceShelf.connect(dryGain);
       dryGain.connect(compressor);
 
-      // Lush acoustic concert-hall reverb send
+      // Lush acoustic concert-hall reverb send (Demo / festive playback only)
       try {
         const convolver = this.ctx.createConvolver();
         convolver.buffer = createAcousticRoomImpulse(this.ctx, 1.9);
@@ -344,9 +377,15 @@ class PianoSynthEngine {
       } catch {
         // Fallback cleanly to dry path if ConvolverNode is unavailable
       }
+
+      this.ctx.onstatechange = () => {
+        if (this.ctx && isAudioContextResumable(this.ctx.state)) {
+          this.ctx.resume().catch(() => {});
+        }
+      };
     }
 
-    if (this.ctx.state === 'suspended') {
+    if (isAudioContextResumable(this.ctx.state)) {
       this.ctx.resume().catch(() => {});
     }
 
@@ -505,6 +544,8 @@ class PianoSynthEngine {
 
     const nearestMidi = findNearestSampleMidi(clampedMidi, this.decodedSamples.keys(), 7);
     const sample = nearestMidi !== null ? this.decodedSamples.get(nearestMidi) : undefined;
+    const outputBus = blankMic && this.dryPianoBus ? this.dryPianoBus : this.pianoBus;
+    const effectiveSustain = blankMic ? Math.min(clampedSustain, 0.72) : clampedSustain;
 
     if (sample) {
       this.playSampledNote(
@@ -514,7 +555,8 @@ class PianoSynthEngine {
         durationSec,
         clampedVel,
         startAt,
-        clampedSustain
+        effectiveSustain,
+        outputBus
       );
     } else {
       this.playAcousticSynthFallback(
@@ -523,12 +565,16 @@ class PianoSynthEngine {
         durationSec,
         clampedVel,
         startAt,
-        clampedSustain
+        effectiveSustain,
+        outputBus
       );
     }
 
     if (blankMic) {
-      this.markAudioOutput(Math.min(500, durationSec * 1000));
+      const delayMs = Math.round(Math.max(0, startDelaySec) * 1000);
+      this.markAudioOutput(
+        delayMs + computeBlankMicDurationMs(clampedMidi, durationSec, effectiveSustain)
+      );
     }
   }
 
@@ -539,9 +585,10 @@ class PianoSynthEngine {
     durationSec: number,
     velocity: number,
     startAt: number,
-    sustainScale = 1
+    sustainScale = 1,
+    outputBus: AudioNode = this.pianoBus!
   ) {
-    if (!this.pianoBus) return;
+    if (!outputBus) return;
 
     const source = ctx.createBufferSource();
     source.buffer = sample.buffer;
@@ -583,9 +630,9 @@ class PianoSynthEngine {
       const panner = ctx.createStereoPanner();
       panner.pan.setValueAtTime(computePianoPan(midi), startAt);
       noteGain.connect(panner);
-      panner.connect(this.pianoBus);
+      panner.connect(outputBus);
     } else {
-      noteGain.connect(this.pianoBus);
+      noteGain.connect(outputBus);
     }
 
     let stopped = false;
@@ -655,9 +702,10 @@ class PianoSynthEngine {
     durationSec: number,
     velocity: number,
     startAt: number,
-    sustainScale = 1
+    sustainScale = 1,
+    outputBus: AudioNode = this.pianoBus!
   ) {
-    if (!this.pianoBus) return;
+    if (!outputBus) return;
 
     const freq = midiToFrequency(midi);
     const holdSec = Math.max(0.14, durationSec);
@@ -742,9 +790,9 @@ class PianoSynthEngine {
       const panner = ctx.createStereoPanner();
       panner.pan.setValueAtTime(computePianoPan(midi), startAt);
       noteGain.connect(panner);
-      panner.connect(this.pianoBus);
+      panner.connect(outputBus);
     } else {
-      noteGain.connect(this.pianoBus);
+      noteGain.connect(outputBus);
     }
 
     let stopped = false;
@@ -827,32 +875,56 @@ class PianoSynthEngine {
             : Math.max(durationSec * 1.12, barDurSec * 0.72)
           : durationSec;
       const sustainScale = isStaccato ? 0.52 : isPedal ? (isBass ? 1.95 : 1.7) : 1.05;
-      this.playNote(m, noteDur, voiceVel, blankMic && idx === 0, microRollSec, sustainScale);
+      this.playNote(m, noteDur, voiceVel, blankMic, microRollSec, sustainScale);
     });
   }
 
   /**
-   * Subtle crisp woodblock metronome click (accented on beat 1).
+   * Ultra-short high-frequency percussive metronome tick (> 3500 Hz, ~12 ms, zero pitch glide)
+   * so tablet-speaker metronome clicks sit cleanly above the piano/voice-glide tracking band
+   * (<= 2400 Hz) and never poison chord/pitch detection in Rhythm mode.
    */
   public playMetronomeClick(accent = false) {
     const ctx = this.ensureContext();
     if (!this.masterGain) return;
     const now = ctx.currentTime;
+    const freq = accent ? METRONOME_ACCENT_FREQ_HZ : METRONOME_BEAT_FREQ_HZ;
+    const clickDur = METRONOME_CLICK_DURATION_SEC;
 
+    // 1. Crisp fixed-frequency high-band click transient (no descending pitch glide!)
     const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    const oscGain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(accent ? 1320 : 880, now);
-    osc.frequency.exponentialRampToValueAtTime(accent ? 700 : 520, now + 0.035);
+    osc.frequency.setValueAtTime(freq, now);
 
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(accent ? 0.24 : 0.14, now + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.05);
+    oscGain.gain.setValueAtTime(0.0001, now);
+    oscGain.gain.linearRampToValueAtTime(accent ? 0.16 : 0.1, now + 0.0015);
+    oscGain.gain.exponentialRampToValueAtTime(0.0006, now + clickDur);
 
-    osc.connect(gain);
-    gain.connect(this.masterGain);
+    osc.connect(oscGain);
+    oscGain.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.06);
+    osc.stop(now + clickDur + 0.004);
+
+    // 2. Band-passed (> 3.8 kHz) percussive wood-tick transient for natural clarity
+    try {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.getNoiseBuffer(ctx);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(accent ? 4900 : 4100, now);
+      bp.Q.setValueAtTime(3.2, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(accent ? 0.18 : 0.11, now);
+      nGain.gain.exponentialRampToValueAtTime(0.0006, now + clickDur);
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(this.masterGain);
+      noise.start(now);
+      noise.stop(now + clickDur + 0.004);
+    } catch {
+      // Oscillator tick alone still works if buffer source fails
+    }
   }
 
   /**

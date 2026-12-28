@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import {
   Mic,
   MicOff,
@@ -24,6 +24,7 @@ import { CAT_MAP } from '../data/rewardsCatalog';
 import { DEFAULT_NOISE_FLOOR } from '../data/storage';
 import { CatMascot } from './CatMascot';
 import { MicLevelMeter, rmsToDbfs } from './MicLevelMeter';
+import { pitchClass } from './lessonNoteLogic';
 
 export interface MicCalibrationModalProps {
   open: boolean;
@@ -38,6 +39,55 @@ export interface MicCalibrationModalProps {
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   catId?: CatId;
   accessories?: AccessoryId[];
+}
+
+export interface MicCalibrationCheckState {
+  testedMiddleC: boolean;
+  testedPair: boolean;
+  testedBass: boolean;
+}
+
+/**
+ * Pure progression helper for the 3-step mic check (Do4 -> Do4+Mi4 -> Grave Do3).
+ * Bass check only unlocks after Do4 is verified so a -5..-12 st transposed keyboard
+ * (where physical Do4 registers as C3=48..G3=55) never suppresses "Alinear como Do4".
+ */
+export function advanceMicCalibrationChecks(
+  prev: MicCalibrationCheckState,
+  notes: number[],
+  octaveLenient: boolean
+): MicCalibrationCheckState {
+  if (notes.length === 0) return prev;
+  const hasC4 = notes.some((m) => m === 60 || (octaveLenient && pitchClass(m) === 0));
+  const hasE4 = notes.some((m) => m === 64 || (octaveLenient && pitchClass(m) === 4));
+  const testedMiddleC = prev.testedMiddleC || hasC4;
+  const testedPair = prev.testedPair || (hasC4 && hasE4 && notes.length >= 2);
+  const testedBass =
+    prev.testedBass || (prev.testedMiddleC && notes.some((m) => m >= 36 && m <= 55));
+  if (
+    testedMiddleC === prev.testedMiddleC &&
+    testedPair === prev.testedPair &&
+    testedBass === prev.testedBass
+  ) {
+    return prev;
+  }
+  return { testedMiddleC, testedPair, testedBass };
+}
+
+export function shouldShowAlignMiddleC(
+  checks: MicCalibrationCheckState,
+  activePitch: Pick<PitchDetection, 'midi' | 'activeMidis'> | null
+): boolean {
+  if (!activePitch) return false;
+  const hearingChord = (activePitch.activeMidis?.length ?? 0) > 1;
+  return (
+    !checks.testedMiddleC &&
+    !checks.testedBass &&
+    !hearingChord &&
+    activePitch.midi !== 60 &&
+    activePitch.midi >= 48 &&
+    activePitch.midi <= 72
+  );
 }
 
 const SENSITIVITY_PRESETS: { id: SensitivityPreset; emoji: string; label: string; desc: string }[] = [
@@ -61,14 +111,17 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
   accessories = []
 }) => {
   const [calibrating, setCalibrating] = useState(false);
-  const [testedMiddleC, setTestedMiddleC] = useState(false);
-  const [testedPair, setTestedPair] = useState(false);
+  const [checks, setChecks] = useState<MicCalibrationCheckState>({
+    testedMiddleC: false,
+    testedPair: false,
+    testedBass: false
+  });
   const [detailPitch, setDetailPitch] = useState<PitchDetection | null>(livePitch);
+  const { testedMiddleC, testedPair, testedBass } = checks;
 
   useEffect(() => {
     if (!open) {
-      setTestedMiddleC(false);
-      setTestedPair(false);
+      setChecks({ testedMiddleC: false, testedPair: false, testedBass: false });
       setDetailPitch(null);
       return;
     }
@@ -78,16 +131,27 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
     });
   }, [open, livePitch]);
 
+  // Own expectedNotes while MicCalibrationModal is open so stale lesson hints never bias the tuner;
+  // guide the Do4+Mi4 pair test once Do4 is verified, and clear on close so the screen underneath restores its own hints.
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (testedMiddleC && !testedPair) {
+      micListener.setExpectedNotes([60, 64]);
+    } else {
+      micListener.setExpectedNotes(null);
+    }
+    return () => {
+      micListener.setExpectedNotes(null);
+    };
+  }, [open, testedMiddleC, testedPair]);
+
   const activePitch = detailPitch ?? livePitch;
   const hearingChord = (activePitch?.activeMidis?.length ?? 0) > 1;
 
   useEffect(() => {
     if (!open || !activePitch) return;
     const notes = activePitch.activeMidis?.length ? activePitch.activeMidis : [activePitch.midi];
-    if (notes.some(m => m === 60 || (settings.octaveLenient && m % 12 === 0))) {
-      setTestedMiddleC(true);
-    }
-    if (notes.length === 2 && notes.includes(60) && notes.includes(64)) setTestedPair(true);
+    setChecks((prev) => advanceMicCalibrationChecks(prev, notes, settings.octaveLenient));
   }, [open, activePitch, settings.octaveLenient]);
 
   if (!open) return null;
@@ -115,8 +179,11 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
 
   const handleResetAuto = () => {
     const floor = micListener.resetAdaptiveFloor();
-    onUpdateSettings({ noiseFloor: floor, sensitivity: 'normal' });
+    onUpdateSettings({ noiseFloor: floor, sensitivity: 'normal', micTransposeSemitones: 0 });
   };
+
+  const allTestsPassed = testedMiddleC && testedPair && testedBass;
+  const canShowAlignDo4 = shouldShowAlignMiddleC(checks, activePitch);
 
   return (
     <div
@@ -347,12 +414,14 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
             </div>
           </div>
 
-          {/* Quick Interactive Middle C Test + 1-Tap Keyboard Alignment */}
+          {/* Quick Interactive Test: Do4 + 2-Key Chord (Do4+Mi4) + Low Bass Key (Do3) */}
           <div
             className={`p-4 sm:p-5 rounded-3xl border-2 flex flex-col sm:flex-row items-center justify-between gap-4 transition-all ${
-              testedMiddleC
+              allTestsPassed
                 ? 'bg-emerald-500/15 border-emerald-400/70 shadow-tactile-card'
-                : 'bg-[var(--accent-primary-soft)]/65 border-[var(--pill-border)]'
+                : testedMiddleC
+                  ? 'bg-emerald-500/10 border-emerald-400/50 shadow-tactile-card'
+                  : 'bg-[var(--accent-primary-soft)]/65 border-[var(--pill-border)]'
             }`}
           >
             <div className="flex items-center gap-3.5 w-full sm:w-auto">
@@ -360,45 +429,70 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 <CatMascot
                   catId={catId}
                   accessories={accessories}
-                  mood={testedMiddleC ? 'celebrating' : 'listening'}
+                  mood={allTestsPassed || testedMiddleC ? 'celebrating' : 'listening'}
                   size="md"
                   label={
-                    testedMiddleC
-                      ? `${catName} celebrando tu Do Central`
-                      : `${catName} escuchando el Do Central`
+                    allTestsPassed
+                      ? `${catName} celebrando todas las pruebas`
+                      : testedMiddleC
+                        ? `${catName} celebrando tu Do Central`
+                        : `${catName} escuchando el Do Central`
                   }
                 />
               </div>
 
               <div className="min-w-0">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold mb-1 bg-[var(--surface)] border border-[var(--surface-border)] text-[var(--text-primary)]">
-                  {testedMiddleC ? (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-mint)]" />
-                      <span>{testedPair ? '¡Prueba superada!' : 'Do central detectado'}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                      <span>{catName} te escucha</span>
-                    </>
-                  )}
+                <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${
+                      testedMiddleC
+                        ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-300'
+                        : 'bg-[var(--surface)] border-[var(--surface-border)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {testedMiddleC ? <CheckCircle2 className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
+                    <span>Do4</span>
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${
+                      testedPair
+                        ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-300'
+                        : 'bg-[var(--surface)] border-[var(--surface-border)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {testedPair ? <CheckCircle2 className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
+                    <span>Do4 + Mi4</span>
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${
+                      testedBass
+                        ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-300'
+                        : 'bg-[var(--surface)] border-[var(--surface-border)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {testedBass ? <CheckCircle2 className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
+                    <span>Grave (Do3)</span>
+                  </span>
                 </div>
                 <div className="font-display font-bold text-[var(--text-primary)] text-base sm:text-lg leading-snug">
-                  {testedPair
-                    ? `¡Bien, ${studentLabel}! Escuché Do4 y Mi4 juntas 🎹`
-                    : testedMiddleC
-                      ? 'Ahora probá con dos teclas.'
-                      : 'Tocá el 3° Do desde la izquierda (Do4, justo al medio)'}
+                  {allTestsPassed
+                    ? `¡Prueba completa, ${studentLabel}! Escucho graves y acordes 🎹`
+                    : !testedMiddleC
+                      ? 'Tocá el 3° Do desde la izquierda (Do4, justo al medio)'
+                      : !testedPair
+                        ? 'Ahora probá dos teclas juntas: Do4 y Mi4'
+                        : '¡Genial! Ahora probá una tecla grave (Do3 o Do2 a la izquierda)'}
                 </div>
                 <div className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] mt-0.5">
-                  {testedPair
-                    ? 'Podés seguir probando acordes acá sin sumar puntos en la lección.'
-                    : testedMiddleC
-                      ? 'Tocá Do4 y Mi4 al mismo tiempo. Dejá una tecla blanca entre las dos.'
-                      : activePitch && !hearingChord && activePitch.midi !== 60
-                        ? `Escuché ${midiToSolfege(activePitch.midi, true)}. Si tocaste tu Do del medio y marcó otra nota, tocá "Alinear con mi Do4".`
-                        : `${catName} tiene las orejitas atentas. Si querés oír cómo suena, tocá "Escuchar Do4".`}
+                  {allTestsPassed
+                    ? 'Podés seguir probando notas graves y acordes acá sin afectar la lección.'
+                    : !testedMiddleC
+                      ? canShowAlignDo4
+                        ? `Escuché ${midiToSolfege(activePitch!.midi, true)}. Solo si tocaste tu Do central (Do4), tocá "Alinear como Do4".`
+                        : `${catName} tiene las orejitas atentas. Si querés oír cómo suena, tocá "Escuchar Do4".`
+                      : !testedPair
+                        ? 'Tocá Do4 y Mi4 al mismo tiempo. Dejá una tecla blanca entre las dos.'
+                        : 'Tocá Do3 (una octava a la izquierda del Do central) o cualquier tecla grave de la mano izquierda.'}
                 </div>
               </div>
             </div>
@@ -408,14 +502,14 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 type="button"
                 onClick={() => {
                   pianoSynth.unlock();
-                  pianoSynth.playNote(60, 0.9, 0.65, true);
+                  pianoSynth.playNote(testedMiddleC && testedPair && !testedBass ? 48 : 60, 0.65, 0.65, true);
                 }}
                 className="btn-tactile w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--pill-bg)] border border-[var(--pill-border)] text-xs sm:text-sm font-extrabold text-[var(--text-primary)] flex items-center justify-center gap-1.5"
               >
-                🔊 Escuchar Do4
+                {testedMiddleC && testedPair && !testedBass ? '🔊 Escuchar Do3' : '🔊 Escuchar Do4'}
               </button>
 
-              {activePitch && !hearingChord && activePitch.midi !== 60 && (
+              {canShowAlignDo4 && activePitch && (
                 <button
                   type="button"
                   onClick={() => {
@@ -423,11 +517,15 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                     const rawMidi = activePitch.midi - currentShift;
                     const nextShift = Math.max(-24, Math.min(24, 60 - rawMidi));
                     onUpdateSettings({ micTransposeSemitones: nextShift });
-                    setTestedMiddleC(true);
+                    setChecks((prev) => ({ ...prev, testedMiddleC: true }));
                   }}
                   className="btn-tactile w-full sm:w-auto px-4 py-2 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white border border-purple-800 text-xs font-extrabold flex items-center justify-center gap-1"
                 >
-                  🎯 Alinear con mi Do4
+                  {(() => {
+                    const currentShift = settings.micTransposeSemitones ?? 0;
+                    const previewShift = Math.max(-24, Math.min(24, 60 - (activePitch.midi - currentShift)));
+                    return `🎯 Alinear como Do4 (${previewShift > 0 ? '+' : ''}${previewShift} st)`;
+                  })()}
                 </button>
               )}
 
@@ -435,10 +533,10 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onUpdateSettings({ micTransposeSemitones: 0 })}
-                  className="text-[11px] font-bold text-[var(--text-secondary)] underline hover:opacity-80 text-center"
+                  className="btn-tactile w-full sm:w-auto px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/70 text-amber-300 text-xs font-extrabold text-center"
                 >
-                  Restablecer afinación ({(settings.micTransposeSemitones ?? 0) > 0 ? '+' : ''}
-                  {settings.micTransposeSemitones} st)
+                  ⚠️ Restablecer afinación ({(settings.micTransposeSemitones ?? 0) > 0 ? '+' : ''}
+                  {settings.micTransposeSemitones} st → 0)
                 </button>
               )}
             </div>

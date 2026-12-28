@@ -9,7 +9,7 @@ export type MicStatus = 'idle' | 'starting' | 'listening' | 'denied' | 'unsuppor
 export interface MicDiagnostics {
   sampleRate: number;
   baseLatencyMs: number | null;
-  contextState: AudioContextState | 'none';
+  contextState: AudioContextState | 'interrupted' | 'none';
   echoCancellation: boolean | null;
   noiseSuppression: boolean | null;
   autoGainControl: boolean | null;
@@ -126,6 +126,12 @@ export function buildRawMicConstraints(): MediaStreamConstraints {
     },
     video: false
   };
+}
+
+function isContextInactive(ctx: AudioContext | null): boolean {
+  if (!ctx) return false;
+  const st = ctx.state as string;
+  return st === 'suspended' || st === 'interrupted';
 }
 
 function createLowLatencyAudioContext(): AudioContext | null {
@@ -288,7 +294,7 @@ export class PianoMicListener {
   }
 
   public isAudioContextSuspended(): boolean {
-    return this.ctx !== null && this.ctx.state === 'suspended';
+    return isContextInactive(this.ctx);
   }
 
   /**
@@ -298,7 +304,7 @@ export class PianoMicListener {
   public primeFromGesture() {
     if (typeof window === 'undefined') return;
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') {
+      if (isContextInactive(this.ctx)) {
         this.ctx.resume().catch(() => {});
       }
       return;
@@ -306,8 +312,8 @@ export class PianoMicListener {
     if (!this.primedCtx || this.primedCtx.state === 'closed') {
       this.primedCtx = createLowLatencyAudioContext();
     }
-    if (this.primedCtx && this.primedCtx.state === 'suspended') {
-      this.primedCtx.resume().catch(() => {});
+    if (isContextInactive(this.primedCtx)) {
+      this.primedCtx!.resume().catch(() => {});
     }
   }
 
@@ -398,11 +404,11 @@ export class PianoMicListener {
     if (typeof window === 'undefined') return;
     if (!this.gestureResumeHandler) {
       this.gestureResumeHandler = () => {
-        if (this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume().catch(() => {});
+        if (isContextInactive(this.ctx)) {
+          this.ctx!.resume().catch(() => {});
         }
-        if (this.primedCtx && this.primedCtx.state === 'suspended') {
-          this.primedCtx.resume().catch(() => {});
+        if (isContextInactive(this.primedCtx)) {
+          this.primedCtx!.resume().catch(() => {});
         }
       };
       window.addEventListener('pointerdown', this.gestureResumeHandler, { passive: true });
@@ -411,8 +417,8 @@ export class PianoMicListener {
     }
     if (!this.visibilityHandler && typeof document !== 'undefined') {
       this.visibilityHandler = () => {
-        if (document.visibilityState === 'visible' && this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume().catch(() => {});
+        if (document.visibilityState === 'visible' && isContextInactive(this.ctx)) {
+          this.ctx!.resume().catch(() => {});
         }
       };
       document.addEventListener('visibilitychange', this.visibilityHandler);
@@ -434,8 +440,8 @@ export class PianoMicListener {
 
   public async start(): Promise<boolean> {
     if (this.status === 'listening') {
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+      if (isContextInactive(this.ctx)) {
+        this.ctx!.resume().catch(() => {});
       }
       return true;
     }
@@ -463,8 +469,8 @@ export class PianoMicListener {
     } else {
       ctx = createLowLatencyAudioContext();
     }
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+    if (isContextInactive(ctx)) {
+      ctx!.resume().catch(() => {});
     }
 
     try {
@@ -490,10 +496,15 @@ export class PianoMicListener {
         throw new Error('No se pudo inicializar el motor de audio del navegador.');
       }
       this.ctx = ctx;
+      this.ctx.onstatechange = () => {
+        if (this.status === 'listening' && isContextInactive(this.ctx)) {
+          this.ctx!.resume().catch(() => {});
+        }
+      };
 
-      if (this.ctx.state === 'suspended') {
+      if (isContextInactive(this.ctx)) {
         // Non-blocking: on iPad Safari, awaiting resume() without a gesture can hang forever;
-        // attachLifecycleResume + primeFromGesture + startLoop will unlock it cleanly on tap.
+        // attachLifecycleResume + primeFromGesture + onstatechange + startLoop unlock it cleanly.
         void this.ctx.resume().catch(() => {});
       }
 
@@ -501,16 +512,16 @@ export class PianoMicListener {
 
       const source = this.ctx.createMediaStreamSource(this.stream);
 
-      // 1. Narrow 50 Hz mains-hum notch (Argentina 50 Hz power grid, <0.25 dB impact at C2=65.4 Hz)
+      // 1. Tight 50 Hz mains-hum notch (Argentina 50 Hz power grid, <0.1 dB impact at C2=65.4 Hz)
       const notch50 = this.ctx.createBiquadFilter();
       notch50.type = 'notch';
       notch50.frequency.value = 50;
-      notch50.Q.value = 8;
+      notch50.Q.value = 10;
 
-      // 2. 55 Hz high-pass removes sub-50 Hz table rumble & airflow while keeping C2 (65.4 Hz+)
+      // 2. 42 Hz high-pass removes sub-40 Hz table rumble & DC while preserving C2 (65.4 Hz, -0.7 dB)
       const highPass = this.ctx.createBiquadFilter();
       highPass.type = 'highpass';
-      highPass.frequency.value = 55;
+      highPass.frequency.value = 42;
       highPass.Q.value = 0.707;
 
       // 3. 7500 Hz low-pass trims >8 kHz hiss while preserving all C2..C6 piano harmonics
@@ -520,7 +531,11 @@ export class PianoMicListener {
       lowPass.Q.value = 0.707;
 
       const analyser = this.ctx.createAnalyser();
-      analyser.fftSize = 4096;
+      try {
+        analyser.fftSize = 8192;
+      } catch {
+        analyser.fftSize = 4096;
+      }
       analyser.smoothingTimeConstant = 0;
 
       const usingByteFallback = typeof analyser.getFloatTimeDomainData !== 'function';
@@ -586,6 +601,7 @@ export class PianoMicListener {
     } catch (err: unknown) {
       this.disconnectAudioGraph();
       if (ctx) {
+        ctx.onstatechange = null;
         ctx.close().catch(() => {});
       }
       this.ctx = null;
@@ -624,6 +640,7 @@ export class PianoMicListener {
       this.stream = null;
     }
     if (this.ctx) {
+      this.ctx.onstatechange = null;
       this.ctx.close().catch(() => {});
       this.ctx = null;
     }
@@ -691,7 +708,7 @@ export class PianoMicListener {
         return;
       }
 
-      if (this.ctx.state === 'suspended') {
+      if (isContextInactive(this.ctx)) {
         this.ctx.resume().catch(() => {});
       }
 
@@ -750,7 +767,7 @@ export class PianoMicListener {
         return;
       }
 
-      // Run N=4096 right-weighted polyphonic FFT + flanking CFAR + adaptive per-bin floor
+      // Run dual-resolution polyphonic Real-FFT (8192 high-res + 2048 fast onset flux) + joint NNLS
       const frame = this.engine.analyzeFrame(this.buffer, this.ctx.sampleRate, {
         minRms,
         maxPolyphony: 4,
@@ -764,7 +781,8 @@ export class PianoMicListener {
         requiredStableFrames: 2,
         repeatRefractoryMs: 165,
         transposeSemitones: this.transposeSemitones,
-        rejectVoice: this.voiceFilter
+        rejectVoice: this.voiceFilter,
+        expectedMidis: this.expectedNotes
       });
 
       // Notify optional chord watcher if expecting multi-note chord

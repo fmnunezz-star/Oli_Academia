@@ -555,6 +555,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
           micError={micError}
           livePitch={livePitch}
           lastTriggeredNote={lastTriggeredNote}
+          micModalOpen={micModalOpen}
           catId={rewards.equippedCatId}
           accessories={rewards.equippedAccessories}
           keyEffectId={rewards.equippedEffectId}
@@ -583,6 +584,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
           micStatus={micStatus}
           livePitch={livePitch}
           lastTriggeredNote={lastTriggeredNote}
+          micModalOpen={micModalOpen}
           bestScore={profile.gameBestScore}
           catId={rewards.equippedCatId}
           accessories={rewards.equippedAccessories}
@@ -730,6 +732,22 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
               <Flame className="w-4 h-4 text-orange-400" />
               <span>{profile.streakDays}</span>
             </div>
+
+            {(profile.settings.micTransposeSemitones ?? 0) !== 0 && (
+              <button
+                type="button"
+                onClick={() => updateSettings({ micTransposeSemitones: 0 })}
+                className="btn-tactile px-2.5 py-1.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/70 text-amber-300 font-display font-bold text-xs flex items-center gap-1"
+                title="El micrófono tiene desplazamiento de semitonos activo. Tocá para restablecer a 0."
+              >
+                <span>⚠️</span>
+                <span>
+                  {(profile.settings.micTransposeSemitones ?? 0) > 0 ? '+' : ''}
+                  {profile.settings.micTransposeSemitones} st
+                </span>
+                <span className="hidden sm:inline underline">Reset</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -1776,6 +1794,7 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
         micStatus={micStatus}
         livePitch={livePitch}
         lastTriggeredNote={lastTriggeredNote}
+        micModalOpen={micModalOpen}
         onOpenMicModal={() => setMicModalOpen(true)}
         onClose={() => setActiveTheoryCourseId(null)}
         onCompleteTheory={handleCompleteTheory}

@@ -235,6 +235,7 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
           showFingerNumbers={false}
           colorizeNotes={settings.colorizeNotes}
           heardMidi={livePitch?.midi ?? null}
+          heardMidis={livePitch?.activeMidis ?? []}
         />
 
         {/* Full Piano adapted to Oli's 49 keys (Do2..Do6) */}

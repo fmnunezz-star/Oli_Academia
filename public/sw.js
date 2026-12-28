@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oli-academia-v19';
+const CACHE_NAME = 'oli-academia-v20';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -114,7 +114,10 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(() =>
-        caches.match(event.request).then((cached) => cached || caches.match('./index.html'))
+        caches.match(event.request).then((cached) => {
+          if (cached) return cached;
+          return isDocument ? caches.match('./index.html') : Response.error();
+        })
       )
   );
 });

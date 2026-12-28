@@ -56,8 +56,14 @@ export const SIMULTANEOUS_TRIGGER_GROUP_MS = 30;
 /** Different pitches of a single attack can stabilize several analysis frames apart. */
 export const MIC_ATTACK_WINDOW_MS = 80;
 
-/** Allow the two hands to land slightly apart, even if the first pitch briefly drops out. */
-const MIC_CHORD_WINDOW_MS = 235;
+/** Allow the two hands to land slightly apart in Wait Mode, even if the first pitch briefly drops out. */
+export const MIC_CHORD_WINDOW_MS = 550;
+
+/** Tighter chord window for continuous Rhythm Mode. */
+export const MIC_CHORD_WINDOW_RHYTHM_MS = 280;
+
+/** Brief grace after a valid partial chord hit so mid-landing interference does not flash red or break streak. */
+export const PARTIAL_CHORD_WRONG_GRACE_MS = 280;
 
 export interface ChordHit {
   targetMidi: number;
@@ -67,12 +73,17 @@ export interface ChordHit {
 }
 
 /** Active pitches can extend a confirmed hit of this step, never create one. */
-export function retainChordHits(hits: ChordHit[], activeMidis: number[], nowMs: number): ChordHit[] {
+export function retainChordHits(
+  hits: ChordHit[],
+  activeMidis: number[],
+  nowMs: number,
+  chordWindowMs = MIC_CHORD_WINDOW_MS
+): ChordHit[] {
   if (!hits.length) return hits;
   const kept = hits.filter(
     (hit) =>
       hit.micAtMs === undefined ||
-      nowMs - hit.micAtMs <= MIC_CHORD_WINDOW_MS ||
+      nowMs - hit.micAtMs <= chordWindowMs ||
       activeMidis.includes(hit.playedMidi)
   );
   return kept.length === hits.length ? hits : kept;
@@ -87,10 +98,26 @@ export function matchChordNotes(params: {
   octaveLenient: boolean;
   source: 'mic' | 'midi' | 'touch' | 'keyboard';
   capturedAtMs: number;
+  chordWindowMs?: number;
+  /** Target MIDIs of the immediately preceding step (enables shared-anchor chord transitions). */
+  previousStepMidis?: number[];
+  /** Still-held played MIDIs (with sustain grace) that may satisfy a shared anchor once fresh targets fire. */
+  heldAnchorMidis?: number[];
 }) {
-  const { targetMidis, playedMidis, previous, activeMidis, octaveLenient, source, capturedAtMs } = params;
+  const {
+    targetMidis,
+    playedMidis,
+    previous,
+    activeMidis,
+    octaveLenient,
+    source,
+    capturedAtMs,
+    chordWindowMs = MIC_CHORD_WINDOW_MS,
+    previousStepMidis = [],
+    heldAnchorMidis = []
+  } = params;
   const available = new Map<number, number | undefined>();
-  for (const hit of retainChordHits(previous, activeMidis, capturedAtMs)) {
+  for (const hit of retainChordHits(previous, activeMidis, capturedAtMs, chordWindowMs)) {
     available.set(hit.playedMidi, hit.micAtMs);
   }
   for (const midi of playedMidis) {
@@ -118,11 +145,93 @@ export function matchChordNotes(params: {
       }
     }
   }
+
+  const currentHits = hits.filter((hit) => playedMidis.includes(hit.playedMidi));
+
+  // Shared-anchor chord transitions (e.g. [41,68] -> [41,72], or [60,64,67] -> [60,65,69]):
+  // Microphone-only: allow still-held anchor keys from the immediately preceding step to satisfy
+  // ONLY targets shared with `previousStepMidis`, and ONLY once every NEW target of this step has
+  // been freshly triggered (so identical repeated chords like [38,62] -> [38,62] NEVER auto-advance,
+  // and touch/keyboard/USB MIDI still require pressing every key explicitly).
+  if (
+    source === 'mic' &&
+    hits.length < targets.size &&
+    currentHits.length > 0 &&
+    targets.size > 1 &&
+    previousStepMidis.length > 0 &&
+    heldAnchorMidis.length > 0
+  ) {
+    const prevStepSet = new Set(previousStepMidis);
+    const freshOnlyTargets: number[] = [];
+    const unsatisfiedSharedTargets: number[] = [];
+    for (const target of targets) {
+      if (!prevStepSet.has(target)) {
+        freshOnlyTargets.push(target);
+      } else if (!hits.some((hit) => hit.targetMidi === target)) {
+        unsatisfiedSharedTargets.push(target);
+      }
+    }
+
+    const allFreshTargetsSatisfied =
+      freshOnlyTargets.length > 0 &&
+      freshOnlyTargets.every((target) => hits.some((hit) => hit.targetMidi === target));
+
+    if (allFreshTargetsSatisfied && unsatisfiedSharedTargets.length > 0) {
+      const claimedPlayed = new Set(hits.map((hit) => hit.playedMidi));
+      const anchorPool = heldAnchorMidis.filter((m) => !claimedPlayed.has(m));
+      const anchorHits: ChordHit[] = [];
+
+      for (const target of unsatisfiedSharedTargets) {
+        const exactIdx = anchorPool.indexOf(target);
+        if (exactIdx !== -1) {
+          const played = anchorPool.splice(exactIdx, 1)[0];
+          anchorHits.push({ targetMidi: target, playedMidi: played, micAtMs: capturedAtMs });
+          continue;
+        }
+        if (octaveLenient) {
+          const pcIdx = anchorPool.findIndex((m) => pitchClass(m) === pitchClass(target));
+          if (pcIdx !== -1) {
+            const played = anchorPool.splice(pcIdx, 1)[0];
+            anchorHits.push({ targetMidi: target, playedMidi: played, micAtMs: capturedAtMs });
+          }
+        }
+      }
+
+      if (hits.length + anchorHits.length === targets.size) {
+        hits.push(...anchorHits);
+      }
+    }
+  }
+
   return {
     hits,
-    currentHits: hits.filter((hit) => playedMidis.includes(hit.playedMidi)),
+    currentHits,
     complete: hits.length === targets.size
   };
+}
+
+/**
+ * Pick the most helpful unsatisfied target MIDI for directional coaching on a wrong note
+ * (never pointing at a key the student already captured in `partialHits`).
+ */
+export function pickCoachingTargetMidi(
+  playedMidi: number,
+  targetMidis: number[],
+  partialHits: ChordHit[] = []
+): number {
+  const remaining = targetMidis.filter((m) => !partialHits.some((h) => h.targetMidi === m));
+  const pool = remaining.length > 0 ? remaining : targetMidis;
+  if (pool.length === 0) return playedMidi;
+  let best = pool[0];
+  let bestDist = Math.abs(playedMidi - best);
+  for (let i = 1; i < pool.length; i++) {
+    const dist = Math.abs(playedMidi - pool[i]);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = pool[i];
+    }
+  }
+  return best;
 }
 
 export function pitchClass(midi: number): number {
@@ -364,6 +473,8 @@ export function filterOctaveLenientHarmonicGhosts(params: {
   nowMs: number;
   releaseGraceMs?: number;
   ghostGuardMs?: number;
+  /** Partial hits already captured on the current unfinished chord step (excluded from blocking remaining chord keys). */
+  partialHits?: ChordHit[];
 }): number[] {
   const {
     playedMidis,
@@ -374,7 +485,8 @@ export function filterOctaveLenientHarmonicGhosts(params: {
     source,
     nowMs,
     releaseGraceMs = SUSTAINED_RELEASE_GRACE_MS,
-    ghostGuardMs = OCTAVE_LENIENT_GHOST_GUARD_MS
+    ghostGuardMs = OCTAVE_LENIENT_GHOST_GUARD_MS,
+    partialHits = []
   } = params;
 
   if (!octaveLenient || source !== 'mic' || playedMidis.length === 0) {
@@ -383,11 +495,20 @@ export function filterOctaveLenientHarmonicGhosts(params: {
 
   const activeSet = new Set(activeMidis);
   const targetSet = new Set(targetMidis);
+  const isMultiNoteStep = targetSet.size > 1;
+  const partialPlayedSet = new Set(partialHits.map((hit) => hit.playedMidi));
+  const unsatisfiedTargets = targetMidis.filter(
+    (t) => !partialHits.some((hit) => hit.targetMidi === t)
+  );
+  const unsatisfiedTargetSet = new Set(unsatisfiedTargets);
 
-  // Collect recently-hit / still-held played keys that could emit harmonic ghosts
+  // Collect recently-hit / still-held played keys from completed steps that could emit harmonic ghosts.
+  // Exclude partial hits belonging to the current unfinished chord step so Key 1 of an octave,
+  // double-octave, twelfth, or 17th chord NEVER blocks Key 2 when `octaveLenient` is enabled.
   const heldPlayedParents = sustainedEntries.filter(
     (entry) =>
       entry.isPlayedMidi &&
+      !(isMultiNoteStep && partialPlayedSet.has(entry.midi)) &&
       (activeSet.has(entry.midi) ||
         nowMs - entry.lastSeenActiveMs <= releaseGraceMs ||
         nowMs - entry.hitAtMs <= ghostGuardMs)
@@ -406,6 +527,11 @@ export function filterOctaveLenientHarmonicGhosts(params: {
     }
 
     const isExactTarget = targetSet.has(candidate);
+
+    // Never drop an exact unsatisfied target of the current multi-note chord step.
+    if (isMultiNoteStep && unsatisfiedTargetSet.has(candidate)) {
+      return true;
+    }
 
     for (const parent of heldPlayedParents) {
       if (!isHarmonicAliasOfMidi(candidate, parent.midi)) continue;
@@ -429,8 +555,9 @@ export function filterOctaveLenientHarmonicGhosts(params: {
 
 /**
  * True if a non-matching microphone trigger should be silently ignored in the wrong-note branch
- * because it came from a currently sustained correct key (or one of its harmonic overtones) or
- * landed inside the post-advance release grace window.
+ * because it came from a currently sustained correct key (or one of its harmonic overtones),
+ * landed inside the post-advance release grace window, or arrived as brief mid-chord interference
+ * right after capturing a valid partial hit.
  */
 export function shouldSuppressWrongMicTrigger(params: {
   playedMidis: number[];
@@ -441,6 +568,8 @@ export function shouldSuppressWrongMicTrigger(params: {
   source?: 'mic' | 'midi' | 'touch' | 'keyboard';
   postAdvanceGraceMs?: number;
   releaseGraceMs?: number;
+  partialHits?: ChordHit[];
+  partialGraceMs?: number;
 }): boolean {
   const {
     playedMidis,
@@ -450,7 +579,9 @@ export function shouldSuppressWrongMicTrigger(params: {
     nowMs,
     source,
     postAdvanceGraceMs = POST_ADVANCE_WRONG_GRACE_MS,
-    releaseGraceMs = SUSTAINED_RELEASE_GRACE_MS
+    releaseGraceMs = SUSTAINED_RELEASE_GRACE_MS,
+    partialHits = [],
+    partialGraceMs = PARTIAL_CHORD_WRONG_GRACE_MS
   } = params;
 
   if (playedMidis.length === 0) return true;
@@ -462,6 +593,16 @@ export function shouldSuppressWrongMicTrigger(params: {
 
   if (source !== 'mic') {
     return false;
+  }
+
+  // While a student is actively landing a multi-key chord right after a valid partial mic hit,
+  // ignore brief transient interference so it neither flashes red nor resets her streak.
+  if (
+    partialHits.some(
+      (hit) => hit.micAtMs !== undefined && nowMs - hit.micAtMs >= 0 && nowMs - hit.micAtMs <= partialGraceMs
+    )
+  ) {
+    return true;
   }
 
   const activeSet = new Set(activeMidis);

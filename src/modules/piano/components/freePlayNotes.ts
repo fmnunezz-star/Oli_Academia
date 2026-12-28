@@ -1,10 +1,12 @@
 import type { SongStep } from '../types/music';
 import {
-  MIC_ATTACK_WINDOW_MS,
   SIMULTANEOUS_TRIGGER_GROUP_MS,
   type NoteTriggerEvent
 } from './lessonNoteLogic';
 import { midiToSolfege } from '../music/noteUtils';
+
+/** Allow two hands played together in Free Play to land up to 150 ms apart as one chord. */
+export const FREE_PLAY_MIC_CHORD_WINDOW_MS = 150;
 
 export type FreePlayInput = Pick<NoteTriggerEvent, 'source' | 'timestampMs' | 'midis'>;
 export type FreePlayStep = SongStep & Pick<FreePlayInput, 'source' | 'timestampMs'>;
@@ -15,7 +17,7 @@ export function appendFreePlayNotes(steps: FreePlayStep[], events: FreePlayInput
   for (const { source, timestampMs, midis } of events) {
     if (!midis.length) continue;
     const last = next[next.length - 1];
-    const windowMs = source === 'mic' ? MIC_ATTACK_WINDOW_MS : SIMULTANEOUS_TRIGGER_GROUP_MS;
+    const windowMs = source === 'mic' ? FREE_PLAY_MIC_CHORD_WINDOW_MS : SIMULTANEOUS_TRIGGER_GROUP_MS;
     // Anchor to the first key so a fast run cannot keep extending the same chord.
     const merge =
       last &&

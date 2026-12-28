@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -30,6 +30,7 @@ import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
 import {
   ChordHit,
+  MIC_CHORD_WINDOW_MS,
   SustainedHitEntry,
   TriggeredNotePacket,
   extractUnprocessedTriggers,
@@ -39,6 +40,7 @@ import {
   groupLessonTriggers,
   matchChordNotes,
   matchesExpectedMidi,
+  pickCoachingTargetMidi,
   recordSustainedHits,
   reconcileSustainedHits,
   retainChordHits,
@@ -62,6 +64,7 @@ export interface TheoryClassModalProps {
   micStatus?: MicStatus;
   livePitch?: PitchDetection | null;
   lastTriggeredNote?: TriggeredNotePacket | null;
+  micModalOpen?: boolean;
   onOpenMicModal?: () => void;
 }
 
@@ -126,6 +129,7 @@ const VisualConceptStage: React.FC<{
   currentBeat: number;
   stepStatuses: Record<string, 'pending' | 'hit' | 'missed'>;
   heardMidi: number | null;
+  heardMidis?: number[];
   demoBeatPulse: number | null;
   colorizeNotes: boolean;
   onPlayPreviewMidis: (midis: number[]) => void;
@@ -136,6 +140,7 @@ const VisualConceptStage: React.FC<{
   currentBeat,
   stepStatuses,
   heardMidi,
+  heardMidis = [],
   demoBeatPulse,
   colorizeNotes,
   onPlayPreviewMidis
@@ -168,6 +173,7 @@ const VisualConceptStage: React.FC<{
       showFingerNumbers={exercise.showFingerNumbers}
       colorizeNotes={colorizeNotes}
       heardMidi={heardMidi}
+      heardMidis={heardMidis}
       compact
       hideCallout
     />
@@ -514,6 +520,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
   micStatus = 'idle',
   livePitch = null,
   lastTriggeredNote = null,
+  micModalOpen = false,
   onOpenMicModal
 }) => {
   const [exerciseIdx, setExerciseIdx] = useState(0);
@@ -546,6 +553,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
   const lastMicAdvanceRef = useRef<number>(0);
   const sustainedCleanupTimerRef = useRef<number | null>(null);
   const sustainedEntriesRef = useRef<SustainedHitEntry[]>([]);
+  const partialHitsRef = useRef<ChordHit[]>([]);
   const liveActiveMidisRef = useRef<number[]>(livePitch?.activeMidis ?? []);
 
   if (lastTriggeredNote) {
@@ -553,11 +561,17 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
   }
   liveActiveMidisRef.current = livePitch?.activeMidis ?? [];
 
+  const updatePartialHits = useCallback((next: ChordHit[] | ((prev: ChordHit[]) => ChordHit[])) => {
+    const resolved = typeof next === 'function' ? next(partialHitsRef.current) : next;
+    partialHitsRef.current = resolved;
+    setPartialHits(resolved);
+  }, []);
+
   const syncSustainedState = useCallback(
     (nextEntries: SustainedHitEntry[], activeMidis: number[], nowMs: number) => {
       sustainedEntriesRef.current = nextEntries;
       const visible = getVisibleSustainedMidis(nextEntries, nowMs);
-      setPartialHits((prev) => retainChordHits(prev, visible, nowMs));
+      updatePartialHits((prev) => retainChordHits(prev, visible, nowMs, MIC_CHORD_WINDOW_MS));
       setSustainedHitMidis((prev) =>
         prev.length === visible.length && prev.every((m, idx) => m === visible[idx]) ? prev : visible
       );
@@ -577,7 +591,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
         }, nextDelay);
       }
     },
-    []
+    [updatePartialHits]
   );
 
   const clearTimers = useCallback(() => {
@@ -604,7 +618,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
     setActiveStepIndex(0);
     setCurrentBeat(0);
     setStepStatuses({});
-    setPartialHits([]);
+    updatePartialHits([]);
     lastMicAdvanceRef.current = 0;
     setHitFlashMidis([]);
     setSustainedHitMidis([]);
@@ -620,10 +634,10 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
     advancingRef.current = false;
     return () => {
       clearTimers();
-      micListener.setExpectedChord(null);
+      micListener.setExpectedNotes(null);
       micListener.setPaused(false);
     };
-  }, [module?.courseId, clearTimers]);
+  }, [module?.courseId, clearTimers, updatePartialHits]);
 
   const exercises = module?.exercises ?? [];
   const currentExercise: TheoryPracticeExercise | undefined = exercises[exerciseIdx];
@@ -690,6 +704,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
       const endId = window.setTimeout(() => {
         setDemoMidis([]);
         setDemoBeatPulse(null);
+        pianoSynth.markAudioOutput(450);
         setIsDemoPlaying(false);
       }, maxEndMs + 340);
       timersRef.current.push(endId);
@@ -710,7 +725,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
       setActiveStepIndex(0);
       setCurrentBeat(0);
       setStepStatuses({});
-      setPartialHits([]);
+      updatePartialHits([]);
       lastMicAdvanceRef.current = 0;
       setHitFlashMidis([]);
       setSustainedHitMidis([]);
@@ -721,7 +736,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
       advancingRef.current = false;
       micListener.resetTracker();
     },
-    [clearTimers, module]
+    [clearTimers, module, updatePartialHits]
   );
 
   // Auto-play demo when exercise changes (except on celebration screen)
@@ -741,18 +756,25 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
     micListener.setPaused(shouldPause);
   }, [isDemoPlaying, showCelebration, exerciseJustCleared]);
 
-  // Configure chord detector in micListener for multi-note steps
-  useEffect(() => {
-    if (!activeStep || showCelebration || isDemoPlaying) {
-      micListener.setExpectedChord(null);
-      return;
-    }
-    if (activeStep.notes.length > 1) {
-      micListener.setExpectedChord(activeStep.notes.map((n) => n.midi));
+  // Configure expected notes (single bass notes AND multi-note chords) synchronously in micListener
+  useLayoutEffect(() => {
+    if (micModalOpen) return;
+    if (
+      !module ||
+      !currentExercise ||
+      !activeStep ||
+      showCelebration ||
+      isDemoPlaying ||
+      (currentExercise.freeChoiceMidis && currentExercise.freeChoiceMidis.length > 0)
+    ) {
+      micListener.setExpectedNotes(null);
     } else {
-      micListener.setExpectedChord(null);
+      micListener.setExpectedNotes(activeStep.notes.map((n) => n.midi));
     }
-  }, [activeStep, showCelebration, isDemoPlaying]);
+    return () => {
+      if (!micModalOpen) micListener.setExpectedNotes(null);
+    };
+  }, [module, currentExercise, activeStep, showCelebration, isDemoPlaying, micModalOpen]);
 
   // Smoothly track beat position for SheetMusicView
   useEffect(() => {
@@ -895,26 +917,40 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
       }
 
       // Standard single-note or simultaneous-chord matching
+      const visibleSustained = getVisibleSustainedMidis(sustainedEntriesRef.current, nowMs);
+      const sustainedActiveMidis = Array.from(new Set([...activeNow, ...visibleSustained]));
+      const heldAnchorMidis = getVisibleSustainedMidis(
+        sustainedEntriesRef.current.filter((entry) => entry.isPlayedMidi),
+        nowMs
+      );
+      const previousStepMidis =
+        activeStepIndex > 0
+          ? currentExercise.steps[activeStepIndex - 1].notes.map((n) => n.midi)
+          : [];
       const targetMidisList = activeStep.notes.map((n) => n.midi);
       const effectivePlayedMidis = filterOctaveLenientHarmonicGhosts({
         playedMidis,
         targetMidis: targetMidisList,
         sustainedEntries: sustainedEntriesRef.current,
-        activeMidis: activeNow,
+        activeMidis: sustainedActiveMidis,
         octaveLenient,
         source,
-        nowMs
+        nowMs,
+        partialHits: partialHitsRef.current
       });
       if (effectivePlayedMidis.length === 0) return;
 
       const { hits, currentHits, complete } = matchChordNotes({
         playedMidis: effectivePlayedMidis,
         targetMidis: targetMidisList,
-        previous: partialHits,
-        activeMidis: activeNow,
+        previous: partialHitsRef.current,
+        activeMidis: sustainedActiveMidis,
         octaveLenient,
         source,
-        capturedAtMs
+        capturedAtMs,
+        chordWindowMs: MIC_CHORD_WINDOW_MS,
+        previousStepMidis,
+        heldAnchorMidis
       });
 
       if (currentHits.length > 0) {
@@ -924,21 +960,22 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
           activeNow,
           nowMs
         );
-        syncSustainedState(nextSustained, activeNow, nowMs);
 
         setWrongMidi(null);
         setDirectionHint(null);
         triggerSparkles(currentHits.map((hit) => hit.targetMidi));
 
         if (!complete) {
-          setPartialHits(hits);
+          updatePartialHits(hits);
+          syncSustainedState(nextSustained, activeNow, nowMs);
           return;
         }
 
         // Complete the step!
         const nextStreak = streak + 1;
         setStreak(nextStreak);
-        setPartialHits([]);
+        updatePartialHits([]);
+        syncSustainedState(nextSustained, activeNow, nowMs);
         setHitFlashMidis(Array.from(new Set([...targetMidisList, ...hits.map((hit) => hit.playedMidi)])));
         setStepMissCount(0);
         setStepStatuses((prev) => ({ ...prev, [activeStep.id]: 'hit' }));
@@ -946,6 +983,10 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
         lastStepAdvanceRef.current = nowMs;
 
         const isLastStep = activeStepIndex >= currentExercise.steps.length - 1;
+        if (!micModalOpen) {
+          const nextStep = isLastStep ? undefined : currentExercise.steps[activeStepIndex + 1];
+          micListener.setExpectedNotes(nextStep ? nextStep.notes.map((n) => n.midi) : null);
+        }
         if (isLastStep) {
           advancingRef.current = true;
           setExerciseJustCleared(true);
@@ -977,15 +1018,17 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
           timersRef.current.push(clearHitId);
         }
       } else {
-        // Ignore residual mic triggers from still-sustained correct keys, overtones, or post-advance grace
+        // Ignore residual mic triggers from still-sustained correct keys, overtones, post-advance grace,
+        // or brief mid-chord interference right after a partial hit
         if (
           shouldSuppressWrongMicTrigger({
             playedMidis: effectivePlayedMidis,
             sustainedEntries: sustainedEntriesRef.current,
-            activeMidis: activeNow,
+            activeMidis: sustainedActiveMidis,
             lastStepAdvanceMs: lastStepAdvanceRef.current,
             nowMs,
-            source
+            source,
+            partialHits: partialHitsRef.current
           })
         ) {
           return;
@@ -993,11 +1036,12 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
 
         // Wrong key pressed -> pure visual feedback (no text!)
         const midi = effectivePlayedMidis[0];
-        setStreak(0);
+        if (hits.length === 0) {
+          setStreak(0);
+        }
         setStepMissCount((c) => c + 1);
         setWrongMidi(midi);
-        const remainingTargets = targetMidisList.filter((m) => !hits.some((hit) => hit.targetMidi === m));
-        const nearestTarget = remainingTargets[0] ?? activeStep.notes[0].midi;
+        const nearestTarget = pickCoachingTargetMidi(midi, targetMidisList, hits);
         setDirectionHint(midi < nearestTarget ? 'right' : 'left');
 
         const clearWrongId = window.setTimeout(() => setWrongMidi(null), 320);
@@ -1013,7 +1057,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
       exerciseIdx,
       feedbackSoundsEnabled,
       isDemoPlaying,
-      partialHits,
+      micModalOpen,
       module,
       octaveLenient,
       selectExercise,
@@ -1022,7 +1066,8 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
       streak,
       syncSustainedState,
       triggerSparkles,
-      triggerTheoryCompletion
+      triggerTheoryCompletion,
+      updatePartialHits
     ]
   );
 
@@ -1116,7 +1161,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
 
   const handleClose = () => {
     clearTimers();
-    micListener.setExpectedChord(null);
+    micListener.setExpectedNotes(null);
     micListener.setPaused(false);
     onClose();
   };
@@ -1370,6 +1415,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
                   currentBeat={currentBeat}
                   stepStatuses={stepStatuses}
                   heardMidi={livePitch?.midi ?? null}
+                  heardMidis={livePitch?.activeMidis ?? []}
                   demoBeatPulse={demoBeatPulse}
                   colorizeNotes={colorizeNotes}
                   onPlayPreviewMidis={handlePlayPreviewMidis}

@@ -116,6 +116,7 @@ describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
     supportsFloatTimeDomain?: boolean;
     trackSettings?: MediaTrackSettings;
     frameValue?: number;
+    rejectFft8192?: boolean;
   } = {}) {
     const createdNodes: MockNode[] = [];
     const supportsFloat = options.supportsFloatTimeDomain ?? true;
@@ -137,17 +138,22 @@ describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
     };
 
     const destination = makeNode('destination');
-    const ctxState: { state: AudioContextState; closed: boolean } = {
+    const ctxState: { state: AudioContextState | 'interrupted'; closed: boolean } = {
       state: 'running',
       closed: false
     };
+    let lastContext: MockAudioContext | null = null;
 
     class MockAudioContext {
       public sampleRate = 48000;
       public baseLatency = 0.005;
       public destination = destination;
+      public onstatechange: (() => void) | null = null;
+      constructor() {
+        lastContext = this;
+      }
       get state() {
-        return ctxState.state;
+        return ctxState.state as AudioContextState;
       }
       resume = vi.fn(async () => {
         ctxState.state = 'running';
@@ -171,7 +177,18 @@ describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
       });
       createAnalyser = vi.fn(() => {
         const n = makeNode('analyser');
-        n.fftSize = 2048;
+        let currentFftSize = 2048;
+        Object.defineProperty(n, 'fftSize', {
+          get: () => currentFftSize,
+          set: (val: number) => {
+            if (options.rejectFft8192 && val > 4096) {
+              throw new RangeError('fftSize unsupported');
+            }
+            currentFftSize = val;
+          },
+          configurable: true,
+          enumerable: true
+        });
         n.smoothingTimeConstant = 0.8;
         if (supportsFloat) {
           n.getFloatTimeDomainData = vi.fn((buf: Float32Array) => {
@@ -241,6 +258,8 @@ describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
       getUserMedia,
       track,
       rafQueue,
+      ctxState,
+      getContext: () => lastContext,
       flushFrame: () => {
         const next = rafQueue.shift();
         if (next) next.cb(performance.now());
@@ -267,7 +286,7 @@ describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
     globalThis.cancelAnimationFrame = originalCancelRaf;
   });
 
-  it('builds 50Hz notch -> 55Hz HPF -> 7500Hz LPF -> 4096 analyser -> silent sink chain and disconnects all nodes on stop()', async () => {
+  it('builds 50Hz Q10 notch -> 42Hz HPF -> 7500Hz LPF -> 8192 analyser -> silent sink chain and disconnects all nodes on stop()', async () => {
     const mocks = setupAudioMocks({
       supportsFloatTimeDomain: true,
       trackSettings: {
@@ -284,10 +303,10 @@ describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
 
     const biquads = mocks.createdNodes.filter((n) => n.kind === 'biquad');
     expect(biquads).toHaveLength(3);
-    expect(biquads[0]).toMatchObject({ type: 'notch', frequency: { value: 50 }, Q: { value: 8 } });
+    expect(biquads[0]).toMatchObject({ type: 'notch', frequency: { value: 50 }, Q: { value: 10 } });
     expect(biquads[1]).toMatchObject({
       type: 'highpass',
-      frequency: { value: 55 },
+      frequency: { value: 42 },
       Q: { value: 0.707 }
     });
     expect(biquads[2]).toMatchObject({
@@ -302,7 +321,7 @@ describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
     expect(gains[0].gain?.value).toBe(0);
 
     const analyser = mocks.createdNodes.find((n) => n.kind === 'analyser')!;
-    expect(analyser.fftSize).toBe(4096);
+    expect(analyser.fftSize).toBe(8192);
     expect(analyser.smoothingTimeConstant).toBe(0);
 
     const diag = listener.getDiagnostics();
@@ -476,5 +495,44 @@ describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
     expect(trackerResetSpy).toHaveBeenCalledTimes(2);
 
     listener.stop();
+  });
+
+  it('falls back cleanly from fftSize=8192 to 4096 on browsers that reject 8192', async () => {
+    const mocks = setupAudioMocks({ rejectFft8192: true });
+    const listener = new PianoMicListener();
+    const ok = await listener.start();
+    expect(ok).toBe(true);
+    const analyser = mocks.createdNodes.find((n) => n.kind === 'analyser')!;
+    expect(analyser.fftSize).toBe(4096);
+    listener.stop();
+  });
+
+  it('recovers automatically when iPadOS Safari transitions AudioContext to interrupted state', async () => {
+    const mocks = setupAudioMocks();
+    const listener = new PianoMicListener();
+    const ok = await listener.start();
+    expect(ok).toBe(true);
+
+    const ctx = mocks.getContext()!;
+    expect(ctx.onstatechange).toBeTypeOf('function');
+
+    // Simulate iPadOS interruption (e.g. notification / Control Center / Lock screen)
+    mocks.ctxState.state = 'interrupted';
+    expect(listener.isAudioContextSuspended()).toBe(true);
+    expect(listener.getDiagnostics().contextState).toBe('interrupted');
+
+    // onstatechange should immediately attempt resume()
+    ctx.onstatechange!();
+    expect(ctx.resume).toHaveBeenCalledTimes(1);
+    expect(mocks.ctxState.state).toBe('running');
+
+    // Even if still interrupted on next rAF tick, tick() also resumes
+    mocks.ctxState.state = 'interrupted';
+    mocks.flushFrame();
+    expect(ctx.resume).toHaveBeenCalledTimes(2);
+
+    // stop() detaches onstatechange cleanly
+    listener.stop();
+    expect(ctx.onstatechange).toBeNull();
   });
 });

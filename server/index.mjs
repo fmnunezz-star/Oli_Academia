@@ -129,8 +129,9 @@ function serveStaticApp(req, res) {
   }
 
   const ext = path.extname(filePath).toLowerCase();
+  const isServiceWorker = path.basename(filePath) === 'sw.js';
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-  const cacheControl = ext === '.html' ? 'no-cache' : 'public, max-age=3600';
+  const cacheControl = ext === '.html' || isServiceWorker ? 'no-cache' : 'public, max-age=3600';
   const isVideo = ext === '.mp4' || ext === '.webm';
   const totalSize = fs.statSync(filePath).size;
 

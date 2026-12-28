@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Mic, Sparkles, Trophy, Volume2 } from 'lucide-react';
 import { MicStatus, micListener } from '../audio/micListener';
 import { pianoSynth } from '../audio/pianoSynth';
@@ -45,6 +45,7 @@ export interface NoteGameProps {
   micStatus: MicStatus;
   livePitch: PitchDetection | null;
   lastTriggeredNote: TriggeredNotePacket | null;
+  micModalOpen?: boolean;
   bestScore: number;
   catId?: CatId;
   accessories?: AccessoryId[];
@@ -68,6 +69,7 @@ export const NoteGame: React.FC<NoteGameProps> = ({
   micStatus,
   livePitch,
   lastTriggeredNote,
+  micModalOpen = false,
   bestScore,
   catId = 'lulu',
   accessories = [],
@@ -188,6 +190,15 @@ export const NoteGame: React.FC<NoteGameProps> = ({
     [level, pickNextNote]
   );
 
+  // Keep micListener expectedNotes synced immediately with the target note (unless MicCalibrationModal owns it)
+  useLayoutEffect(() => {
+    if (micModalOpen) return;
+    micListener.setExpectedNotes(!completionState ? [targetMidi] : null);
+    return () => {
+      if (!micModalOpen) micListener.setExpectedNotes(null);
+    };
+  }, [targetMidi, completionState, micModalOpen]);
+
   // Pause microphone listening while CelebrationOverlay is playing festive audio
   useEffect(() => {
     micListener.setPaused(Boolean(completionState));
@@ -283,7 +294,11 @@ export const NoteGame: React.FC<NoteGameProps> = ({
             });
           } else {
             setRound((r) => r + 1);
-            setTargetMidi((prev) => pickNextNote(level, prev));
+            setTargetMidi((prev) => {
+              const next = pickNextNote(level, prev);
+              if (!micModalOpen) micListener.setExpectedNotes([next]);
+              return next;
+            });
             lastRoundAdvanceRef.current = performance.now();
             isAdvancingRef.current = false;
           }
@@ -332,6 +347,7 @@ export const NoteGame: React.FC<NoteGameProps> = ({
       completionState,
       level,
       maxStreak,
+      micModalOpen,
       onFinish,
       pickNextNote,
       round,
@@ -610,6 +626,7 @@ export const NoteGame: React.FC<NoteGameProps> = ({
             showFingerNumbers={false}
             colorizeNotes={settings.colorizeNotes}
             heardMidi={livePitch?.midi ?? null}
+            heardMidis={livePitch?.activeMidis ?? []}
             wrongMidi={wrongFlash[0] ?? null}
             compact
           />
