@@ -129,8 +129,6 @@ export interface DrawingLesson {
   stepImages?: string[];
   /** Optional cover image for lesson cards (defaults to final step image) */
   coverImage?: string;
-  /** Optional progressive phase tutorial videos aligned with the 4 phases (guias, boceto, tinta, color) */
-  phaseVideos?: string[];
   steps: DrawingStep[];
   strokes: DrawingStroke[];
   annotations?: DrawingAnnotation[];

@@ -6,7 +6,6 @@ import {
   ChevronDown,
   Clock,
   Download,
-  Film,
   Flame,
   FolderHeart,
   Gift,
@@ -1186,14 +1185,6 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                                   className="w-full h-full"
                                 />
                               )}
-                              {Boolean(lesson.phaseVideos?.length) && (
-                                <span
-                                  aria-hidden="true"
-                                  className="pointer-events-none absolute bottom-0.5 left-0.5 w-3.5 h-3.5 rounded-full bg-indigo-600/90 border border-white/60 flex items-center justify-center shadow-sm"
-                                >
-                                  <Film className="w-2 h-2 text-white" />
-                                </span>
-                              )}
                               {isCompleted && (
                                 <span
                                   aria-hidden="true"
@@ -1281,13 +1272,6 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
                                   <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full storybook-glass border text-white text-xs font-display font-bold tracking-wide shadow">
                                     {lesson.code}
                                   </span>
-
-                                  {Boolean(lesson.phaseVideos?.length) && (
-                                    <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-600/90 border border-white/40 text-white text-[11px] font-display font-bold shadow">
-                                      <Film className="w-3 h-3" />
-                                      <span>Video</span>
-                                    </span>
-                                  )}
                                 </div>
 
                                 <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">

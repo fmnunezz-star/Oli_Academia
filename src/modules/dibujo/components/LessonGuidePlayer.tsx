@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  Film,
   FlipHorizontal2,
   Gift,
   Highlighter,
@@ -17,7 +16,6 @@ import {
   Maximize2,
   Minimize2,
   Pencil,
-  Play,
   RotateCcw,
   Sparkles,
   Star
@@ -333,11 +331,6 @@ export function LessonGuidePlayer({
   const [mirror, setMirror] = useState(initialMirror);
   const [wideSheet, setWideSheet] = useState(false);
   const [animKey, setAnimKey] = useState(0);
-  const [showPhaseVideo, setShowPhaseVideo] = useState(false);
-  const [videoPhaseIdx, setVideoPhaseIdx] = useState(0);
-  const [videoSpeed, setVideoSpeed] = useState<0.5 | 0.75 | 1>(1);
-  const [videoPlayAll, setVideoPlayAll] = useState(true);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   // Interactive kitten companion feedback state
   const [pettedRecently, setPettedRecently] = useState(false);
@@ -370,9 +363,6 @@ export function LessonGuidePlayer({
     setShowAllThumbnails(false);
     setViewedPhaseIdx(0);
     setShowTip(false);
-    setShowPhaseVideo(false);
-    setVideoPhaseIdx(0);
-    setVideoPlayAll(true);
 
     const rootEl = document.getElementById('root');
     if (rootEl) {
@@ -444,21 +434,6 @@ export function LessonGuidePlayer({
   const safeViewedPhaseIdx = Math.min(viewedPhaseIdx, Math.max(0, phases.length - 1));
   const viewedPhase = phases[safeViewedPhaseIdx] ?? activePhase;
 
-  const phaseVideos = lesson.phaseVideos ?? [];
-  const hasPhaseVideos = phaseVideos.length > 0;
-  const safeVideoPhaseIdx = Math.max(
-    0,
-    Math.min(videoPhaseIdx, Math.max(0, phaseVideos.length - 1))
-  );
-  const activeVideoSrc = hasPhaseVideos ? phaseVideos[safeVideoPhaseIdx] : undefined;
-  const activeVideoPhase = phases[safeVideoPhaseIdx] ?? activePhase;
-  const activePhaseHasVideo = Boolean(phaseVideos[activePhaseIdx]);
-
-  useEffect(() => {
-    if (!showPhaseVideo || !videoRef.current) return;
-    videoRef.current.playbackRate = videoSpeed;
-  }, [showPhaseVideo, activeVideoSrc, videoSpeed]);
-
   const resolvedStepLegend = useMemo<[string, string, string]>(() => {
     if (totalSteps <= 12) return stepLegend;
     if (stepLegend.some((part) => part.includes(String(totalSteps)))) {
@@ -515,7 +490,6 @@ export function LessonGuidePlayer({
     (idx: number) => {
       const clamped = Math.max(0, Math.min(idx, Math.max(0, totalSteps - 1)));
       setStepIndex(clamped);
-      setShowPhaseVideo(false);
       setComparePrev(false);
       setPeekFinal(false);
       setShowTip(false);
@@ -524,48 +498,10 @@ export function LessonGuidePlayer({
     [totalSteps]
   );
 
-  const handleTogglePhaseVideo = useCallback(() => {
-    setShowPhaseVideo((prev) => {
-      const next = !prev;
-      if (next) {
-        const targetIdx = phaseVideos[activePhaseIdx] ? activePhaseIdx : 0;
-        setVideoPhaseIdx(targetIdx);
-        setViewedPhaseIdx(targetIdx);
-        setComparePrev(false);
-        setPeekFinal(false);
-      }
-      return next;
-    });
-  }, [phaseVideos, activePhaseIdx]);
-
-  const handleOpenVideoPhase = useCallback(
-    (pIdx: number) => {
-      if (!phaseVideos[pIdx]) return;
-      setVideoPhaseIdx(pIdx);
-      setViewedPhaseIdx(pIdx);
-      setShowPhaseVideo(true);
-      setComparePrev(false);
-      setPeekFinal(false);
-    },
-    [phaseVideos]
-  );
-
-  const handleVideoEnded = useCallback(() => {
-    if (!videoPlayAll) return;
-    if (safeVideoPhaseIdx < phaseVideos.length - 1) {
-      const nextIdx = safeVideoPhaseIdx + 1;
-      setVideoPhaseIdx(nextIdx);
-      setViewedPhaseIdx(nextIdx);
-    }
-  }, [videoPlayAll, safeVideoPhaseIdx, phaseVideos.length]);
-
   const handleToggleComparePrev = useCallback(() => {
     setComparePrev((prev) => {
       const next = !prev;
-      if (next) {
-        setPeekFinal(false);
-        setShowPhaseVideo(false);
-      }
+      if (next) setPeekFinal(false);
       return next;
     });
   }, []);
@@ -573,10 +509,7 @@ export function LessonGuidePlayer({
   const handleTogglePeekFinal = useCallback(() => {
     setPeekFinal((prev) => {
       const next = !prev;
-      if (next) {
-        setComparePrev(false);
-        setShowPhaseVideo(false);
-      }
+      if (next) setComparePrev(false);
       return next;
     });
   }, []);
@@ -795,22 +728,7 @@ export function LessonGuidePlayer({
           <div className="surface-card relative rounded-3xl border-2 p-3 sm:p-4">
             {/* Compact Legend + Step Counter */}
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1">
-              {showPhaseVideo && activeVideoPhase ? (
-                <div
-                  className="flex items-center gap-2 text-[11px] sm:text-xs font-extrabold flex-wrap"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  <span className="inline-flex items-center gap-1.5 text-indigo-500">
-                    <Film className="w-3.5 h-3.5" />
-                    <span>Video tutorial</span>
-                  </span>
-                  <span style={{ color: 'var(--text-secondary)' }}>
-                    {activeVideoPhase.emoji} Fase {activeVideoPhase.number}:{' '}
-                    {activeVideoPhase.fullLabel} (pasos{' '}
-                    {formatStepRange(activeVideoPhase.startIndex, activeVideoPhase.endIndex)})
-                  </span>
-                </div>
-              ) : hasStepImages ? (
+              {hasStepImages ? (
                 <div
                   className="flex items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs font-extrabold flex-wrap"
                   style={{ color: 'var(--text-secondary)' }}
@@ -871,267 +789,101 @@ export function LessonGuidePlayer({
                   color: 'var(--pill-text)'
                 }}
               >
-                {showPhaseVideo
-                  ? `Clip ${safeVideoPhaseIdx + 1} / ${phaseVideos.length}`
-                  : `Paso ${safeStepIndex + 1} / ${totalSteps}`}
+                Paso {safeStepIndex + 1} / {totalSteps}
               </span>
             </div>
 
-            {/* Warm Sketchbook Paper Sheet Frame (aspect-aware for images and 16:9 phase videos) */}
+            {/* Warm Sketchbook Paper Sheet Frame (aspect-aware for portrait, square, and landscape) */}
             <div className="w-full flex justify-center">
-              {showPhaseVideo && activeVideoSrc ? (
-                <div
-                  className="w-full rounded-2xl overflow-hidden shadow-lg border-2 bg-[#fbfbf4]"
-                  style={{
-                    aspectRatio: '16 / 9',
-                    maxWidth: `min(100%, calc(${wideSheet ? '76vh' : '68vh'} * 1.7778))`,
-                    borderColor: 'var(--sheet-border)'
-                  }}
-                >
-                  <video
-                    key={activeVideoSrc}
-                    ref={videoRef}
-                    src={activeVideoSrc}
-                    controls
-                    playsInline
-                    autoPlay
-                    preload="metadata"
-                    onLoadedMetadata={(e) => {
-                      e.currentTarget.playbackRate = videoSpeed;
-                    }}
-                    onEnded={handleVideoEnded}
-                    className="w-full h-full object-contain bg-[#fbfbf4] block"
-                  >
-                    Tu navegador no puede reproducir este video.
-                  </video>
-                </div>
-              ) : (
-                <div
-                  onPointerDown={(e) => {
-                    if (e.pointerType === 'mouse' && e.button !== 0) return;
-                    sheetActivePointersRef.current.add(e.pointerId);
-                    if (sheetActivePointersRef.current.size > 1) {
-                      if (sheetSwipeRef.current) {
-                        sheetSwipeRef.current.multiTouchAborted = true;
-                      }
-                      return;
-                    }
-                    sheetSwipeRef.current = {
-                      pointerId: e.pointerId,
-                      x: e.clientX,
-                      y: e.clientY,
-                      startedAtMs: performance.now(),
-                      multiTouchAborted: false
-                    };
-                  }}
-                  onPointerUp={(e) => {
-                    sheetActivePointersRef.current.delete(e.pointerId);
-                    const start = sheetSwipeRef.current;
-                    if (!start || start.pointerId !== e.pointerId) {
-                      if (sheetActivePointersRef.current.size === 0) {
-                        sheetSwipeRef.current = null;
-                      }
-                      return;
-                    }
-                    sheetSwipeRef.current = null;
-                    const action = evaluateSheetSwipe({
-                      startX: start.x,
-                      startY: start.y,
-                      endX: e.clientX,
-                      endY: e.clientY,
-                      durationMs: performance.now() - start.startedAtMs,
-                      viewportWidth: typeof window !== 'undefined' ? window.innerWidth : 1024,
-                      multiTouchAborted: start.multiTouchAborted,
-                      isFirst,
-                      isLast
-                    });
-                    if (action === 'next') {
-                      handleNext();
-                    } else if (action === 'prev') {
-                      handlePrev();
-                    }
-                  }}
-                  onPointerCancel={(e) => {
-                    sheetActivePointersRef.current.delete(e.pointerId);
+              <div
+                onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
+                  sheetActivePointersRef.current.add(e.pointerId);
+                  if (sheetActivePointersRef.current.size > 1) {
                     if (sheetSwipeRef.current) {
                       sheetSwipeRef.current.multiTouchAborted = true;
                     }
+                    return;
+                  }
+                  sheetSwipeRef.current = {
+                    pointerId: e.pointerId,
+                    x: e.clientX,
+                    y: e.clientY,
+                    startedAtMs: performance.now(),
+                    multiTouchAborted: false
+                  };
+                }}
+                onPointerUp={(e) => {
+                  sheetActivePointersRef.current.delete(e.pointerId);
+                  const start = sheetSwipeRef.current;
+                  if (!start || start.pointerId !== e.pointerId) {
                     if (sheetActivePointersRef.current.size === 0) {
                       sheetSwipeRef.current = null;
                     }
-                  }}
-                  className="w-full rounded-2xl overflow-hidden shadow-lg border-2 bg-[#fffaf2] touch-pan-y"
-                  style={{
-                    aspectRatio: stageAspectRatio,
-                    maxWidth: `min(100%, calc(${wideSheet ? '76vh' : '68vh'} * ${stageAspectNum}))`,
-                    borderColor: 'var(--sheet-border)'
-                  }}
-                >
-                  <DrawingStageSvg
-                    lesson={lesson}
-                    currentStep={safeStepIndex}
-                    showGuides={showGuides}
-                    peekFinal={peekFinal}
-                    highlightNew={highlightNew}
-                    comparePrev={comparePrev && safeStepIndex > 0}
-                    mirror={mirror}
-                    animKey={animKey}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Compact Phase Video Strip (only when watching tutorial clips) */}
-            {showPhaseVideo && hasPhaseVideos && (
-              <div
-                className="mt-2.5 rounded-2xl border p-2.5 flex flex-wrap items-center justify-between gap-2"
+                    return;
+                  }
+                  sheetSwipeRef.current = null;
+                  const action = evaluateSheetSwipe({
+                    startX: start.x,
+                    startY: start.y,
+                    endX: e.clientX,
+                    endY: e.clientY,
+                    durationMs: performance.now() - start.startedAtMs,
+                    viewportWidth: typeof window !== 'undefined' ? window.innerWidth : 1024,
+                    multiTouchAborted: start.multiTouchAborted,
+                    isFirst,
+                    isLast
+                  });
+                  if (action === 'next') {
+                    handleNext();
+                  } else if (action === 'prev') {
+                    handlePrev();
+                  }
+                }}
+                onPointerCancel={(e) => {
+                  sheetActivePointersRef.current.delete(e.pointerId);
+                  if (sheetSwipeRef.current) {
+                    sheetSwipeRef.current.multiTouchAborted = true;
+                  }
+                  if (sheetActivePointersRef.current.size === 0) {
+                    sheetSwipeRef.current = null;
+                  }
+                }}
+                className="w-full rounded-2xl overflow-hidden shadow-lg border-2 bg-[#fffaf2] touch-pan-y"
                 style={{
-                  backgroundColor: 'var(--surface-muted)',
-                  borderColor: 'var(--surface-border)'
+                  aspectRatio: stageAspectRatio,
+                  maxWidth: `min(100%, calc(${wideSheet ? '76vh' : '68vh'} * ${stageAspectNum}))`,
+                  borderColor: 'var(--sheet-border)'
                 }}
               >
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {phaseVideos.map((_, pIdx) => {
-                    const p = phases[pIdx];
-                    const isPlayingClip = pIdx === safeVideoPhaseIdx;
-                    return (
-                      <button
-                        key={`vid-chip-${pIdx}`}
-                        type="button"
-                        onClick={() => handleOpenVideoPhase(pIdx)}
-                        className={`btn-tactile px-2.5 py-1 rounded-xl border text-[11px] font-display font-bold transition-all ${
-                          isPlayingClip
-                            ? 'bg-gradient-to-r from-indigo-500 to-purple-500 text-white border-indigo-700 shadow-sm'
-                            : 'hover:brightness-105'
-                        }`}
-                        style={
-                          isPlayingClip
-                            ? undefined
-                            : {
-                                backgroundColor: 'var(--surface)',
-                                borderColor: 'var(--surface-border)',
-                                color: 'var(--text-primary)'
-                              }
-                        }
-                      >
-                        {p ? `${p.emoji} ${p.number}. ${p.shortLabel}` : `Clip ${pIdx + 1}`}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <div
-                    className="inline-flex items-center rounded-xl border p-0.5"
-                    style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--surface-border)'
-                    }}
-                    role="group"
-                    aria-label="Velocidad del video"
-                  >
-                    {([0.5, 0.75, 1] as const).map((spd) => {
-                      const active = videoSpeed === spd;
-                      return (
-                        <button
-                          key={spd}
-                          type="button"
-                          onClick={() => setVideoSpeed(spd)}
-                          aria-pressed={active}
-                          className={`px-2 py-0.5 rounded-lg text-[11px] font-display font-bold transition-all ${
-                            active ? 'bg-indigo-500 text-white shadow-sm' : ''
-                          }`}
-                          style={active ? undefined : { color: 'var(--text-secondary)' }}
-                        >
-                          {spd}×
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setVideoPlayAll((v) => !v)}
-                    aria-pressed={videoPlayAll}
-                    className={`btn-tactile inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-display font-bold transition-all ${
-                      videoPlayAll
-                        ? 'bg-emerald-500 text-white border-emerald-700 shadow-sm'
-                        : 'hover:brightness-105'
-                    }`}
-                    style={
-                      videoPlayAll
-                        ? undefined
-                        : {
-                            backgroundColor: 'var(--surface)',
-                            borderColor: 'var(--surface-border)',
-                            color: 'var(--text-primary)'
-                          }
-                    }
-                    title="Reproducir las 4 fases seguidas"
-                  >
-                    <Play className="w-3 h-3" />
-                    <span>Ver seguido</span>
-                  </button>
-
-                  {activeVideoPhase && (
-                    <button
-                      type="button"
-                      onClick={() => goToStep(activeVideoPhase.startIndex)}
-                      className="btn-tactile px-2.5 py-1 rounded-xl border text-[11px] font-display font-bold hover:brightness-105"
-                      style={{
-                        backgroundColor: 'var(--surface)',
-                        borderColor: 'var(--surface-border)',
-                        color: 'var(--accent-primary)'
-                      }}
-                    >
-                      Ir a paso {activeVideoPhase.startIndex + 1}
-                    </button>
-                  )}
-                </div>
+                <DrawingStageSvg
+                  lesson={lesson}
+                  currentStep={safeStepIndex}
+                  showGuides={showGuides}
+                  peekFinal={peekFinal}
+                  highlightNew={highlightNew}
+                  comparePrev={comparePrev && safeStepIndex > 0}
+                  mirror={mirror}
+                  animKey={animKey}
+                />
               </div>
-            )}
+            </div>
 
             {/* Tactile Quick Sheet Controls (right below the drawing for instant iPad access) */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               {hasStepImages ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  {hasPhaseVideos && (
-                    <button
-                      type="button"
-                      onClick={handleTogglePhaseVideo}
-                      aria-pressed={showPhaseVideo}
-                      className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
-                        showPhaseVideo
-                          ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-indigo-800 shadow-sm'
-                          : 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white border-indigo-700 shadow-sm hover:brightness-105'
-                      }`}
-                      title="Ver el video del lápiz dibujando esta fase paso a paso"
-                    >
-                      <Film className="w-4 h-4" />
-                      <span>
-                        {showPhaseVideo
-                          ? 'Volver al paso'
-                          : activePhaseHasVideo && activePhase
-                            ? `Video Fase ${activePhase.number}`
-                            : 'Ver videos'}
-                      </span>
-                    </button>
-                  )}
-
                   <button
                     type="button"
-                    onClick={() => {
-                      setShowPhaseVideo(false);
-                      setHighlightNew((v) => !v);
-                    }}
-                    aria-pressed={highlightNew && !showPhaseVideo}
+                    onClick={() => setHighlightNew((v) => !v)}
+                    aria-pressed={highlightNew}
                     className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs font-display font-bold transition-all ${
-                      highlightNew && !showPhaseVideo
+                      highlightNew
                         ? 'bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white border-pink-700 shadow-tactile-pink'
                         : 'hover:brightness-105'
                     }`}
                     style={
-                      highlightNew && !showPhaseVideo
+                      highlightNew
                         ? undefined
                         : {
                             backgroundColor: 'var(--surface-muted)',
@@ -1302,9 +1054,6 @@ export function LessonGuidePlayer({
                             onClick={() => {
                               setShowAllThumbnails(false);
                               setViewedPhaseIdx(pIdx);
-                              if (showPhaseVideo && phaseVideos[pIdx]) {
-                                setVideoPhaseIdx(pIdx);
-                              }
                             }}
                             className={`btn-tactile px-2.5 py-1.5 rounded-2xl border text-left transition-all flex flex-col gap-0.5 ${
                               isViewed ? phase.activeTabClass : 'hover:brightness-105'

@@ -65,14 +65,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // HTTP Range (206) requests and video streams must bypass Cache API matching
-  // so iPad Safari media range playback works reliably and the offline cache stays lightweight.
-  if (
-    event.request.headers.has('range') ||
-    url.pathname.includes('/videos/') ||
-    url.pathname.endsWith('.mp4') ||
-    url.pathname.endsWith('.webm')
-  ) {
+  // HTTP Range (206) requests must bypass Cache API matching
+  // so iPad Safari media range playback works reliably.
+  if (event.request.headers.has('range')) {
     return;
   }
 
