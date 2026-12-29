@@ -3,7 +3,7 @@ import { AcademyHub } from './app/AcademyHub';
 import { applyCurrentAcademyTheme, loadAcademyCompanion } from './core/academyCompanion';
 import { loadAcademyProfile, saveAcademyProfile } from './core/academyProfile';
 import type { AcademyModule, AcademyProfile, ModuleProps } from './core/types';
-import { micListener } from './modules/piano/audio/micListener';
+import { primeLowLatencyAudioContext } from './modules/piano/audio/micGesturePrimer';
 import { CatMascot } from './modules/piano/components/CatMascot';
 import { getModuleById } from './modules/registry';
 
@@ -72,7 +72,7 @@ export function App() {
       const mod = getModuleById(moduleId);
       if (!mod || mod.status !== 'active') return;
       if (mod.id === 'piano') {
-        micListener.primeFromGesture();
+        primeLowLatencyAudioContext();
       }
       updateProfile({ lastModuleId: mod.id });
       setActiveModuleId(mod.id);

@@ -153,6 +153,7 @@ interface FallingNotePillProps {
   isMelting: boolean;
   meltStrength: number;
   seamOffsetInBarPct: number;
+  showSeamCutLine: boolean;
   isDense49: boolean;
   isBlack: boolean;
   solfege: string;
@@ -174,6 +175,7 @@ const FallingNotePill: React.FC<FallingNotePillProps> = React.memo(({
   isMelting,
   meltStrength,
   seamOffsetInBarPct,
+  showSeamCutLine,
   isDense49,
   isBlack,
   solfege,
@@ -226,16 +228,18 @@ const FallingNotePill: React.FC<FallingNotePillProps> = React.memo(({
                 'linear-gradient(0deg, rgba(255, 255, 255, 0.92) 0%, rgba(224, 242, 254, 0.62) 34%, rgba(148, 163, 184, 0.22) 70%, rgba(148, 163, 184, 0) 100%)'
             }}
           />
-          <div
-            className="absolute inset-x-0 h-[2.5px]"
-            style={{
-              bottom: `${seamOffsetInBarPct}%`,
-              opacity: Math.min(1, meltStrength),
-              background:
-                'linear-gradient(90deg, rgba(203, 213, 225, 0.78) 0%, #ffffff 30%, #e0f2fe 50%, #ffffff 70%, rgba(203, 213, 225, 0.78) 100%)',
-              boxShadow: '0 0 8px rgba(255, 255, 255, 0.9)'
-            }}
-          />
+          {showSeamCutLine && (
+            <div
+              className="absolute inset-x-0 h-[2.5px]"
+              style={{
+                bottom: `${seamOffsetInBarPct}%`,
+                opacity: Math.min(1, meltStrength),
+                background:
+                  'linear-gradient(90deg, rgba(203, 213, 225, 0.78) 0%, #ffffff 30%, #e0f2fe 50%, #ffffff 70%, rgba(203, 213, 225, 0.78) 100%)',
+                boxShadow: '0 0 8px rgba(255, 255, 255, 0.9)'
+              }}
+            />
+          )}
         </div>
       )}
 
@@ -654,6 +658,7 @@ export const FallingNotesView: React.FC<FallingNotesViewProps> = React.memo(({
                     isMelting={isMelting}
                     meltStrength={meltStrength}
                     seamOffsetInBarPct={seamOffsetInBarPct}
+                    showSeamCutLine={!playbackClock}
                     isDense49={isDense49}
                     isBlack={rect.isBlack}
                     solfege={midiToSolfege(n.midi)}

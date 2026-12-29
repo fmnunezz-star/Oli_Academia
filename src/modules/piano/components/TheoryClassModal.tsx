@@ -26,6 +26,7 @@ import {
   UserSettings
 } from '../types/music';
 import { CatMascot } from './CatMascot';
+import { KassiaIceFireCanvas } from './KassiaIceFireCanvas';
 import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
 import {
@@ -33,6 +34,7 @@ import {
   MIC_CHORD_WINDOW_MS,
   SustainedHitEntry,
   TriggeredNotePacket,
+  computeVisualWrongMidis,
   extractUnprocessedTriggers,
   filterOctaveLenientHarmonicGhosts,
   getNextSustainedExpiryDelayMs,
@@ -67,6 +69,8 @@ export interface TheoryClassModalProps {
   micModalOpen?: boolean;
   onOpenMicModal?: () => void;
 }
+
+const EMPTY_MIDIS: number[] = [];
 
 const PC_KEY_MAP: Record<string, number> = {
   z: 48,
@@ -538,6 +542,8 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
   const [directionHint, setDirectionHint] = useState<'left' | 'right' | null>(null);
   const [stepMissCount, setStepMissCount] = useState(0);
   const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
+  const [pressedMidis, setPressedMidis] = useState<number[]>(EMPTY_MIDIS);
+  const [extraIceBurstNotes, setExtraIceBurstNotes] = useState<Record<number, number>>({});
   const [streak, setStreak] = useState(0);
   const [exerciseJustCleared, setExerciseJustCleared] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
@@ -555,6 +561,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
   const sustainedEntriesRef = useRef<SustainedHitEntry[]>([]);
   const partialHitsRef = useRef<ChordHit[]>([]);
   const liveActiveMidisRef = useRef<number[]>(livePitch?.activeMidis ?? []);
+  const prevPressedMidisRef = useRef<number[]>(EMPTY_MIDIS);
 
   if (lastTriggeredNote) {
     latestSeqRef.current = lastTriggeredNote.seq;
@@ -601,6 +608,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
       window.clearTimeout(sustainedCleanupTimerRef.current);
       sustainedCleanupTimerRef.current = null;
     }
+    pianoSynth.stopAllNotes();
     setDemoMidis([]);
     setDemoBeatPulse(null);
     setIsDemoPlaying(false);
@@ -626,12 +634,14 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
     setDirectionHint(null);
     setStepMissCount(0);
     setSparkleNotes({});
+    setExtraIceBurstNotes({});
     setStreak(0);
     setExerciseJustCleared(false);
     setShowCelebration(false);
     setRewardSummary(null);
     awardedRef.current = false;
     advancingRef.current = false;
+    if (!module?.courseId) return;
     return () => {
       clearTimers();
       micListener.setExpectedNotes(null);
@@ -750,11 +760,12 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [module?.courseId, exerciseIdx, showCelebration]);
 
-  // Pause mic during demo playback or celebration fanfare
+  // Pause mic during demo playback or celebration fanfare (only while modal is open)
   useEffect(() => {
+    if (!module) return;
     const shouldPause = isDemoPlaying || showCelebration || exerciseJustCleared;
     micListener.setPaused(shouldPause);
-  }, [isDemoPlaying, showCelebration, exerciseJustCleared]);
+  }, [module, isDemoPlaying, showCelebration, exerciseJustCleared]);
 
   // Configure expected notes (single bass notes AND multi-note chords) synchronously in micListener
   useLayoutEffect(() => {
@@ -1106,11 +1117,32 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
     syncSustainedState(nextEntries, active, nowMs);
   }, [livePitch, syncSustainedState]);
 
-  // PC keyboard support
+  const handleClose = useCallback(() => {
+    clearTimers();
+    micListener.setExpectedNotes(null);
+    micListener.setPaused(false);
+    onClose();
+  }, [clearTimers, onClose]);
+
+  // PC keyboard support + Escape to close
   useEffect(() => {
     if (!module) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'Escape' && !micModalOpen) {
+        e.preventDefault();
+        handleClose();
+        return;
+      }
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || micModalOpen) return;
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          e.target.tagName === 'INPUT' ||
+          e.target.tagName === 'TEXTAREA' ||
+          e.target.tagName === 'SELECT')
+      ) {
+        return;
+      }
       const midi = PC_KEY_MAP[e.key.toLowerCase()];
       if (midi !== undefined) {
         evaluatePlayedMidi(midi, true, 'keyboard');
@@ -1118,7 +1150,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [module, evaluatePlayedMidi]);
+  }, [module, evaluatePlayedMidi, handleClose, micModalOpen]);
 
   const handlePlayPreviewMidis = useCallback((midis: number[]) => {
     pianoSynth.unlock();
@@ -1141,6 +1173,73 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
     return activeStep.notes.filter((note) => !partialHits.some((hit) => hit.targetMidi === note.midi));
   }, [activeStep, currentExercise, partialHits, showCelebration, stepMissCount]);
 
+  const kassiaIceFire = settings?.kassiaIceFire ?? true;
+  const highlightedHits = useMemo(
+    () =>
+      partialHits.length
+        ? partialHits.flatMap((hit) => [hit.targetMidi, hit.playedMidi])
+        : hitFlashMidis,
+    [partialHits, hitFlashMidis]
+  );
+  const liveHeardMidis = useMemo(
+    () =>
+      livePitch?.activeMidis && livePitch.activeMidis.length > 0
+        ? livePitch.activeMidis
+        : livePitch
+          ? [livePitch.midi]
+          : EMPTY_MIDIS,
+    [livePitch]
+  );
+  const visualWrongSet = useMemo(() => {
+    if (wrongMidi === null && liveHeardMidis.length === 0) return new Set<number>();
+    return computeVisualWrongMidis({
+      wrongMidi,
+      targetMidis: keyboardTargetNotes.map((n) => n.midi),
+      heardMidis: liveHeardMidis,
+      hitMidis: highlightedHits,
+      sustainedHitMidis,
+      octaveLenient
+    });
+  }, [wrongMidi, keyboardTargetNotes, liveHeardMidis, highlightedHits, sustainedHitMidis, octaveLenient]);
+
+  const iceFireActiveMidis = useMemo(() => {
+    if (!kassiaIceFire) return EMPTY_MIDIS;
+    const set = new Set<number>();
+    for (const m of pressedMidis) {
+      if (!visualWrongSet.has(m)) set.add(m);
+    }
+    for (const m of demoMidis) set.add(m);
+    for (const m of highlightedHits) set.add(m);
+    for (const m of sustainedHitMidis) set.add(m);
+    for (const m of liveHeardMidis) {
+      if (!visualWrongSet.has(m)) set.add(m);
+    }
+    return set.size > 0 ? Array.from(set).sort((a, b) => a - b) : EMPTY_MIDIS;
+  }, [kassiaIceFire, pressedMidis, visualWrongSet, demoMidis, highlightedHits, sustainedHitMidis, liveHeardMidis]);
+
+  useEffect(() => {
+    const prevSet = new Set(prevPressedMidisRef.current);
+    prevPressedMidisRef.current = pressedMidis;
+    if (!kassiaIceFire || pressedMidis.length === 0) return;
+    const newlyPressed = pressedMidis.filter((m) => !prevSet.has(m) && !visualWrongSet.has(m));
+    if (newlyPressed.length > 0) {
+      setExtraIceBurstNotes((prev) => {
+        const next = { ...prev };
+        for (const m of newlyPressed) next[m] = (next[m] ?? 0) + 1;
+        return next;
+      });
+    }
+  }, [kassiaIceFire, pressedMidis, visualWrongSet]);
+
+  const iceFireBurstNotes = useMemo(() => {
+    const merged: Record<number, number> = { ...sparkleNotes };
+    for (const [key, count] of Object.entries(extraIceBurstNotes)) {
+      const midi = Number(key);
+      merged[midi] = (merged[midi] ?? 0) + count;
+    }
+    return merged;
+  }, [sparkleNotes, extraIceBurstNotes]);
+
   if (!module || !currentExercise) return null;
 
   const catMood: CatMood = showCelebration || exerciseJustCleared
@@ -1159,19 +1258,13 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
     ? CAT_MAP[rewardSummary.milestoneCatUnlocked]
     : null;
 
-  const handleClose = () => {
-    clearTimers();
-    micListener.setExpectedNotes(null);
-    micListener.setPaused(false);
-    onClose();
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 bg-[#0c061c]/82 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label={`Teoría en el Piano Nivel ${module.levelNumber}`}
+      onClick={handleClose}
     >
       {/* Confetti celebration rain */}
       {showCelebration && (
@@ -1198,7 +1291,10 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
         </div>
       )}
 
-      <div className="relative w-full max-w-4xl surface-card bg-michi-pattern border-2 border-[var(--surface-border)] rounded-[2rem] overflow-hidden flex flex-col max-h-[95vh] animate-pop-bounce">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-4xl surface-card bg-michi-pattern border-2 border-[var(--surface-border)] rounded-[2rem] overflow-hidden flex flex-col max-h-[95vh] animate-pop-bounce"
+      >
         {/* Compact Icon & Symbol Header (ZERO prose text) */}
         <div
           className="px-4 sm:px-6 py-3 border-b border-[var(--surface-border)] flex items-center justify-between gap-2.5"
@@ -1460,28 +1556,36 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
             </div>
 
             {/* Full Interactive Piano Keyboard (Touch + Mic + PC Keyboard) */}
-            <div className="w-full">
+            <div className="relative w-full overflow-visible">
+              <KassiaIceFireCanvas
+                minMidi={currentExercise.keyRange[0]}
+                maxMidi={currentExercise.keyRange[1]}
+                activeMidis={iceFireActiveMidis}
+                burstNotes={iceFireBurstNotes}
+                enabled={kassiaIceFire}
+                insetXClass="inset-x-1.5"
+                className="absolute inset-x-0 bottom-[calc(100%-16px)] h-28 sm:h-32 z-30"
+              />
               <PianoKeyboard
                 minMidi={currentExercise.keyRange[0]}
                 maxMidi={currentExercise.keyRange[1]}
                 targetNotes={keyboardTargetNotes}
                 heardMidi={livePitch?.midi ?? null}
                 heardMidis={livePitch?.activeMidis ?? []}
-                hitMidis={partialHits.length
-                  ? partialHits.flatMap((hit) => [hit.targetMidi, hit.playedMidi])
-                  : hitFlashMidis}
+                hitMidis={highlightedHits}
                 sustainedHitMidis={sustainedHitMidis}
                 demoMidis={demoMidis}
                 spotlightMidis={currentExercise.spotlightMidis}
                 wrongMidi={wrongMidi}
                 octaveLenient={octaveLenient}
-                kassiaIceFire={settings?.kassiaIceFire ?? true}
+                kassiaIceFire={kassiaIceFire}
+                onPressedMidisChange={setPressedMidis}
                 showNoteNames={currentExercise.showKeyNoteNames}
                 hideBlackKeyNames={currentExercise.hideBlackKeyNames}
                 showFingerNumbers={currentExercise.showFingerNumbers}
                 colorizeNotes={colorizeNotes}
                 keyEffectId={keyEffectId}
-                sparkleNotes={sparkleNotes}
+                sparkleNotes={kassiaIceFire && keyEffectId === 'sparkles' ? undefined : sparkleNotes}
                 heightClass={currentExercise.clef === 'grand' ? 'h-32 sm:h-36' : 'h-40 sm:h-44'}
                 onKeyPress={(midi) => evaluatePlayedMidi(midi, true, 'touch')}
               />

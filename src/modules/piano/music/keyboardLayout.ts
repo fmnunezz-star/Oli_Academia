@@ -81,3 +81,50 @@ export function buildKeyboardLayout(minMidi: number, maxMidi: number): KeyRect[]
 
   return rects;
 }
+
+/**
+ * Pure geometric hit-test for normalized pointer coordinates `(relXNorm, relYNorm)`
+ * inside the keybed bounding box (`0..1` horizontal, `0..1` vertical).
+ *
+ * - Black keys occupy the top `blackKeyHeightRatio` (default `0.60`, matching `height: '60%'`)
+ *   and take priority over the underlying white keys.
+ * - Allows a small vertical drag margin (`-0.04..1.06`) so fast iPad finger glissandos
+ *   don't drop out if a finger grazes the top felt or bottom key bevel.
+ * - Returns `null` when the pointer moves outside the keyboard bounds.
+ */
+export function hitTestKeyboardMidi(
+  layout: readonly KeyRect[],
+  relXNorm: number,
+  relYNorm: number,
+  blackKeyHeightRatio = 0.6
+): number | null {
+  if (!Number.isFinite(relXNorm) || !Number.isFinite(relYNorm) || layout.length === 0) {
+    return null;
+  }
+  if (relXNorm < 0 || relXNorm > 1 || relYNorm < -0.04 || relYNorm > 1.06) {
+    return null;
+  }
+
+  const xPct = relXNorm * 100;
+  const EPS = 1e-5;
+
+  if (relYNorm <= blackKeyHeightRatio) {
+    for (let i = 0; i < layout.length; i++) {
+      const k = layout[i];
+      if (!k.isBlack) continue;
+      if (xPct >= k.leftPct - EPS && xPct <= k.leftPct + k.widthPct + EPS) {
+        return k.midi;
+      }
+    }
+  }
+
+  for (let i = 0; i < layout.length; i++) {
+    const k = layout[i];
+    if (k.isBlack) continue;
+    if (xPct >= k.leftPct - EPS && xPct <= k.leftPct + k.widthPct + EPS) {
+      return k.midi;
+    }
+  }
+
+  return null;
+}

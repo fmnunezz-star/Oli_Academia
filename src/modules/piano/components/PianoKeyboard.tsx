@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { buildKeyboardLayout } from '../music/keyboardLayout';
+import { buildKeyboardLayout, hitTestKeyboardMidi } from '../music/keyboardLayout';
 import { getNoteColor, midiToOctave, midiToSolfege } from '../music/noteUtils';
 import { KeyEffectId, SongNote } from '../types/music';
 import { KeySparkles } from './KeySparkles';
@@ -65,7 +65,8 @@ interface WhitePianoKeyProps {
   keyEffectId: KeyEffectId;
   sparkleTrigger: number;
   onKeyDown: (midi: number, e: React.PointerEvent) => void;
-  onKeyUp: (midi: number) => void;
+  onKeyboardActivate: (midi: number) => void;
+  onKeyboardDeactivate: (midi: number) => void;
 }
 
 const WhitePianoKey: React.FC<WhitePianoKeyProps> = React.memo(({
@@ -91,7 +92,8 @@ const WhitePianoKey: React.FC<WhitePianoKeyProps> = React.memo(({
   keyEffectId,
   sparkleTrigger,
   onKeyDown,
-  onKeyUp
+  onKeyboardActivate,
+  onKeyboardDeactivate
 }) => {
   const isKeyDown = isPressed || isDemo || isHit || isWrong || isHeard;
   const isIceActive = kassiaIceFire && !isWrong && (isPressed || isDemo || isHit || isHeard);
@@ -149,9 +151,18 @@ const WhitePianoKey: React.FC<WhitePianoKeyProps> = React.memo(({
       type="button"
       aria-label={`Tecla ${midiToSolfege(midi, true)}`}
       onPointerDown={(e) => onKeyDown(midi, e)}
-      onPointerUp={() => onKeyUp(midi)}
-      onPointerLeave={() => onKeyUp(midi)}
-      onPointerCancel={() => onKeyUp(midi)}
+      onKeyDown={(e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+          e.preventDefault();
+          onKeyboardActivate(midi);
+        }
+      }}
+      onKeyUp={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          onKeyboardDeactivate(midi);
+        }
+      }}
+      onBlur={() => onKeyboardDeactivate(midi)}
       style={{
         left: `${leftPct}%`,
         width: `${widthPct}%`,
@@ -213,7 +224,7 @@ const WhitePianoKey: React.FC<WhitePianoKeyProps> = React.memo(({
             aria-hidden="true"
           />
           <span
-            className={`relative z-[1] mb-1 rounded-full bg-rose-700 text-white font-display font-bold shadow-md border border-white leading-none ${
+            className={`pointer-events-none relative z-[1] mb-1 rounded-full bg-rose-700 text-white font-display font-bold shadow-md border border-white leading-none ${
               isDense49 ? 'px-1 py-0.5 text-[9px] sm:text-[10px]' : 'px-1.5 py-0.5 text-[10px] sm:text-xs'
             }`}
             title={`Tocaste ${midiToSolfege(midi, true)}`}
@@ -226,7 +237,7 @@ const WhitePianoKey: React.FC<WhitePianoKeyProps> = React.memo(({
       {/* Target finger badge (skip continuous pulse when already lit by hit/demo) */}
       {isTarget && !isWrong && (
         <div
-          className={`relative z-[1] mb-1 flex flex-col items-center ${
+          className={`pointer-events-none relative z-[1] mb-1 flex flex-col items-center ${
             isHit || isDemo ? '' : 'animate-pulse-soft'
           }`}
         >
@@ -247,13 +258,13 @@ const WhitePianoKey: React.FC<WhitePianoKeyProps> = React.memo(({
 
       {/* Spotlight anchor dot */}
       {isSpotlight && !isTarget && !isDemo && (
-        <span className="relative z-[1] mb-1 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-amber-400 ring-4 ring-amber-300/40 animate-pulse" />
+        <span className="pointer-events-none relative z-[1] mb-1 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-amber-400 ring-4 ring-amber-300/40 animate-pulse" />
       )}
 
       {/* Live microphone detected indicator (free play / non-targetless mode) */}
       {isHeard && !isTarget && !isWrong && !isHit && (
         <span
-          className={`relative z-[1] mb-1 rounded-full bg-amber-500 text-white font-display font-bold shadow-md border border-white leading-none ${
+          className={`pointer-events-none relative z-[1] mb-1 rounded-full bg-amber-500 text-white font-display font-bold shadow-md border border-white leading-none ${
             isDense49 ? 'px-1 py-0.5 text-[9px]' : 'px-1.5 py-0.5 text-[10px] sm:text-xs'
           }`}
           title={`Nota escuchada: ${midiToSolfege(midi, true)}`}
@@ -265,7 +276,7 @@ const WhitePianoKey: React.FC<WhitePianoKeyProps> = React.memo(({
       {/* Middle C paw marker */}
       {isMiddleC && showNoteNames && (
         <span
-          className={`relative z-[1] mb-0.5 rounded-full bg-pink-100 text-pink-700 font-display font-bold tracking-tight border border-pink-300 flex items-center gap-0.5 shadow-sm ${
+          className={`pointer-events-none relative z-[1] mb-0.5 rounded-full bg-pink-100 text-pink-700 font-display font-bold tracking-tight border border-pink-300 flex items-center gap-0.5 shadow-sm ${
             isDense49 ? 'px-1 py-0.5 text-[8px] sm:text-[9px]' : 'px-1.5 py-0.5 text-[9px] sm:text-[10px]'
           }`}
           title="Do Central (Do4)"
@@ -278,7 +289,7 @@ const WhitePianoKey: React.FC<WhitePianoKeyProps> = React.memo(({
       {/* Note label */}
       {showNoteNames && (
         <span
-          className={`relative z-[1] font-display font-bold leading-none ${
+          className={`pointer-events-none relative z-[1] font-display font-bold leading-none ${
             isDense49 ? 'text-[9px] sm:text-[11px]' : 'text-xs sm:text-sm'
           } ${
             isWrong || isHit
@@ -325,7 +336,8 @@ interface BlackPianoKeyProps {
   keyEffectId: KeyEffectId;
   sparkleTrigger: number;
   onKeyDown: (midi: number, e: React.PointerEvent) => void;
-  onKeyUp: (midi: number) => void;
+  onKeyboardActivate: (midi: number) => void;
+  onKeyboardDeactivate: (midi: number) => void;
 }
 
 const BlackPianoKey: React.FC<BlackPianoKeyProps> = React.memo(({
@@ -349,7 +361,8 @@ const BlackPianoKey: React.FC<BlackPianoKeyProps> = React.memo(({
   keyEffectId,
   sparkleTrigger,
   onKeyDown,
-  onKeyUp
+  onKeyboardActivate,
+  onKeyboardDeactivate
 }) => {
   const isKeyDown = isPressed || isDemo || isHit || isWrong || isHeard;
   const isIceActive = kassiaIceFire && !isWrong && (isPressed || isDemo || isHit || isHeard);
@@ -398,9 +411,18 @@ const BlackPianoKey: React.FC<BlackPianoKeyProps> = React.memo(({
       type="button"
       aria-label={`Tecla ${midiToSolfege(midi, true)}`}
       onPointerDown={(e) => onKeyDown(midi, e)}
-      onPointerUp={() => onKeyUp(midi)}
-      onPointerLeave={() => onKeyUp(midi)}
-      onPointerCancel={() => onKeyUp(midi)}
+      onKeyDown={(e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+          e.preventDefault();
+          onKeyboardActivate(midi);
+        }
+      }}
+      onKeyUp={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          onKeyboardDeactivate(midi);
+        }
+      }}
+      onBlur={() => onKeyboardDeactivate(midi)}
       style={{
         left: `${leftPct}%`,
         width: `${widthPct}%`,
@@ -461,19 +483,19 @@ const BlackPianoKey: React.FC<BlackPianoKeyProps> = React.memo(({
             className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-white shadow-md z-30"
             aria-hidden="true"
           />
-          <span className="relative z-[1] mb-0.5 px-1 py-0.5 rounded-full bg-white text-rose-600 font-display font-bold text-[8px] leading-none shadow">
+          <span className="pointer-events-none relative z-[1] mb-0.5 px-1 py-0.5 rounded-full bg-white text-rose-600 font-display font-bold text-[8px] leading-none shadow">
             ♪
           </span>
         </>
       )}
       {!isWrong && isHeard && !isTarget && !isHit && (
-        <span className="relative z-[1] mb-0.5 px-1 py-0.5 rounded-full bg-white/90 text-amber-900 font-display font-bold text-[8px] leading-none shadow">
+        <span className="pointer-events-none relative z-[1] mb-0.5 px-1 py-0.5 rounded-full bg-white/90 text-amber-900 font-display font-bold text-[8px] leading-none shadow">
           ♪
         </span>
       )}
       {isTarget && !isWrong && showFingerNumbers && targetFinger && (
         <span
-          className={`relative z-[1] mb-0.5 rounded-full bg-white text-[#3b1d5e] font-display font-bold flex items-center justify-center shadow ${
+          className={`pointer-events-none relative z-[1] mb-0.5 rounded-full bg-white text-[#3b1d5e] font-display font-bold flex items-center justify-center shadow ${
             isDense49 ? 'w-4 h-4 sm:w-6 sm:h-6 text-[10px] sm:text-xs' : 'w-6 h-6 sm:w-7 sm:h-7 text-xs sm:text-sm'
           }`}
         >
@@ -481,7 +503,7 @@ const BlackPianoKey: React.FC<BlackPianoKeyProps> = React.memo(({
         </span>
       )}
       {showNoteNames && !hideBlackKeyNames && !isDense49 && (
-        <span className="relative z-[1] font-display text-[10px] font-bold leading-none opacity-95">
+        <span className="pointer-events-none relative z-[1] font-display text-[10px] font-bold leading-none opacity-95">
           {midiToSolfege(midi)}
         </span>
       )}
@@ -597,25 +619,160 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = React.memo(({
     return { outOfRangeLow: low, outOfRangeHigh: high };
   }, [wrongSet, heardSet, minMidi, maxMidi]);
 
-  const handleDown = useCallback((midi: number, e: React.PointerEvent) => {
-    e.preventDefault();
-    setPressedMidis((prev) => {
-      if (prev.has(midi)) return prev;
-      const next = new Set(prev);
-      next.add(midi);
-      return next;
-    });
-    onKeyPressRef.current?.(midi);
-  }, []);
+  const keybedRef = useRef<HTMLDivElement | null>(null);
+  const activePointersRef = useRef<Map<number, number>>(new Map());
+  const keyboardHeldRef = useRef<Set<number>>(new Set());
 
-  const handleUp = useCallback((midi: number) => {
+  const syncPressedState = useCallback(() => {
+    const next = new Set<number>();
+    for (const midi of activePointersRef.current.values()) {
+      if (midi >= 0) next.add(midi);
+    }
+    for (const midi of keyboardHeldRef.current) {
+      next.add(midi);
+    }
     setPressedMidis((prev) => {
-      if (!prev.has(midi)) return prev;
-      const next = new Set(prev);
-      next.delete(midi);
+      if (prev.size === next.size) {
+        let same = true;
+        for (const m of next) {
+          if (!prev.has(m)) {
+            same = false;
+            break;
+          }
+        }
+        if (same) return prev;
+      }
       return next.size === 0 ? EMPTY_SET : next;
     });
   }, []);
+
+  const releasePointer = useCallback(
+    (pointerId: number) => {
+      if (!activePointersRef.current.has(pointerId)) return;
+      activePointersRef.current.delete(pointerId);
+      syncPressedState();
+    },
+    [syncPressedState]
+  );
+
+  const releaseAllInputs = useCallback(() => {
+    if (activePointersRef.current.size === 0 && keyboardHeldRef.current.size === 0) return;
+    activePointersRef.current.clear();
+    keyboardHeldRef.current.clear();
+    setPressedMidis((prev) => (prev.size === 0 ? prev : EMPTY_SET));
+  }, []);
+
+  useEffect(() => {
+    let changed = false;
+    for (const [pid, midi] of Array.from(activePointersRef.current.entries())) {
+      if (midi >= 0 && (midi < minMidi || midi > maxMidi)) {
+        activePointersRef.current.set(pid, -1);
+        changed = true;
+      }
+    }
+    for (const midi of Array.from(keyboardHeldRef.current)) {
+      if (midi < minMidi || midi > maxMidi) {
+        keyboardHeldRef.current.delete(midi);
+        changed = true;
+      }
+    }
+    if (changed) {
+      syncPressedState();
+    }
+  }, [minMidi, maxMidi, syncPressedState]);
+
+  useEffect(() => {
+    const onGlobalPointerEnd = (e: PointerEvent) => {
+      releasePointer(e.pointerId);
+    };
+    const onWindowBlur = () => {
+      releaseAllInputs();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') {
+        releaseAllInputs();
+      }
+    };
+
+    window.addEventListener('pointerup', onGlobalPointerEnd);
+    window.addEventListener('pointercancel', onGlobalPointerEnd);
+    window.addEventListener('blur', onWindowBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pointerup', onGlobalPointerEnd);
+      window.removeEventListener('pointercancel', onGlobalPointerEnd);
+      window.removeEventListener('blur', onWindowBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [releaseAllInputs, releasePointer]);
+
+  const handleDown = useCallback(
+    (midi: number, e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      try {
+        keybedRef.current?.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Synthetic or non-capturable pointers fall back to bubbling + global pointerup
+      }
+      activePointersRef.current.set(e.pointerId, midi);
+      syncPressedState();
+      onKeyPressRef.current?.(midi);
+    },
+    [syncPressedState]
+  );
+
+  const handleKeybedPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!activePointersRef.current.has(e.pointerId)) return;
+      const el = keybedRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const relX = (e.clientX - rect.left) / rect.width;
+      const relY = (e.clientY - rect.top) / rect.height;
+      const hitMidi = hitTestKeyboardMidi(layout, relX, relY);
+      const prevMidi = activePointersRef.current.get(e.pointerId) ?? -1;
+      const nextMidi = hitMidi ?? -1;
+
+      if (nextMidi === prevMidi) return;
+
+      activePointersRef.current.set(e.pointerId, nextMidi);
+      syncPressedState();
+      if (nextMidi >= 0) {
+        onKeyPressRef.current?.(nextMidi);
+      }
+    },
+    [layout, syncPressedState]
+  );
+
+  const handleKeybedPointerEnd = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      releasePointer(e.pointerId);
+    },
+    [releasePointer]
+  );
+
+  const handleKeyboardActivate = useCallback(
+    (midi: number) => {
+      if (!keyboardHeldRef.current.has(midi)) {
+        keyboardHeldRef.current.add(midi);
+        syncPressedState();
+      }
+      onKeyPressRef.current?.(midi);
+    },
+    [syncPressedState]
+  );
+
+  const handleKeyboardDeactivate = useCallback(
+    (midi: number) => {
+      if (!keyboardHeldRef.current.has(midi)) return;
+      keyboardHeldRef.current.delete(midi);
+      syncPressedState();
+    },
+    [syncPressedState]
+  );
 
   return (
     <div
@@ -664,6 +821,11 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = React.memo(({
 
       {/* Keybed */}
       <div
+        ref={keybedRef}
+        onPointerMove={handleKeybedPointerMove}
+        onPointerUp={handleKeybedPointerEnd}
+        onPointerCancel={handleKeybedPointerEnd}
+        onLostPointerCapture={handleKeybedPointerEnd}
         className={`relative w-full ${heightClass} rounded-b-2xl bg-[#f5effc] overflow-visible`}
         style={{ contain: 'layout style' }}
       >
@@ -695,7 +857,8 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = React.memo(({
               keyEffectId={keyEffectId}
               sparkleTrigger={sparkleNotes?.[k.midi] ?? 0}
               onKeyDown={handleDown}
-              onKeyUp={handleUp}
+              onKeyboardActivate={handleKeyboardActivate}
+              onKeyboardDeactivate={handleKeyboardDeactivate}
             />
           );
         })}
@@ -726,7 +889,8 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = React.memo(({
               keyEffectId={keyEffectId}
               sparkleTrigger={sparkleNotes?.[k.midi] ?? 0}
               onKeyDown={handleDown}
-              onKeyUp={handleUp}
+              onKeyboardActivate={handleKeyboardActivate}
+              onKeyboardDeactivate={handleKeyboardDeactivate}
             />
           );
         })}

@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Award, Check, Heart, Lock, Palette, Shirt, Sparkles, Star, X } from 'lucide-react';
 import { pianoSynth } from '../audio/pianoSynth';
-import { ALL_LESSONS } from '../data/curriculum';
+import { PIANO_NIVEL_1_LESSON_IDS } from '../data/curriculumManifest';
 import {
   ACCESSORIES_CATALOG,
   ACCESSORY_MAP,
@@ -68,17 +68,39 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
   const studentName = profile.settings.studentName || 'Oli';
   const equippedCat = CAT_MAP[rewards.equippedCatId] ?? CAT_MAP.lulu;
 
-  const nivel1Lessons = useMemo(
-    () => ALL_LESSONS.filter((l) => l.courseId === 'nivel-1'),
-    []
-  );
-  const nivel1DoneCount = nivel1Lessons.filter(
-    (l) => (profile.progress[l.id]?.stars ?? 0) > 0
+  const timersRef = useRef<number[]>([]);
+
+  const scheduleTimer = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
+    };
+  }, [onClose]);
+
+  const nivel1DoneCount = PIANO_NIVEL_1_LESSON_IDS.filter(
+    (id) => (profile.progress[id]?.stars ?? 0) > 0
   ).length;
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    window.setTimeout(() => {
+    scheduleTimer(() => {
       setToastMessage((curr) => (curr === msg ? null : curr));
     }, 2800);
   };
@@ -95,7 +117,7 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
         ? `${equippedCat.name} ronronea súper feliz por tu caricia 💜`
         : `¡Miau! ${equippedCat.name} te quiere mucho, ${studentName} 🐾`
     );
-    window.setTimeout(() => setPetMood('idle'), 1400);
+    scheduleTimer(() => setPetMood('idle'), 1400);
   };
 
   const handleBuyOrEquipCat = (catId: CatId) => {
@@ -109,7 +131,7 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
       pianoSynth.playCatPurrOrMeow('meow', enableSounds);
       setPetMood('happy');
       showToast(`¡${def.name} ahora te acompaña a tocar! 🐾`);
-      window.setTimeout(() => setPetMood('idle'), 1200);
+      scheduleTimer(() => setPetMood('idle'), 1200);
       return;
     }
 
@@ -117,14 +139,14 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
     if (!res.ok) return;
     onUpdateProfile(res.nextProfile);
     pianoSynth.playUnlockSparkle(enableSounds);
-    window.setTimeout(() => pianoSynth.playCatPurrOrMeow('meow', enableSounds), 360);
+    scheduleTimer(() => pianoSynth.playCatPurrOrMeow('meow', enableSounds), 360);
     setPetMood('celebrating');
     const badgeNote =
       res.newlyUnlockedBadges.length > 0
         ? ` · ¡+15🐟 Medalla ${res.newlyUnlockedBadges[0].title}!`
         : '';
     showToast(`🎉 ¡Adoptaste a ${def.name}!${badgeNote}`);
-    window.setTimeout(() => setPetMood('idle'), 1800);
+    scheduleTimer(() => setPetMood('idle'), 1800);
   };
 
   const handleBuyOrToggleAccessory = (accId: AccessoryId) => {
@@ -140,7 +162,7 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
         pianoSynth.playCoinChime(enableSounds);
         setPetMood('happy');
         showToast(`✨ ¡Qué lindo le queda ${def.name} a ${equippedCat.name}!`);
-        window.setTimeout(() => setPetMood('idle'), 1100);
+        scheduleTimer(() => setPetMood('idle'), 1100);
       }
       return;
     }
@@ -151,7 +173,7 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
     pianoSynth.playUnlockSparkle(enableSounds);
     setPetMood('celebrating');
     showToast(`🎁 ¡Estrenaste ${def.name} en ${equippedCat.name}!`);
-    window.setTimeout(() => setPetMood('idle'), 1600);
+    scheduleTimer(() => setPetMood('idle'), 1600);
   };
 
   const handleBuyOrEquipEffect = (effectId: KeyEffectId) => {
@@ -250,8 +272,10 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`El Refugio de Gatitos de ${studentName}`}
+      onClick={onClose}
     >
       <div
+        onClick={(e) => e.stopPropagation()}
         className="storybook-card storybook-banner w-full max-w-4xl rounded-[2rem] border-2 shadow-2xl overflow-hidden max-h-[93vh] flex flex-col animate-pop-bounce"
         style={{
           color: 'var(--text-primary)'
@@ -514,7 +538,7 @@ export const RewardsHubModal: React.FC<RewardsHubModalProps> = ({
                           style={{ color: 'var(--text-secondary)' }}
                         >
                           <span>
-                            Nivel 1: {nivel1DoneCount}/{nivel1Lessons.length}
+                            Nivel 1: {nivel1DoneCount}/{PIANO_NIVEL_1_LESSON_IDS.length}
                           </span>
                           <span>·</span>
                           <span>

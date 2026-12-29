@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_LESSONS, COURSES, getLessonById } from './curriculum';
+import {
+  ALL_PIANO_LESSON_IDS,
+  PIANO_COURSE_MANIFEST,
+  PIANO_NIVEL_1_LESSON_IDS,
+  TOTAL_PIANO_LESSONS
+} from './curriculumManifest';
 import { isBlackKey } from '../music/noteUtils';
 import { computeLessonDurationSec } from '../components/lessonNoteLogic';
 
@@ -249,5 +255,19 @@ describe('curriculum integrity', () => {
     const chordsLesson = getLessonById('n8-acordes-alegres-tristes')!;
     const triadSteps = chordsLesson.steps.filter((s) => s.notes.length === 3);
     expect(triadSteps.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('keeps lightweight curriculumManifest in 1:1 parity with COURSES and ALL_LESSONS', () => {
+    expect(PIANO_COURSE_MANIFEST).toEqual(
+      COURSES.map((course) => ({
+        id: course.id,
+        lessonIds: course.lessons.map((lesson) => lesson.id)
+      }))
+    );
+    expect(ALL_PIANO_LESSON_IDS).toEqual(ALL_LESSONS.map((lesson) => lesson.id));
+    expect(TOTAL_PIANO_LESSONS).toBe(ALL_LESSONS.length);
+    expect(PIANO_NIVEL_1_LESSON_IDS).toEqual(
+      ALL_LESSONS.filter((l) => l.courseId === 'nivel-1').map((l) => l.id)
+    );
   });
 });

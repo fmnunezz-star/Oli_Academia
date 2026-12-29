@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { computeStepDiffPixels } from './components/DrawingStageSvg';
-import { buildStepPhases } from './components/LessonGuidePlayer';
+import {
+  SHEET_SWIPE_EDGE_GUARD_PX,
+  SHEET_SWIPE_MAX_DURATION_MS,
+  buildStepPhases,
+  evaluateSheetSwipe
+} from './components/LessonGuidePlayer';
 import {
   ALL_DRAWING_LESSONS,
   DRAWING_LEVELS,
@@ -13,6 +18,11 @@ import {
   getLevelsForStyleLine,
   getNextDrawingLesson
 } from './curriculum';
+import {
+  ACTIVE_DRAWING_LEVEL_MANIFEST,
+  ALL_DRAWING_LESSON_IDS,
+  TOTAL_DRAWING_LESSONS
+} from './curriculumManifest';
 import { DEFAULT_DRAWING_PROFILE } from './storage';
 import type { DrawingStep, PencilAction } from './types';
 
@@ -623,6 +633,18 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
     expect(totalVariants).toBe(22);
     expect(seenCodes.size).toBe(22);
   });
+
+  it('keeps lightweight curriculumManifest in 1:1 parity with active non-empty DRAWING_LEVELS', () => {
+    const activeLevels = DRAWING_LEVELS.filter((level) => level.lessons.length > 0);
+    expect(ACTIVE_DRAWING_LEVEL_MANIFEST).toEqual(
+      activeLevels.map((level) => ({
+        id: level.id,
+        lessonIds: level.lessons.map((lesson) => lesson.id)
+      }))
+    );
+    expect(ALL_DRAWING_LESSON_IDS).toEqual(ALL_DRAWING_LESSONS.map((lesson) => lesson.id));
+    expect(TOTAL_DRAWING_LESSONS).toBe(ALL_DRAWING_LESSONS.length);
+  });
 });
 
 describe('Oli Dibuja 30-step UI helpers (buildStepPhases & computeStepDiffPixels)', () => {
@@ -756,5 +778,134 @@ describe('Oli Dibuja 30-step UI helpers (buildStepPhases & computeStepDiffPixels
     expect(res.pixels[center + 1]).toBe(185);
     expect(res.pixels[center + 2]).toBe(129);
     expect(res.pixels[center + 3]).toBeGreaterThan(80);
+  });
+
+  it('navigates steps on single-finger horizontal swipes while rejecting edge back-swipes, multi-touch pinches, vertical pans, and long finger rests', () => {
+    // Valid left swipe -> next step; valid right swipe -> prev step
+    expect(
+      evaluateSheetSwipe({
+        startX: 400,
+        startY: 300,
+        endX: 310,
+        endY: 312,
+        durationMs: 220,
+        viewportWidth: 1024,
+        multiTouchAborted: false,
+        isFirst: false,
+        isLast: false
+      })
+    ).toBe('next');
+    expect(
+      evaluateSheetSwipe({
+        startX: 300,
+        startY: 300,
+        endX: 390,
+        endY: 295,
+        durationMs: 220,
+        viewportWidth: 1024,
+        multiTouchAborted: false,
+        isFirst: false,
+        isLast: false
+      })
+    ).toBe('prev');
+
+    // Boundary step guards
+    expect(
+      evaluateSheetSwipe({
+        startX: 300,
+        startY: 300,
+        endX: 390,
+        endY: 300,
+        durationMs: 200,
+        viewportWidth: 1024,
+        multiTouchAborted: false,
+        isFirst: true,
+        isLast: false
+      })
+    ).toBeNull();
+    expect(
+      evaluateSheetSwipe({
+        startX: 400,
+        startY: 300,
+        endX: 300,
+        endY: 300,
+        durationMs: 200,
+        viewportWidth: 1024,
+        multiTouchAborted: false,
+        isFirst: false,
+        isLast: true
+      })
+    ).toBeNull();
+
+    // iPadOS Safari left/right system edge back-forward zone is ignored
+    expect(
+      evaluateSheetSwipe({
+        startX: SHEET_SWIPE_EDGE_GUARD_PX - 4,
+        startY: 300,
+        endX: 160,
+        endY: 300,
+        durationMs: 210,
+        viewportWidth: 1024,
+        multiTouchAborted: false,
+        isFirst: false,
+        isLast: false
+      })
+    ).toBeNull();
+    expect(
+      evaluateSheetSwipe({
+        startX: 1024 - SHEET_SWIPE_EDGE_GUARD_PX + 4,
+        startY: 300,
+        endX: 880,
+        endY: 300,
+        durationMs: 210,
+        viewportWidth: 1024,
+        multiTouchAborted: false,
+        isFirst: false,
+        isLast: false
+      })
+    ).toBeNull();
+
+    // 2-finger pinch/spread gesture must never advance or rewind steps
+    expect(
+      evaluateSheetSwipe({
+        startX: 400,
+        startY: 300,
+        endX: 500,
+        endY: 300,
+        durationMs: 240,
+        viewportWidth: 1024,
+        multiTouchAborted: true,
+        isFirst: false,
+        isLast: false
+      })
+    ).toBeNull();
+
+    // Slow finger rest (> 650ms) and diagonal/vertical scrolls are rejected
+    expect(
+      evaluateSheetSwipe({
+        startX: 400,
+        startY: 300,
+        endX: 300,
+        endY: 300,
+        durationMs: SHEET_SWIPE_MAX_DURATION_MS + 100,
+        viewportWidth: 1024,
+        multiTouchAborted: false,
+        isFirst: false,
+        isLast: false
+      })
+    ).toBeNull();
+    expect(
+      evaluateSheetSwipe({
+        startX: 400,
+        startY: 300,
+        endX: 320,
+        endY: 390,
+        durationMs: 220,
+        viewportWidth: 1024,
+        multiTouchAborted: false,
+        isFirst: false,
+        isLast: false
+      })
+    ).toBeNull();
   });
 });

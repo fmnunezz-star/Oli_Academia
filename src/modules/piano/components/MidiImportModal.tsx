@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Upload, Music, X, Check, AlertCircle, Sparkles } from 'lucide-react';
 import { Lesson } from '../types/music';
 import { midiTrackToLesson, ParsedMidiFile, parseMidiArrayBuffer } from '../music/midiParser';
@@ -17,6 +17,18 @@ export const MidiImportModal: React.FC<MidiImportModalProps> = ({ open, onClose,
   const [selectedTrack, setSelectedTrack] = useState(0);
   const [simplifyChords, setSimplifyChords] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -65,8 +77,12 @@ export const MidiImportModal: React.FC<MidiImportModalProps> = ({ open, onClose,
       role="dialog"
       aria-modal="true"
       aria-labelledby="midi-import-title"
+      onClick={onClose}
     >
-      <div className="w-full max-w-xl surface-card border-2 rounded-[2rem] overflow-hidden max-h-[92vh] flex flex-col animate-pop-bounce">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-xl surface-card border-2 rounded-[2rem] overflow-hidden max-h-[92vh] flex flex-col animate-pop-bounce"
+      >
         {/* Pastel Theme-Aware Header */}
         <div
           className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[var(--surface-border)]"

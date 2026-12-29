@@ -352,7 +352,110 @@ describe('Acoustic Grand Piano Sampler (Salamander Yamaha C5)', () => {
     pianoSynth.stopAllNotes();
     expect(synthInternals.activeVoiceOrder).toHaveLength(0);
 
+    // 5. Lookahead blankMic note adds startAtOverride delay (2.25 - 2.0 = 250ms) to markAudioOutput
+    const markSpy = vi.spyOn(pianoSynth, 'markAudioOutput');
+    pianoSynth.playNote(60, 0.5, 0.75, true, 0, 1, 2.25);
+    const expectedBlankMs = 250 + computeBlankMicDurationMs(60, 0.5, 0.72);
+    expect(markSpy).toHaveBeenCalledWith(expectedBlankMs);
+
     synthInternals.decodedSamples = origDecoded;
     synthInternals.ctx = null;
+  });
+
+  it('does not trigger 30 MP3 fetches on Hub/Oli Dibuja cat-pet unlock, and prefetches on demand for Piano', () => {
+    const fetchSpy = vi.fn(async () => ({ ok: false, arrayBuffer: async () => new ArrayBuffer(0) }));
+    const origFetch = globalThis.fetch;
+    Object.defineProperty(globalThis, 'fetch', {
+      value: fetchSpy,
+      configurable: true,
+      writable: true
+    });
+
+    const makeParam = () => ({
+      value: 0,
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+      cancelScheduledValues: vi.fn()
+    });
+    const makeNode = () => ({
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      gain: makeParam(),
+      frequency: makeParam(),
+      Q: makeParam(),
+      threshold: makeParam(),
+      knee: makeParam(),
+      ratio: makeParam(),
+      attack: makeParam(),
+      release: makeParam(),
+      type: ''
+    });
+
+    class MockHubCtx {
+      public currentTime = 0;
+      public sampleRate = 48000;
+      public state: AudioContextState = 'running';
+      public destination = makeNode();
+      public onstatechange: (() => void) | null = null;
+      resume = vi.fn(async () => {});
+      createDynamicsCompressor = () => makeNode();
+      createGain = () => makeNode();
+      createConvolver = () => ({ ...makeNode(), buffer: null });
+      createBiquadFilter = () => makeNode();
+      createBuffer = (_ch: number, len: number, sr: number) => ({
+        sampleRate: sr,
+        length: len,
+        duration: len / sr,
+        getChannelData: () => new Float32Array(len)
+      });
+      createBufferSource = () => ({
+        buffer: null,
+        connect: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn()
+      });
+      createOscillator = () => ({
+        type: 'sine',
+        frequency: makeParam(),
+        connect: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn()
+      });
+    }
+
+    Object.defineProperty(globalThis, 'window', {
+      value: { AudioContext: MockHubCtx },
+      configurable: true,
+      writable: true
+    });
+
+    const internals = pianoSynth as unknown as {
+      ctx: unknown;
+      fetchStarted: boolean;
+    };
+    const prevFetchStarted = internals.fetchStarted;
+    internals.ctx = null;
+    internals.fetchStarted = false;
+
+    try {
+      // Unlocking & playing oscillator cat purrs on Hub / Oli Dibuja must NOT download 30 piano MP3s
+      pianoSynth.unlock();
+      pianoSynth.playCatPurrOrMeow('purr', true);
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // Entering/preloading Piano explicitly triggers prioritized MP3 prefetch
+      pianoSynth.prefetchSamples();
+      expect(fetchSpy).toHaveBeenCalled();
+      expect(String((fetchSpy.mock.calls[0] as unknown[])[0])).toContain('/samples/piano/C4.mp3');
+    } finally {
+      internals.ctx = null;
+      internals.fetchStarted = prevFetchStarted;
+      Object.defineProperty(globalThis, 'fetch', {
+        value: origFetch,
+        configurable: true,
+        writable: true
+      });
+    }
   });
 });

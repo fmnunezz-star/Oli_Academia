@@ -80,6 +80,43 @@ describe('getFallingContactMidis', () => {
     expect(getFallingContactMidis(steps, 5.55, 0.1, 0.02)).toEqual([]);
     expect(getFallingContactMidis(steps, 5.55, 0.1, 0.1)).toEqual([64]);
   });
+
+  it('matches linear scan across 1000 sorted steps with long overlapping bass pedals and handles unsorted/non-finite edge cases', () => {
+    const sortedSteps: SongStep[] = [];
+    for (let i = 0; i < 1000; i++) {
+      const beat = i * 0.5;
+      // Every 16th step holds an 8-beat bass pedal note that spans across 16 subsequent treble steps
+      if (i % 16 === 0) {
+        sortedSteps.push(makeStep(`pedal-${i}`, beat, 8.0, [36 + (i % 12)]));
+      }
+      sortedSteps.push(makeStep(`mel-${i}`, beat, 0.45, [60 + (i % 24)]));
+    }
+
+    for (const testBeat of [-1, 0, 3.75, 124.5, 255.98, 499.9, 520]) {
+      const fast = getFallingContactMidis(sortedSteps, testBeat);
+      const expected = new Set<number>();
+      for (const s of sortedSteps) {
+        if (
+          s.beat - testBeat <= DEFAULT_CONTACT_LEAD_BEATS &&
+          s.beat + s.duration - testBeat >= -DEFAULT_CONTACT_TRAIL_BEATS
+        ) {
+          for (const n of s.notes) expected.add(n.midi);
+        }
+      }
+      expect(fast, `Mismatch at beat ${testBeat}`).toEqual(Array.from(expected));
+    }
+
+    // Unsorted fallback
+    const unsortedSteps: SongStep[] = [
+      makeStep('late', 10, 1, [72]),
+      makeStep('early', 2, 1, [60]),
+      makeStep('mid', 5, 2, [64])
+    ];
+    expect(getFallingContactMidis(unsortedSteps, 2.5)).toEqual([60]);
+    expect(getFallingContactMidis(unsortedSteps, 6.0)).toEqual([64]);
+    expect(getFallingContactMidis(unsortedSteps, Number.NaN)).toEqual([]);
+    expect(getFallingContactMidis(unsortedSteps, Number.POSITIVE_INFINITY)).toEqual([]);
+  });
 });
 
 describe('IceFireSystem strike bursts and sustained emission', () => {

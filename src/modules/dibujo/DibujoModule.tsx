@@ -169,15 +169,20 @@ export function DibujoModule({ onBackToAcademy, studentName = 'Olivia' }: Partia
   }, []);
 
   useEffect(() => {
-    if (!selectedVariant) return;
+    if (!selectedVariant && !badgesOpen && !portfolioOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key !== 'Escape') return;
+      if (selectedVariant) {
         setSelectedVariant(null);
+      } else if (badgesOpen) {
+        setBadgesOpen(false);
+      } else if (portfolioOpen) {
+        setPortfolioOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedVariant]);
+  }, [selectedVariant, badgesOpen, portfolioOpen]);
 
   const stats = useMemo(() => getDrawingStats(profile), [profile]);
   const activeStyleLine = useMemo(

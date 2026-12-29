@@ -1,7 +1,14 @@
 import type { AcademyModule } from '../core/types';
-import { ALL_DRAWING_LESSONS, DRAWING_LEVELS } from './dibujo/curriculum';
+import {
+  ACTIVE_DRAWING_LEVEL_MANIFEST,
+  TOTAL_DRAWING_LESSONS
+} from './dibujo/curriculumManifest';
 import { getDrawingStats, loadDrawingProfile } from './dibujo/storage';
-import { ALL_LESSONS, COURSES } from './piano/data/curriculum';
+import {
+  ALL_PIANO_LESSON_IDS,
+  PIANO_COURSE_MANIFEST,
+  TOTAL_PIANO_LESSONS
+} from './piano/data/curriculumManifest';
 import { getTotalStars, loadProfile } from './piano/data/storage';
 
 /**
@@ -38,21 +45,21 @@ export const ACADEMY_MODULES: AcademyModule[] = [
     getProgress: () => {
       const profile = loadProfile();
       const stars = getTotalStars(profile);
-      const completedLessons = ALL_LESSONS.filter(
-        (lesson) => (profile.progress[lesson.id]?.stars ?? 0) > 0
+      const completedLessons = ALL_PIANO_LESSON_IDS.filter(
+        (lessonId) => (profile.progress[lessonId]?.stars ?? 0) > 0
       ).length;
-      const levelProgress = COURSES.map((course) => {
-        if (course.lessons.length === 0) return 0;
-        const done = course.lessons.filter(
-          (lesson) => (profile.progress[lesson.id]?.stars ?? 0) > 0
+      const levelProgress = PIANO_COURSE_MANIFEST.map((course) => {
+        if (course.lessonIds.length === 0) return 0;
+        const done = course.lessonIds.filter(
+          (lessonId) => (profile.progress[lessonId]?.stars ?? 0) > 0
         ).length;
-        return done / course.lessons.length;
+        return done / course.lessonIds.length;
       });
       return {
         starsEarned: stars.earned,
         starsTotal: stars.max,
         completedLessons,
-        totalLessons: ALL_LESSONS.length,
+        totalLessons: TOTAL_PIANO_LESSONS,
         levelProgress
       };
     }
@@ -80,18 +87,18 @@ export const ACADEMY_MODULES: AcademyModule[] = [
     getProgress: () => {
       const profile = loadDrawingProfile();
       const stats = getDrawingStats(profile);
-      const levelProgress = DRAWING_LEVELS.map((level) => {
-        if (level.lessons.length === 0) return 0;
-        const done = level.lessons.filter(
-          (lesson) => (profile.progress[lesson.id]?.stars ?? 0) > 0
+      const levelProgress = ACTIVE_DRAWING_LEVEL_MANIFEST.map((level) => {
+        if (level.lessonIds.length === 0) return 0;
+        const done = level.lessonIds.filter(
+          (lessonId) => (profile.progress[lessonId]?.stars ?? 0) > 0
         ).length;
-        return done / level.lessons.length;
+        return done / level.lessonIds.length;
       });
       return {
         starsEarned: stats.totalStars,
-        starsTotal: ALL_DRAWING_LESSONS.length * 3,
+        starsTotal: TOTAL_DRAWING_LESSONS * 3,
         completedLessons: stats.completedCount,
-        totalLessons: ALL_DRAWING_LESSONS.length,
+        totalLessons: TOTAL_DRAWING_LESSONS,
         levelProgress
       };
     }

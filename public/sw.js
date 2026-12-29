@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oli-academia-v23';
+const CACHE_NAME = 'oli-academia-v24';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -65,9 +65,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Video streams rely on HTTP Range (206) requests; let the browser handle them natively
-  // so iPad Safari playback works reliably and the offline cache stays lightweight.
+  // HTTP Range (206) requests and video streams must bypass Cache API matching
+  // so iPad Safari media range playback works reliably and the offline cache stays lightweight.
   if (
+    event.request.headers.has('range') ||
     url.pathname.includes('/videos/') ||
     url.pathname.endsWith('.mp4') ||
     url.pathname.endsWith('.webm')
@@ -75,18 +76,50 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Piano audio samples are immutable static assets: serve cache-first for instant offline playback on iPad.
-  if (url.pathname.includes('/samples/') || url.pathname.endsWith('.mp3')) {
+  // Content-hashed Vite JS/CSS bundles and piano audio samples are immutable static assets:
+  // serve cache-first for 0ms boot & instant offline playback on iPad.
+  if (
+    url.pathname.includes('/assets/') ||
+    url.pathname.includes('/samples/') ||
+    url.pathname.endsWith('.mp3')
+  ) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
-        return fetch(event.request).then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        });
+        return fetch(event.request)
+          .then((response) => {
+            if (response && response.status === 200) {
+              const clone = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            }
+            return response;
+          })
+          .catch(() => Response.error());
+      })
+    );
+    return;
+  }
+
+  // Illustrated WebP/PNG/SVG assets: serve stale-while-revalidate so step-by-step drawing
+  // transitions and Hub cards paint instantaneously while refreshing quietly in background.
+  if (
+    url.pathname.includes('/images/') ||
+    url.pathname.endsWith('.webp') ||
+    url.pathname.endsWith('.png') ||
+    url.pathname.endsWith('.svg')
+  ) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        const refreshPromise = fetch(event.request)
+          .then((response) => {
+            if (response && response.status === 200) {
+              const clone = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            }
+            return response;
+          })
+          .catch(() => cached || Response.error());
+        return cached || refreshPromise;
       })
     );
     return;

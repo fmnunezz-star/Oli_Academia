@@ -26,7 +26,6 @@ import { CAT_MAP, ECONOMY } from './data/rewardsCatalog';
 import {
   addCustomSong,
   canAffordAnyLockedItem,
-  computeBadges,
   deleteCustomSong,
   ensureRewards,
   equipRewardItem,
@@ -135,7 +134,6 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rewardsOpen, setRewardsOpen] = useState(false);
   const [rewardsTab, setRewardsTab] = useState<RewardsTab>('cats');
-  const [greetingSeed, setGreetingSeed] = useState(() => new Date().getDate());
   const [pettedRecently, setPettedRecently] = useState(false);
   const [expandedCourseIds, setExpandedCourseIds] = useState<Record<string, boolean>>({});
 
@@ -205,8 +203,9 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
     };
   }, []);
 
-  // Bind global micListener callbacks once & auto-start microphone by default
+  // Bind global micListener callbacks once, prefetch piano samples, & auto-start microphone by default
   useEffect(() => {
+    pianoSynth.prefetchSamples();
     micListener.setCallbacks({
       onStatusChange: (status, err) => {
         setMicStatus(status);
@@ -319,7 +318,6 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
     const kind = petToggleRef.current % 2 === 0 ? 'purr' : 'meow';
     petToggleRef.current += 1;
     pianoSynth.playCatPurrOrMeow(kind, profileRef.current.settings.enableFeedbackSounds);
-    setGreetingSeed((s) => s + 1);
     setPettedRecently(true);
     if (petTimerRef.current !== null) {
       window.clearTimeout(petTimerRef.current);
@@ -436,8 +434,6 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
   );
 
   const totalStars = useMemo(() => getTotalStars(profile), [profile]);
-  const badges = useMemo(() => computeBadges(profile), [profile]);
-  const unlockedBadgesCount = badges.filter((b) => b.unlocked).length;
   const canAffordNewItem = useMemo(() => canAffordAnyLockedItem(profile), [profile]);
   const completedLessonsCount = useMemo(
     () => ALL_LESSONS.filter((l) => (profile.progress[l.id]?.stars ?? 0) > 0).length,
@@ -611,6 +607,8 @@ export function PianoModule({ onBackToAcademy, studentName }: Partial<ModuleProp
           micStatus={micStatus}
           livePitch={livePitch}
           lastTriggeredNote={lastTriggeredNote}
+          micModalOpen={micModalOpen}
+          onUpdateSettings={updateSettings}
           catId={rewards.equippedCatId}
           accessories={rewards.equippedAccessories}
           keyEffectId={rewards.equippedEffectId}

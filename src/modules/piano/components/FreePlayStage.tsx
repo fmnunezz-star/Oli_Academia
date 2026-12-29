@@ -13,6 +13,7 @@ import {
 import { getNoteColor, midiToAmerican, midiToSolfege } from '../music/noteUtils';
 import { CatMascot } from './CatMascot';
 import { KassiaIceFireCanvas } from './KassiaIceFireCanvas';
+import { MicLevelMeter } from './MicLevelMeter';
 import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
 import { extractUnprocessedTriggers, type TriggeredNotePacket } from './lessonNoteLogic';
@@ -23,6 +24,8 @@ interface FreePlayStageProps {
   micStatus: MicStatus;
   livePitch: PitchDetection | null;
   lastTriggeredNote: TriggeredNotePacket | null;
+  micModalOpen?: boolean;
+  onUpdateSettings?: (patch: Partial<UserSettings>) => void;
   onOpenMicModal: () => void;
   onBack: () => void;
   catId?: CatId;
@@ -34,11 +37,39 @@ interface FreePlayStageProps {
 const TAP_DECAY_MS = 280;
 const EMPTY_MIDIS: number[] = [];
 
+const PC_KEY_MAP: Record<string, number> = {
+  z: 48,
+  x: 50,
+  c: 52,
+  v: 53,
+  b: 55,
+  n: 57,
+  m: 59,
+  a: 60,
+  w: 61,
+  s: 62,
+  e: 63,
+  d: 64,
+  f: 65,
+  t: 66,
+  g: 67,
+  y: 68,
+  h: 69,
+  u: 70,
+  j: 71,
+  k: 72,
+  o: 73,
+  l: 74,
+  p: 75
+};
+
 export const FreePlayStage: React.FC<FreePlayStageProps> = ({
   settings,
   micStatus,
   livePitch,
   lastTriggeredNote,
+  micModalOpen = false,
+  onUpdateSettings,
   onOpenMicModal,
   onBack,
   catId = 'lulu',
@@ -129,8 +160,32 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
       if (tapDecayTimerRef.current !== null) {
         window.clearTimeout(tapDecayTimerRef.current);
       }
+      pianoSynth.stopAllNotes();
     };
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || micModalOpen) return;
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          e.target.tagName === 'INPUT' ||
+          e.target.tagName === 'TEXTAREA' ||
+          e.target.tagName === 'SELECT')
+      ) {
+        return;
+      }
+      const midi = PC_KEY_MAP[e.key.toLowerCase()];
+      if (midi !== undefined) {
+        pianoSynth.unlock();
+        pianoSynth.playNote(midi, 0.95, 0.78, true);
+        pushNotes([{ midis: [midi], timestampMs: performance.now() }]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [micModalOpen, pushNotes]);
 
   useEffect(() => {
     if (!lastTriggeredNote || lastTriggeredNote.seq <= lastSeqRef.current) return;
@@ -216,6 +271,21 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          {(settings.micTransposeSemitones ?? 0) !== 0 && onUpdateSettings && (
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ micTransposeSemitones: 0 })}
+              className="btn-tactile px-2.5 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/70 text-amber-300 font-display font-bold text-xs flex items-center gap-1"
+              title="El micrófono está desplazado en semitonos. Tocá para restablecer a 0."
+            >
+              <span>⚠️</span>
+              <span>
+                {(settings.micTransposeSemitones ?? 0) > 0 ? '+' : ''}
+                {settings.micTransposeSemitones} st
+              </span>
+              <span className="underline">Reset</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setPlayedSteps([])}
@@ -239,7 +309,14 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
             }`}
           >
             <Mic className="w-4 h-4" />
-            {micStatus === 'listening' ? 'Escuchando Piano' : 'Activar Micrófono'}
+            {micStatus === 'listening' ? (
+              <span className="flex items-center gap-1.5">
+                <span>Escuchando Piano</span>
+                <MicLevelMeter variant="pill" active={micStatus === 'listening'} />
+              </span>
+            ) : (
+              'Activar Micrófono'
+            )}
           </button>
         </div>
       </header>
@@ -341,6 +418,7 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
             keyEffectId={keyEffectId}
             sparkleNotes={kassiaIceFire && keyEffectId === 'sparkles' ? undefined : sparkleNotes}
             onKeyPress={(midi) => {
+              pianoSynth.unlock();
               pianoSynth.playNote(midi, 0.95, 0.78, true);
               pushNotes([{ midis: [midi], timestampMs: performance.now() }]);
             }}

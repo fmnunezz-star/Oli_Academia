@@ -16,11 +16,14 @@ import {
 import { getNoteColor, midiToSolfege } from '../music/noteUtils';
 import { CatMascot } from './CatMascot';
 import { CelebrationOverlay } from './CelebrationOverlay';
+import { KassiaIceFireCanvas } from './KassiaIceFireCanvas';
+import { MicLevelMeter } from './MicLevelMeter';
 import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
 import {
   SustainedHitEntry,
   TriggeredNotePacket,
+  computeVisualWrongMidis,
   extractUnprocessedTriggers,
   filterOctaveLenientHarmonicGhosts,
   getNextSustainedExpiryDelayMs,
@@ -64,6 +67,34 @@ const LEVELS = {
 
 type GameLevel = keyof typeof LEVELS;
 
+const EMPTY_MIDIS: number[] = [];
+
+const PC_KEY_MAP: Record<string, number> = {
+  z: 48,
+  x: 50,
+  c: 52,
+  v: 53,
+  b: 55,
+  n: 57,
+  m: 59,
+  a: 60,
+  w: 61,
+  s: 62,
+  e: 63,
+  d: 64,
+  f: 65,
+  t: 66,
+  g: 67,
+  y: 68,
+  h: 69,
+  u: 70,
+  j: 71,
+  k: 72,
+  o: 73,
+  l: 74,
+  p: 75
+};
+
 export const NoteGame: React.FC<NoteGameProps> = ({
   settings,
   micStatus,
@@ -93,6 +124,8 @@ export const NoteGame: React.FC<NoteGameProps> = ({
   const [sustainedHitMidis, setSustainedHitMidis] = useState<number[]>([]);
   const [wrongFlash, setWrongFlash] = useState<number[]>([]);
   const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
+  const [pressedMidis, setPressedMidis] = useState<number[]>(EMPTY_MIDIS);
+  const [extraIceBurstNotes, setExtraIceBurstNotes] = useState<Record<number, number>>({});
   const [triggerDrainTick, setTriggerDrainTick] = useState(0);
   const [completionState, setCompletionState] = useState<{
     score: number;
@@ -107,9 +140,11 @@ export const NoteGame: React.FC<NoteGameProps> = ({
   const isAdvancingRef = useRef<boolean>(false);
   const lastRoundAdvanceRef = useRef<number>(0);
   const wrongFlashTimerRef = useRef<number | null>(null);
+  const roundAdvanceTimerRef = useRef<number | null>(null);
   const sustainedCleanupTimerRef = useRef<number | null>(null);
   const sustainedEntriesRef = useRef<SustainedHitEntry[]>([]);
   const liveActiveMidisRef = useRef<number[]>(livePitch?.activeMidis ?? []);
+  const prevPressedMidisRef = useRef<number[]>(EMPTY_MIDIS);
 
   liveActiveMidisRef.current = livePitch?.activeMidis ?? [];
 
@@ -144,9 +179,13 @@ export const NoteGame: React.FC<NoteGameProps> = ({
       if (wrongFlashTimerRef.current !== null) {
         window.clearTimeout(wrongFlashTimerRef.current);
       }
+      if (roundAdvanceTimerRef.current !== null) {
+        window.clearTimeout(roundAdvanceTimerRef.current);
+      }
       if (sustainedCleanupTimerRef.current !== null) {
         window.clearTimeout(sustainedCleanupTimerRef.current);
       }
+      pianoSynth.stopAllNotes();
     };
   }, []);
 
@@ -176,11 +215,16 @@ export const NoteGame: React.FC<NoteGameProps> = ({
         window.clearTimeout(wrongFlashTimerRef.current);
         wrongFlashTimerRef.current = null;
       }
+      if (roundAdvanceTimerRef.current !== null) {
+        window.clearTimeout(roundAdvanceTimerRef.current);
+        roundAdvanceTimerRef.current = null;
+      }
       if (sustainedCleanupTimerRef.current !== null) {
         window.clearTimeout(sustainedCleanupTimerRef.current);
         sustainedCleanupTimerRef.current = null;
       }
       setSparkleNotes({});
+      setExtraIceBurstNotes({});
       isAdvancingRef.current = false;
       lastRoundAdvanceRef.current = 0;
       startTimeRef.current = Date.now();
@@ -265,7 +309,11 @@ export const NoteGame: React.FC<NoteGameProps> = ({
           type: 'ok'
         });
 
-        window.setTimeout(() => {
+        if (roundAdvanceTimerRef.current !== null) {
+          window.clearTimeout(roundAdvanceTimerRef.current);
+        }
+        roundAdvanceTimerRef.current = window.setTimeout(() => {
+          roundAdvanceTimerRef.current = null;
           setHitFlash([]);
           if (round >= totalRounds) {
             micListener.setPaused(true);
@@ -391,6 +439,98 @@ export const NoteGame: React.FC<NoteGameProps> = ({
     syncSustainedState(nextEntries, active, nowMs);
   }, [livePitch, syncSustainedState]);
 
+  // PC Keyboard support for desktop testing & play
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || micModalOpen) return;
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          e.target.tagName === 'INPUT' ||
+          e.target.tagName === 'TEXTAREA' ||
+          e.target.tagName === 'SELECT')
+      ) {
+        return;
+      }
+      const midi = PC_KEY_MAP[e.key.toLowerCase()];
+      if (midi !== undefined) {
+        pianoSynth.unlock();
+        if (settings.enableGuidePianoOnTouch) {
+          pianoSynth.playNote(midi, 0.65, 0.6, true);
+        }
+        handleInputMidi(midi, 'keyboard');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleInputMidi, micModalOpen, settings.enableGuidePianoOnTouch]);
+
+  const kassiaIceFire = settings.kassiaIceFire ?? true;
+  const kbMinMidi = settings.keyboardLayoutMode === 'auto' ? 48 : 36;
+  const kbMaxMidi = settings.keyboardLayoutMode === 'auto' ? 76 : 84;
+
+  const liveHeardMidis = useMemo(
+    () =>
+      livePitch?.activeMidis && livePitch.activeMidis.length > 0
+        ? livePitch.activeMidis
+        : livePitch
+          ? [livePitch.midi]
+          : EMPTY_MIDIS,
+    [livePitch]
+  );
+
+  const visualWrongSet = useMemo(() => {
+    if (wrongFlash.length === 0 && liveHeardMidis.length === 0) {
+      return new Set<number>();
+    }
+    return computeVisualWrongMidis({
+      wrongMidi: null,
+      wrongMidis: wrongFlash,
+      targetMidis: [],
+      heardMidis: liveHeardMidis,
+      hitMidis: hitFlash,
+      sustainedHitMidis,
+      octaveLenient: settings.octaveLenient
+    });
+  }, [wrongFlash, liveHeardMidis, hitFlash, sustainedHitMidis, settings.octaveLenient]);
+
+  const iceFireActiveMidis = useMemo(() => {
+    if (!kassiaIceFire) return EMPTY_MIDIS;
+    const set = new Set<number>();
+    for (const m of pressedMidis) {
+      if (!visualWrongSet.has(m)) set.add(m);
+    }
+    for (const m of hitFlash) set.add(m);
+    for (const m of sustainedHitMidis) set.add(m);
+    for (const m of liveHeardMidis) {
+      if (!visualWrongSet.has(m)) set.add(m);
+    }
+    return set.size > 0 ? Array.from(set).sort((a, b) => a - b) : EMPTY_MIDIS;
+  }, [kassiaIceFire, pressedMidis, visualWrongSet, hitFlash, sustainedHitMidis, liveHeardMidis]);
+
+  useEffect(() => {
+    const prevSet = new Set(prevPressedMidisRef.current);
+    prevPressedMidisRef.current = pressedMidis;
+    if (!kassiaIceFire || pressedMidis.length === 0) return;
+    const newlyPressed = pressedMidis.filter((m) => !prevSet.has(m) && !visualWrongSet.has(m));
+    if (newlyPressed.length > 0) {
+      setExtraIceBurstNotes((prev) => {
+        const next = { ...prev };
+        for (const m of newlyPressed) next[m] = (next[m] ?? 0) + 1;
+        return next;
+      });
+    }
+  }, [kassiaIceFire, pressedMidis, visualWrongSet]);
+
+  const iceFireBurstNotes = useMemo(() => {
+    const merged: Record<number, number> = { ...sparkleNotes };
+    for (const [key, count] of Object.entries(extraIceBurstNotes)) {
+      const midi = Number(key);
+      merged[midi] = (merged[midi] ?? 0) + count;
+    }
+    return merged;
+  }, [sparkleNotes, extraIceBurstNotes]);
+
   const singleStep: SongStep[] = useMemo(
     () => [
       {
@@ -508,7 +648,14 @@ export const NoteGame: React.FC<NoteGameProps> = ({
             }
           >
             <Mic className="w-4 h-4" />
-            {micStatus === 'listening' ? 'Micrófono ON' : 'Activar Mic'}
+            {micStatus === 'listening' ? (
+              <span className="flex items-center gap-1.5">
+                <span>Micrófono ON</span>
+                <MicLevelMeter variant="pill" active={micStatus === 'listening'} />
+              </span>
+            ) : (
+              'Activar Mic'
+            )}
           </button>
         </div>
       </header>
@@ -633,30 +780,43 @@ export const NoteGame: React.FC<NoteGameProps> = ({
         </div>
 
         {/* Touch Piano (without highlighting target so Olivia truly guesses!) */}
-        <PianoKeyboard
-          minMidi={settings.keyboardLayoutMode === 'auto' ? 48 : 36}
-          maxMidi={settings.keyboardLayoutMode === 'auto' ? 76 : 84}
-          targetNotes={[]}
-          heardMidi={livePitch?.midi ?? null}
-          heardMidis={livePitch?.activeMidis ?? []}
-          hitMidis={hitFlash}
-          sustainedHitMidis={sustainedHitMidis}
-          wrongMidis={wrongFlash}
-          octaveLenient={settings.octaveLenient}
-          kassiaIceFire={settings.kassiaIceFire ?? true}
-          keyEffectId={keyEffectId}
-          sparkleNotes={sparkleNotes}
-          showNoteNames={level === 'basico'}
-          showFingerNumbers={false}
-          colorizeNotes={settings.colorizeNotes}
-          onKeyPress={(midi) => {
-            pianoSynth.unlock();
-            if (settings.enableGuidePianoOnTouch) {
-              pianoSynth.playNote(midi, 0.65, 0.6, true);
-            }
-            handleInputMidi(midi, 'touch');
-          }}
-        />
+        <div className="relative overflow-visible">
+          <KassiaIceFireCanvas
+            minMidi={kbMinMidi}
+            maxMidi={kbMaxMidi}
+            activeMidis={iceFireActiveMidis}
+            burstNotes={iceFireBurstNotes}
+            enabled={kassiaIceFire}
+            insetXClass="inset-x-1.5"
+            className="absolute inset-x-0 bottom-[calc(100%-16px)] h-32 sm:h-36 z-30"
+          />
+
+          <PianoKeyboard
+            minMidi={kbMinMidi}
+            maxMidi={kbMaxMidi}
+            targetNotes={[]}
+            heardMidi={livePitch?.midi ?? null}
+            heardMidis={livePitch?.activeMidis ?? []}
+            hitMidis={hitFlash}
+            sustainedHitMidis={sustainedHitMidis}
+            wrongMidis={wrongFlash}
+            octaveLenient={settings.octaveLenient}
+            kassiaIceFire={kassiaIceFire}
+            onPressedMidisChange={setPressedMidis}
+            keyEffectId={keyEffectId}
+            sparkleNotes={kassiaIceFire && keyEffectId === 'sparkles' ? undefined : sparkleNotes}
+            showNoteNames={level === 'basico'}
+            showFingerNumbers={false}
+            colorizeNotes={settings.colorizeNotes}
+            onKeyPress={(midi) => {
+              pianoSynth.unlock();
+              if (settings.enableGuidePianoOnTouch) {
+                pianoSynth.playNote(midi, 0.65, 0.6, true);
+              }
+              handleInputMidi(midi, 'touch');
+            }}
+          />
+        </div>
       </main>
 
       {/* Choreographed Game Celebration Overlay */}

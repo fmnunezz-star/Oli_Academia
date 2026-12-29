@@ -14,7 +14,7 @@ import {
   UserProfile,
   UserSettings
 } from '../types/music';
-import { ALL_LESSONS } from './curriculum';
+import { PIANO_NIVEL_1_LESSON_IDS, TOTAL_PIANO_LESSONS } from './curriculumManifest';
 import {
   ACCESSORY_MAP,
   ACCESSORIES_CATALOG,
@@ -129,10 +129,9 @@ export const DEFAULT_PROFILE: UserProfile = {
 export function hasMetPrincessMilestone(profile: UserProfile): boolean {
   const totalStars = Object.values(profile.progress).reduce((sum, p) => sum + p.stars, 0);
   if (totalStars >= ECONOMY.PRINCESS_STARS_MILESTONE) return true;
-  const nivel1Lessons = ALL_LESSONS.filter((l) => l.courseId === 'nivel-1');
   return (
-    nivel1Lessons.length > 0 &&
-    nivel1Lessons.every((l) => (profile.progress[l.id]?.stars ?? 0) > 0)
+    PIANO_NIVEL_1_LESSON_IDS.length > 0 &&
+    PIANO_NIVEL_1_LESSON_IDS.every((id) => (profile.progress[id]?.stars ?? 0) > 0)
   );
 }
 
@@ -950,8 +949,8 @@ export function computeBadges(profile: UserProfile): AchievementBadge[] {
     profile.rewards?.maxLessonStreak ?? 0,
     ...progressValues.map((p) => p.bestStreak ?? 0)
   );
-  const nivel1Done = ALL_LESSONS.filter((l) => l.courseId === 'nivel-1').every(
-    (l) => (profile.progress[l.id]?.stars ?? 0) > 0
+  const nivel1Done = PIANO_NIVEL_1_LESSON_IDS.every(
+    (id) => (profile.progress[id]?.stars ?? 0) > 0
   );
   const twoHandsDone = (profile.progress['n5-oda-dos-manos']?.stars ?? 0) > 0;
   const adoptedExtraCat = (profile.rewards?.unlockedCats?.length ?? 1) >= 2;
@@ -1062,6 +1061,6 @@ export function computeBadges(profile: UserProfile): AchievementBadge[] {
 
 export function getTotalStars(profile: UserProfile): { earned: number; max: number } {
   const earned = Object.values(profile.progress).reduce((sum, p) => sum + p.stars, 0);
-  const max = ALL_LESSONS.length * 3;
+  const max = TOTAL_PIANO_LESSONS * 3;
   return { earned, max };
 }

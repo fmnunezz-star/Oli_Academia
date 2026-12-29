@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Check, Palette, Settings, Sparkles, X } from 'lucide-react';
 import { ThemeId, UserSettings } from '../types/music';
 import { THEMES } from '../data/themes';
@@ -19,6 +19,7 @@ interface SettingToggleItem {
     | 'showNoteNames'
     | 'showFingerNumbers'
     | 'colorizeNotes'
+    | 'octaveLenient'
     | 'kassiaIceFire'
     | 'metronomeEnabled'
     | 'enableGuidePianoOnTouch'
@@ -47,6 +48,12 @@ const SETTING_TOGGLES: SettingToggleItem[] = [
     emoji: '🌈',
     title: 'Colores arcoíris por nota',
     desc: 'Cada nota tiene un color alegre fácil de recordar'
+  },
+  {
+    key: 'octaveLenient',
+    emoji: '🎯',
+    title: 'Modo flexible de octava',
+    desc: 'Acepta la nota correcta aunque la toques una octava más arriba o abajo'
   },
   {
     key: 'kassiaIceFire',
@@ -85,6 +92,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSelectTheme,
   onOpenRewards
 }) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const showThemeSection = Boolean(onSelectTheme || unlockedThemes || onOpenRewards);
@@ -100,8 +119,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
+      onClick={onClose}
     >
-      <div className="w-full max-w-lg surface-card border-2 rounded-[2rem] overflow-hidden max-h-[92vh] flex flex-col animate-pop-bounce">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg surface-card border-2 rounded-[2rem] overflow-hidden max-h-[92vh] flex flex-col animate-pop-bounce"
+      >
         {/* Pastel Theme-Aware Header */}
         <div
           className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[var(--surface-border)]"

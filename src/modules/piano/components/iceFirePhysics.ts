@@ -196,9 +196,48 @@ export function getKeyProfile(isBlack: boolean): IceFireKeyProfile {
   return isBlack ? BLACK_KEY_PROFILE : WHITE_KEY_PROFILE;
 }
 
+interface FallingStepsMeta {
+  readonly length: number;
+  readonly isSorted: boolean;
+  readonly maxDuration: number;
+}
+
+const fallingStepsMetaCache = new WeakMap<readonly SongStep[], FallingStepsMeta>();
+
+function getFallingStepsMeta(steps: readonly SongStep[]): FallingStepsMeta {
+  const cached = fallingStepsMetaCache.get(steps);
+  if (cached && cached.length === steps.length) {
+    return cached;
+  }
+  let isSorted = true;
+  let maxDuration = 0;
+  for (let i = 0; i < steps.length; i++) {
+    const dur = Math.max(0, steps[i].duration);
+    if (dur > maxDuration) maxDuration = dur;
+    if (i > 0 && steps[i].beat < steps[i - 1].beat) {
+      isSorted = false;
+    }
+  }
+  const meta: FallingStepsMeta = { length: steps.length, isSorted, maxDuration };
+  fallingStepsMetaCache.set(steps, meta);
+  return meta;
+}
+
+function findFirstContactStepIndex(steps: readonly SongStep[], minBeat: number): number {
+  let lo = 0;
+  let hi = steps.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (steps[mid].beat < minBeat) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /**
  * Returns unique MIDI numbers of falling notes currently touching or crossing the hit line.
  *
+ * Uses cached O(log N + K) binary search on sorted step arrays while remaining safe on unsorted arrays.
  * A note is contacting the seam when:
  *   `step.beat - currentBeat <= leadBeats` AND `step.beat + step.duration - currentBeat >= -trailBeats`
  */
@@ -212,9 +251,16 @@ export function getFallingContactMidis(
     return [];
   }
 
+  const meta = getFallingStepsMeta(steps);
+  const startIdx = meta.isSorted
+    ? findFirstContactStepIndex(steps, currentBeat - trailBeats - meta.maxDuration)
+    : 0;
+  const maxBeat = currentBeat + leadBeats;
+
   const seen = new Set<number>();
-  for (let i = 0; i < steps.length; i++) {
+  for (let i = startIdx; i < steps.length; i++) {
     const step = steps[i];
+    if (meta.isSorted && step.beat > maxBeat) break;
     const beatsUntil = step.beat - currentBeat;
     const duration = Math.max(0, step.duration);
     const endBeatsUntil = beatsUntil + duration;

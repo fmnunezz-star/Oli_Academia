@@ -154,6 +154,18 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
     setChecks((prev) => advanceMicCalibrationChecks(prev, notes, settings.octaveLenient));
   }, [open, activePitch, settings.octaveLenient]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const heardColor = activePitch ? getNoteColor(activePitch.midi) : null;
@@ -191,8 +203,12 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="mic-calibration-title"
+      onClick={onClose}
     >
-      <div className="w-full max-w-2xl surface-card border-2 rounded-[2rem] overflow-hidden max-h-[92vh] flex flex-col animate-pop-bounce">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl surface-card border-2 rounded-[2rem] overflow-hidden max-h-[92vh] flex flex-col animate-pop-bounce"
+      >
         {/* Pastel Theme-Aware Header */}
         <div
           className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[var(--surface-border)]"
@@ -502,11 +518,24 @@ export const MicCalibrationModal: React.FC<MicCalibrationModalProps> = ({
                 type="button"
                 onClick={() => {
                   pianoSynth.unlock();
-                  pianoSynth.playNote(testedMiddleC && testedPair && !testedBass ? 48 : 60, 0.65, 0.65, true);
+                  if (testedMiddleC && !testedPair) {
+                    pianoSynth.playChord([60, 64], 0.7, 0.65, true, { pedal: false });
+                  } else {
+                    pianoSynth.playNote(
+                      testedMiddleC && testedPair && !testedBass ? 48 : 60,
+                      0.65,
+                      0.65,
+                      true
+                    );
+                  }
                 }}
                 className="btn-tactile w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--pill-bg)] border border-[var(--pill-border)] text-xs sm:text-sm font-extrabold text-[var(--text-primary)] flex items-center justify-center gap-1.5"
               >
-                {testedMiddleC && testedPair && !testedBass ? '🔊 Escuchar Do3' : '🔊 Escuchar Do4'}
+                {testedMiddleC && !testedPair
+                  ? '🔊 Escuchar Do4 + Mi4'
+                  : testedMiddleC && testedPair && !testedBass
+                    ? '🔊 Escuchar Do3'
+                    : '🔊 Escuchar Do4'}
               </button>
 
               {canShowAlignDo4 && activePitch && (

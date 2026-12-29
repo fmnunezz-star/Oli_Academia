@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_NOISE_FLOOR } from '../data/storage';
 import { formatDbfsLabel, rmsToDbfs, rmsToMeterPercent } from '../components/MicLevelMeter';
 import {
+  consumePrimedAudioContext,
+  primeLowLatencyAudioContext
+} from './micGesturePrimer';
+import {
   BROADBAND_GATE_CAP,
   MIN_ANALYSIS_INTERVAL_MS,
   PianoMicListener,
@@ -559,5 +563,65 @@ describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
     expect(analyser.getFloatTimeDomainData).toHaveBeenCalledTimes(1);
 
     listener.stop();
+  });
+
+  it('hands off a Hub-primed AudioContext from micGesturePrimer into PianoMicListener.start() without creating a duplicate context', async () => {
+    const mocks = setupAudioMocks();
+    mocks.ctxState.state = 'suspended';
+
+    // Simulate user tapping "Piano" in AcademyHub (App.tsx calls primeLowLatencyAudioContext())
+    primeLowLatencyAudioContext();
+    const primed = mocks.getContext();
+    expect(primed).not.toBeNull();
+    expect(primed!.resume).toHaveBeenCalledTimes(1);
+
+    // When PianoModule mounts and calls listener.start(), it consumes the exact primed context
+    const listener = new PianoMicListener();
+    const ok = await listener.start();
+    expect(ok).toBe(true);
+    expect(mocks.getContext()).toBe(primed);
+    expect(consumePrimedAudioContext()).toBeNull();
+
+    listener.stop();
+  });
+
+  it('suppresses Web MIDI NoteOn events while paused and detaches Web MIDI handlers cleanly on stop()', async () => {
+    const mocks = setupAudioMocks();
+    const midiInput = {
+      onmidimessage: null as ((e: MIDIMessageEvent) => void) | null
+    };
+    const midiAccess = {
+      inputs: new Map([['in-1', midiInput]]),
+      onstatechange: null as (() => void) | null
+    };
+    Object.assign(globalThis.navigator, {
+      requestMIDIAccess: vi.fn(async () => midiAccess)
+    });
+
+    const listener = new PianoMicListener();
+    const triggered: number[] = [];
+    listener.setCallbacks({
+      onNotesTriggered: (midis) => triggered.push(...midis)
+    });
+
+    await listener.start();
+    // Flush microtask for async tryAttachWebMidi()
+    await Promise.resolve();
+    expect(midiInput.onmidimessage).toBeTypeOf('function');
+
+    // Active NoteOn (0x90, C4=60, vel=100) triggers normally
+    midiInput.onmidimessage!({ data: new Uint8Array([0x90, 60, 100]) } as MIDIMessageEvent);
+    expect(triggered).toEqual([60]);
+
+    // Paused (e.g. Demo mode) -> Web MIDI NoteOn must be ignored
+    listener.setPaused(true);
+    midiInput.onmidimessage!({ data: new Uint8Array([0x90, 64, 100]) } as MIDIMessageEvent);
+    expect(triggered).toEqual([60]);
+
+    // stop() detaches Web MIDI handlers cleanly
+    listener.stop();
+    expect(midiInput.onmidimessage).toBeNull();
+    expect(midiAccess.onstatechange).toBeNull();
+    expect(mocks.track.stop).toHaveBeenCalledTimes(1);
   });
 });

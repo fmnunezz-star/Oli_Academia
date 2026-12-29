@@ -192,6 +192,58 @@ function formatStepRange(startIndex: number, endIndex: number): string {
   return startIndex === endIndex ? `${startIndex + 1}` : `${startIndex + 1}–${endIndex + 1}`;
 }
 
+export const SHEET_SWIPE_EDGE_GUARD_PX = 28;
+export const SHEET_SWIPE_MIN_DX_PX = 48;
+export const SHEET_SWIPE_MAX_DURATION_MS = 650;
+
+/**
+ * Pure gesture evaluator for single-finger horizontal step swipes on the drawing sheet:
+ * - Rejects touches starting inside iPadOS Safari's 28px left/right browser back-forward edge zone.
+ * - Rejects multi-touch gestures (e.g. 2-finger pinch/spread to inspect details).
+ * - Rejects slow holds (> 650ms) when a student rests her finger on the drawing while looking at paper.
+ * - Requires predominantly horizontal motion (`|dx| >= 48px` and `|dx| > |dy| * 1.4`).
+ */
+export function evaluateSheetSwipe(params: {
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  durationMs: number;
+  viewportWidth: number;
+  multiTouchAborted: boolean;
+  isFirst: boolean;
+  isLast: boolean;
+}): 'next' | 'prev' | null {
+  const {
+    startX,
+    startY,
+    endX,
+    endY,
+    durationMs,
+    viewportWidth,
+    multiTouchAborted,
+    isFirst,
+    isLast
+  } = params;
+  if (multiTouchAborted) return null;
+  if (!Number.isFinite(durationMs) || durationMs < 0 || durationMs > SHEET_SWIPE_MAX_DURATION_MS) {
+    return null;
+  }
+  if (
+    viewportWidth > SHEET_SWIPE_EDGE_GUARD_PX * 3 &&
+    (startX < SHEET_SWIPE_EDGE_GUARD_PX || startX > viewportWidth - SHEET_SWIPE_EDGE_GUARD_PX)
+  ) {
+    return null;
+  }
+  const dx = endX - startX;
+  const dy = endY - startY;
+  if (Math.abs(dx) < SHEET_SWIPE_MIN_DX_PX || Math.abs(dx) <= Math.abs(dy) * 1.4) {
+    return null;
+  }
+  if (dx < 0) return isLast ? null : 'next';
+  return isFirst ? null : 'prev';
+}
+
 type ConfettiShape = 'paw' | 'star' | 'heart' | 'ribbon';
 
 interface ConfettiSpec {
@@ -302,6 +354,14 @@ export function LessonGuidePlayer({
   const [earnedReward, setEarnedReward] = useState<DrawingPescaditoReward | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const sheetActivePointersRef = useRef<Set<number>>(new Set());
+  const sheetSwipeRef = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+    startedAtMs: number;
+    multiTouchAborted: boolean;
+  } | null>(null);
 
   useEffect(() => {
     setStepIndex(0);
@@ -539,7 +599,13 @@ export function LessonGuidePlayer({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (completedModalOpen) return;
+      if (completedModalOpen) {
+        if (e.key === 'Escape' && !savedConfirmed) {
+          e.preventDefault();
+          setCompletedModalOpen(false);
+        }
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -559,7 +625,7 @@ export function LessonGuidePlayer({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [completedModalOpen, handleNext, handlePrev]);
+  }, [completedModalOpen, savedConfirmed, handleNext, handlePrev]);
 
   const handleToggleMirror = () => {
     const next = !mirror;
@@ -841,7 +907,60 @@ export function LessonGuidePlayer({
                 </div>
               ) : (
                 <div
-                  className="w-full rounded-2xl overflow-hidden shadow-lg border-2 bg-[#fffaf2]"
+                  onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    sheetActivePointersRef.current.add(e.pointerId);
+                    if (sheetActivePointersRef.current.size > 1) {
+                      if (sheetSwipeRef.current) {
+                        sheetSwipeRef.current.multiTouchAborted = true;
+                      }
+                      return;
+                    }
+                    sheetSwipeRef.current = {
+                      pointerId: e.pointerId,
+                      x: e.clientX,
+                      y: e.clientY,
+                      startedAtMs: performance.now(),
+                      multiTouchAborted: false
+                    };
+                  }}
+                  onPointerUp={(e) => {
+                    sheetActivePointersRef.current.delete(e.pointerId);
+                    const start = sheetSwipeRef.current;
+                    if (!start || start.pointerId !== e.pointerId) {
+                      if (sheetActivePointersRef.current.size === 0) {
+                        sheetSwipeRef.current = null;
+                      }
+                      return;
+                    }
+                    sheetSwipeRef.current = null;
+                    const action = evaluateSheetSwipe({
+                      startX: start.x,
+                      startY: start.y,
+                      endX: e.clientX,
+                      endY: e.clientY,
+                      durationMs: performance.now() - start.startedAtMs,
+                      viewportWidth: typeof window !== 'undefined' ? window.innerWidth : 1024,
+                      multiTouchAborted: start.multiTouchAborted,
+                      isFirst,
+                      isLast
+                    });
+                    if (action === 'next') {
+                      handleNext();
+                    } else if (action === 'prev') {
+                      handlePrev();
+                    }
+                  }}
+                  onPointerCancel={(e) => {
+                    sheetActivePointersRef.current.delete(e.pointerId);
+                    if (sheetSwipeRef.current) {
+                      sheetSwipeRef.current.multiTouchAborted = true;
+                    }
+                    if (sheetActivePointersRef.current.size === 0) {
+                      sheetSwipeRef.current = null;
+                    }
+                  }}
+                  className="w-full rounded-2xl overflow-hidden shadow-lg border-2 bg-[#fffaf2] touch-pan-y"
                   style={{
                     aspectRatio: stageAspectRatio,
                     maxWidth: `min(100%, calc(${wideSheet ? '76vh' : '68vh'} * ${stageAspectNum}))`,

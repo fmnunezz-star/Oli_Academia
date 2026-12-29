@@ -313,13 +313,17 @@ class PianoSynthEngine {
     for (const def of PIANO_SAMPLE_DEFS) {
       this.sampleByMidi.set(def.midi, def);
     }
+  }
 
-    // Start non-blocking background prefetch of real Yamaha C5 samples in the browser
-    if (typeof window !== 'undefined' && typeof fetch === 'function') {
-      // Defer slightly so first render isn't delayed
-      setTimeout(() => {
-        this.prefetchAllSamples();
-      }, 60);
+  /**
+   * Begin prioritized background prefetch (and decode if AudioContext is open) of the
+   * 30 Salamander Grand Piano MP3 samples. Called when entering/preloading Oli Piano
+   * or playing any piano note so Hub / Oli Dibuja boot never fires 30 MP3 downloads.
+   */
+  public prefetchSamples(): void {
+    this.prefetchAllSamples();
+    if (this.ctx) {
+      this.decodePendingBuffers();
     }
   }
 
@@ -404,8 +408,8 @@ class PianoSynthEngine {
       this.ctx.resume().catch(() => {});
     }
 
-    // Ensure samples are fetched and decoded into this AudioContext
-    this.prefetchAllSamples();
+    // Decode any already-prefetched piano buffers into this AudioContext without forcing
+    // 30 MP3 downloads when ensureContext() is unlocked by Hub/Oli Dibuja cat-pet oscillator chimes
     this.decodePendingBuffers();
 
     return this.ctx;
@@ -617,6 +621,8 @@ class PianoSynthEngine {
     startAtOverride?: number
   ) {
     const ctx = this.ensureContext();
+    this.prefetchAllSamples();
+    this.decodePendingBuffers();
     if (!this.pianoBus) return;
 
     const clampedMidi = Math.max(21, Math.min(108, Math.round(midi)));
@@ -656,7 +662,7 @@ class PianoSynthEngine {
     }
 
     if (blankMic) {
-      const delayMs = Math.round(Math.max(0, startDelaySec) * 1000);
+      const delayMs = Math.round(Math.max(0, startAt - ctx.currentTime) * 1000);
       this.markAudioOutput(
         delayMs + computeBlankMicDurationMs(clampedMidi, durationSec, effectiveSustain)
       );

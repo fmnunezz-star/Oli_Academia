@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { DrawingAnnotation, DrawingLesson, DrawingStroke, PencilAction } from '../types';
 
 export interface DrawingStageSvgProps {
@@ -32,9 +32,10 @@ interface CachedDiffOverlay {
   mode: DiffHighlightMode;
 }
 
-const MAX_DIFF_CACHE_ENTRIES = 40;
+const MAX_DIFF_CACHE_ENTRIES = 64;
 const DIFF_WORK_MAX_WIDTH = 560;
 const diffOverlayCache = new Map<string, CachedDiffOverlay | null>();
+const inFlightDiffPromises = new Map<string, Promise<CachedDiffOverlay | null>>();
 const preloadedImageUrls = new Set<string>();
 
 function preloadStepImage(url?: string): void {
@@ -330,8 +331,7 @@ function setCachedDiff(key: string, value: CachedDiffOverlay | null): void {
 async function computeStepDiffDataUrl(
   prevSrc: string,
   currSrc: string,
-  action: PencilAction,
-  isCancelled?: () => boolean
+  action: PencilAction
 ): Promise<CachedDiffOverlay | null> {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return null;
@@ -341,59 +341,65 @@ async function computeStepDiffDataUrl(
   if (diffOverlayCache.has(cacheKey)) {
     return diffOverlayCache.get(cacheKey) ?? null;
   }
-
-  let scratchCanvas: HTMLCanvasElement | null = null;
-  try {
-    const [prevImg, currImg] = await Promise.all([loadImageSafe(prevSrc), loadImageSafe(currSrc)]);
-    if (isCancelled?.() || !prevImg || !currImg) return null;
-
-    const natW = currImg.naturalWidth || 880;
-    const natH = currImg.naturalHeight || 660;
-    const scale = Math.min(1, DIFF_WORK_MAX_WIDTH / natW);
-    const workW = Math.max(1, Math.round(natW * scale));
-    const workH = Math.max(1, Math.round(natH * scale));
-
-    // Reuse one offscreen canvas and zero its dimensions in finally so iPad Safari reclaims memory promptly
-    scratchCanvas = document.createElement('canvas');
-    scratchCanvas.width = workW;
-    scratchCanvas.height = workH;
-    const ctx = scratchCanvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return null;
-
-    ctx.drawImage(prevImg, 0, 0, workW, workH);
-    const prevData = ctx.getImageData(0, 0, workW, workH).data;
-
-    if (isCancelled?.()) return null;
-
-    ctx.clearRect(0, 0, workW, workH);
-    ctx.drawImage(currImg, 0, 0, workW, workH);
-    const currData = ctx.getImageData(0, 0, workW, workH).data;
-
-    const diff = computeStepDiffPixels(prevData, currData, workW, workH, action);
-    if (diff.changedCount < 12) {
-      setCachedDiff(cacheKey, null);
-      return null;
-    }
-
-    if (isCancelled?.()) return null;
-
-    const outImgData = ctx.createImageData(workW, workH);
-    outImgData.data.set(diff.pixels);
-    ctx.putImageData(outImgData, 0, 0);
-
-    const dataUrl = scratchCanvas.toDataURL('image/png');
-    const result: CachedDiffOverlay = { dataUrl, mode: diff.mode };
-    setCachedDiff(cacheKey, result);
-    return result;
-  } catch {
-    // Gracefully fall back to base image on jsdom / tainted canvas / decode failure
-    return null;
-  } finally {
-    if (scratchCanvas) {
-      scratchCanvas.width = 0;
-      scratchCanvas.height = 0;
-    }
+  const existing = inFlightDiffPromises.get(cacheKey);
+  if (existing) {
+    return existing;
   }
+
+  const task = (async (): Promise<CachedDiffOverlay | null> => {
+    let scratchCanvas: HTMLCanvasElement | null = null;
+    try {
+      const [prevImg, currImg] = await Promise.all([loadImageSafe(prevSrc), loadImageSafe(currSrc)]);
+      if (!prevImg || !currImg) return null;
+
+      const natW = currImg.naturalWidth || 880;
+      const natH = currImg.naturalHeight || 660;
+      const scale = Math.min(1, DIFF_WORK_MAX_WIDTH / natW);
+      const workW = Math.max(1, Math.round(natW * scale));
+      const workH = Math.max(1, Math.round(natH * scale));
+
+      // Reuse one offscreen canvas and zero its dimensions in finally so iPad Safari reclaims memory promptly
+      scratchCanvas = document.createElement('canvas');
+      scratchCanvas.width = workW;
+      scratchCanvas.height = workH;
+      const ctx = scratchCanvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+
+      ctx.drawImage(prevImg, 0, 0, workW, workH);
+      const prevData = ctx.getImageData(0, 0, workW, workH).data;
+
+      ctx.clearRect(0, 0, workW, workH);
+      ctx.drawImage(currImg, 0, 0, workW, workH);
+      const currData = ctx.getImageData(0, 0, workW, workH).data;
+
+      const diff = computeStepDiffPixels(prevData, currData, workW, workH, action);
+      if (diff.changedCount < 12) {
+        setCachedDiff(cacheKey, null);
+        return null;
+      }
+
+      const outImgData = ctx.createImageData(workW, workH);
+      outImgData.data.set(diff.pixels);
+      ctx.putImageData(outImgData, 0, 0);
+
+      const dataUrl = scratchCanvas.toDataURL('image/png');
+      const result: CachedDiffOverlay = { dataUrl, mode: diff.mode };
+      setCachedDiff(cacheKey, result);
+      return result;
+    } catch {
+      // Gracefully fall back to base image on jsdom / tainted canvas / decode failure
+      return null;
+    } finally {
+      if (scratchCanvas) {
+        scratchCanvas.width = 0;
+        scratchCanvas.height = 0;
+      }
+      inFlightDiffPromises.delete(cacheKey);
+    }
+  })();
+
+  inFlightDiffPromises.set(cacheKey, task);
+  return task;
 }
 
 export function parseViewBox(viewBox?: string): [number, number, number, number] {
@@ -517,42 +523,97 @@ function IllustratedStepStage({
     const cached = diffOverlayCache.get(diffKey);
     return cached ? { key: diffKey, dataUrl: cached.dataUrl, mode: cached.mode } : null;
   });
+  const [settledDiffKey, setSettledDiffKey] = useState<string | null>(() =>
+    diffKey && diffOverlayCache.has(diffKey) ? diffKey : null
+  );
 
-  // Preload adjacent steps & final image in background for instant zero-flicker 30-step transitions
-  useEffect(() => {
-    if (preview) return;
-    preloadStepImage(stepImages[safeIdx + 1]);
-    preloadStepImage(stepImages[safeIdx + 2]);
-    preloadStepImage(stepImages[safeIdx - 1]);
-    preloadStepImage(finalSrc);
-  }, [preview, stepImages, safeIdx, finalSrc]);
-
-  // Compute exact pixel diff highlight overlay against step N-1
+  // Compute exact pixel diff highlight overlay against step N-1 (reuses any in-flight prewarm promise!)
   useEffect(() => {
     if (!diffKey || !prevSrc) {
+      setSettledDiffKey(null);
       return;
     }
 
     const cached = diffOverlayCache.get(diffKey);
     if (cached !== undefined) {
       setOverlayState(cached ? { key: diffKey, dataUrl: cached.dataUrl, mode: cached.mode } : null);
+      setSettledDiffKey(diffKey);
       return;
     }
 
     let cancelled = false;
-    computeStepDiffDataUrl(prevSrc, currStepSrc, stepAction, () => cancelled).then((result) => {
+    computeStepDiffDataUrl(prevSrc, currStepSrc, stepAction).then((result) => {
       if (cancelled) return;
       if (result) {
         setOverlayState({ key: diffKey, dataUrl: result.dataUrl, mode: result.mode });
       } else {
         setOverlayState(null);
       }
+      setSettledDiffKey(diffKey);
     });
 
     return () => {
       cancelled = true;
     };
   }, [diffKey, prevSrc, currStepSrc, stepAction]);
+
+  const currentDiffReady = !diffKey || settledDiffKey === diffKey || diffOverlayCache.has(diffKey);
+
+  // Preload adjacent steps & final image, and prewarm Step N+1 pixel-diff overlay ONLY after
+  // the current step's own diff has settled so rapid tapping never queues competing canvas diffs.
+  useEffect(() => {
+    if (preview) return;
+    const nextSrc = stepImages[safeIdx + 1];
+    preloadStepImage(nextSrc);
+    preloadStepImage(stepImages[safeIdx + 2]);
+    preloadStepImage(stepImages[safeIdx - 1]);
+    preloadStepImage(finalSrc);
+
+    if (!currentDiffReady || !highlightNew || !currStepSrc || !nextSrc) return;
+    const nextAction: PencilAction = lesson.steps[safeIdx + 1]?.action ?? 'normal';
+    const nextDiffKey = `${currStepSrc}|${nextSrc}|${nextAction}`;
+    if (diffOverlayCache.has(nextDiffKey) || inFlightDiffPromises.has(nextDiffKey)) return;
+
+    let cancelled = false;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(
+        () => {
+          if (!cancelled && inFlightDiffPromises.size === 0) {
+            void computeStepDiffDataUrl(currStepSrc, nextSrc, nextAction);
+          }
+        },
+        { timeout: 600 }
+      );
+      return () => {
+        cancelled = true;
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+
+    const timerId = window.setTimeout(() => {
+      if (!cancelled && inFlightDiffPromises.size === 0) {
+        void computeStepDiffDataUrl(currStepSrc, nextSrc, nextAction);
+      }
+    }, 180);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
+  }, [
+    preview,
+    stepImages,
+    safeIdx,
+    finalSrc,
+    currentDiffReady,
+    highlightNew,
+    currStepSrc,
+    lesson.steps
+  ]);
 
   const activeOverlay = diffKey && overlayState?.key === diffKey ? overlayState : null;
 

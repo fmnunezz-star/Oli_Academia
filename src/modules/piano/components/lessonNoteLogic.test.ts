@@ -15,7 +15,9 @@ import {
   clampPlaybackSpeed,
   computeAnchoredBeat,
   computeDemoLeadInBeat,
+  computeInitialLastScheduledMetBeat,
   computeLessonDurationSec,
+  computeLessonProgressPct,
   computeVisualWrongMidis,
   computePedalBarDurSec,
   extractUnprocessedTriggers,
@@ -962,5 +964,88 @@ describe('lessonNoteLogic: Demo playback speed, audio-clock anchor & O(log N) cu
     expect(isHarmonicAliasOfMidi(38 + 31, 38)).toBe(true); // D2 -> A4 (6th harmonic)
     expect(isHarmonicAliasOfMidi(36 + 36, 36)).toBe(true); // C2 -> C5 (8th harmonic / triple-octave)
     expect(isHarmonicAliasOfMidi(38 + 7, 38)).toBe(false); // D2 -> A2 (fifth is a distinct bass key)
+  });
+
+  it('aligns initial metronome scheduling across negative lead-ins, exact integer-beat seeks, and mid-beat resumes', () => {
+    // Negative Demo lead-in -> nextMetBeat = 0
+    expect(computeInitialLastScheduledMetBeat(-0.35)).toBe(-1);
+    // Exact beat 0 seek -> nextMetBeat = 0 (must NOT skip beat 0 downbeat!)
+    expect(computeInitialLastScheduledMetBeat(0)).toBe(-1);
+    // Exact integer bar seek (beat 8.0) -> lastScheduled = 7 so beat 8.0 clicks immediately
+    expect(computeInitialLastScheduledMetBeat(8.0)).toBe(7);
+    // Mid-beat resume after pause (beat 8.35) -> lastScheduled = 8 so beat 8 is not replayed late and beat 9 clicks next
+    expect(computeInitialLastScheduledMetBeat(8.35)).toBe(8);
+  });
+
+  it('computes pure Demo, Wait, and Rhythm progress percentages without freezing at 0% on Step 0', () => {
+    // Demo lead-in before Step 0 strikes -> 0%
+    expect(
+      computeLessonProgressPct({
+        playMode: 'demo',
+        totalSteps: 10,
+        activeStepIndex: 0,
+        isPlayingAuto: true,
+        currentBeat: -0.35,
+        lessonEndBeat: 40,
+        demoHasStruckFirstStep: false,
+        hitStepCount: 0
+      })
+    ).toBe(0);
+
+    // As soon as Step 0 strikes (even while currentBeat state is still -0.35), advances immediately to 10%
+    expect(
+      computeLessonProgressPct({
+        playMode: 'demo',
+        totalSteps: 10,
+        activeStepIndex: 0,
+        isPlayingAuto: true,
+        currentBeat: -0.35,
+        lessonEndBeat: 40,
+        demoHasStruckFirstStep: true,
+        hitStepCount: 0
+      })
+    ).toBe(10);
+
+    // Long masterworks (e.g. 500-step Danse Macabre / Para Elisa) immediately show 1% once Step 0 strikes instead of rounding down to 0%
+    expect(
+      computeLessonProgressPct({
+        playMode: 'demo',
+        totalSteps: 500,
+        activeStepIndex: 0,
+        isPlayingAuto: true,
+        currentBeat: -0.35,
+        lessonEndBeat: 600,
+        demoHasStruckFirstStep: true,
+        hitStepCount: 0
+      })
+    ).toBe(1);
+
+    // Demo finished -> 100%
+    expect(
+      computeLessonProgressPct({
+        playMode: 'demo',
+        totalSteps: 10,
+        activeStepIndex: 9,
+        isPlayingAuto: false,
+        currentBeat: 40,
+        lessonEndBeat: 40,
+        demoHasStruckFirstStep: true,
+        hitStepCount: 0
+      })
+    ).toBe(100);
+
+    // Wait / Rhythm modes count hit steps
+    expect(
+      computeLessonProgressPct({
+        playMode: 'wait',
+        totalSteps: 8,
+        activeStepIndex: 4,
+        isPlayingAuto: false,
+        currentBeat: 4,
+        lessonEndBeat: 16,
+        demoHasStruckFirstStep: false,
+        hitStepCount: 4
+      })
+    ).toBe(50);
   });
 });

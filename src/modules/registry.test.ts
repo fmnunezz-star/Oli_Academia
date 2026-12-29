@@ -36,6 +36,22 @@ describe('ACADEMY_MODULES registry', () => {
 
     for (const mod of getActiveModules()) {
       expect(typeof mod.getProgress).toBe('function');
+      const progress = mod.getProgress!();
+      expect(progress).not.toBeNull();
+      if (!progress) continue;
+      expect(progress.totalLessons).toBeGreaterThan(0);
+      expect(progress.starsTotal).toBe(progress.totalLessons * 3);
+      expect(progress.levelProgress.length).toBeGreaterThan(0);
+      for (const ratio of progress.levelProgress) {
+        expect(ratio).toBeGreaterThanOrEqual(0);
+        expect(ratio).toBeLessThanOrEqual(1);
+      }
     }
+
+    // Oli Dibuja levelProgress should only include active non-empty levels (21), not 19 empty coming-soon placeholders
+    const dibujoProgress = getModuleById('dibujo')!.getProgress!();
+    expect(dibujoProgress).not.toBeNull();
+    expect(dibujoProgress!.levelProgress).toHaveLength(21);
+    expect(dibujoProgress!.totalLessons).toBe(223);
   });
 });

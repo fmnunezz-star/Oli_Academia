@@ -11,6 +11,7 @@ import type { AcademyModule, AcademyProfile, ModuleProgressStat } from '../core/
 import { getDrawingStats, loadDrawingProfile } from '../modules/dibujo/storage';
 import { CatMascot } from '../modules/piano/components/CatMascot';
 import { RewardsHubModal } from '../modules/piano/components/RewardsHubModal';
+import { pianoSynth } from '../modules/piano/audio/pianoSynth';
 import { getTotalStars } from '../modules/piano/data/storage';
 import type { UserProfile } from '../modules/piano/types/music';
 import { ACADEMY_MODULES } from '../modules/registry';
@@ -81,8 +82,12 @@ interface LevelSegmentsProps {
 }
 
 function LevelSegmentsBar({ levels, fillClass }: LevelSegmentsProps) {
+  const dense = levels.length > 12;
   return (
-    <div className="flex items-center gap-1.5 mt-2" aria-hidden="true">
+    <div
+      className={`flex items-center ${dense ? 'gap-0.5' : 'gap-1.5'} mt-2`}
+      aria-hidden="true"
+    >
       {levels.map((ratio, idx) => {
         const clamped = Math.max(0, Math.min(1, ratio));
         return (
@@ -122,12 +127,29 @@ export function AcademyHub({ profile, onUpdateProfile, onSelectModule }: Academy
   const petTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const syncCompanion = () => {
+      setCompanion(loadAcademyCompanion());
+    };
+    window.addEventListener('focus', syncCompanion);
     return () => {
+      window.removeEventListener('focus', syncCompanion);
       if (petTimerRef.current !== null) {
         window.clearTimeout(petTimerRef.current);
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!profileModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setProfileModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [profileModalOpen]);
 
   const activeModules = useMemo(
     () => ACADEMY_MODULES.filter((m) => m.status === 'active'),
@@ -158,6 +180,7 @@ export function AcademyHub({ profile, onUpdateProfile, onSelectModule }: Academy
     companion;
 
   const openRewards = useCallback((tab: RewardsTab = 'cats') => {
+    setCompanion(loadAcademyCompanion());
     setRewardsTab(tab);
     setRewardsOpen(true);
   }, []);
@@ -410,7 +433,18 @@ export function AcademyHub({ profile, onUpdateProfile, onSelectModule }: Academy
               <button
                 key={mod.id}
                 type="button"
-                onClick={() => onSelectModule(mod.id)}
+                onClick={() => {
+                  if (isPiano) pianoSynth.prefetchSamples();
+                  onSelectModule(mod.id);
+                }}
+                onPointerEnter={() => {
+                  void mod.load?.();
+                  if (isPiano) pianoSynth.prefetchSamples();
+                }}
+                onFocus={() => {
+                  void mod.load?.();
+                  if (isPiano) pianoSynth.prefetchSamples();
+                }}
                 className={`group relative overflow-hidden text-left shadow-tactile-card rounded-[2rem] border-2 transition-all duration-300 hover:-translate-y-1.5 active:scale-[0.99] flex flex-col ${mod.accentBorder}`}
                 style={{
                   backgroundColor: 'var(--surface)',

@@ -1,6 +1,13 @@
 import { PitchDetection, SensitivityPreset } from '../types/music';
 import { DEFAULT_NOISE_FLOOR } from '../data/storage';
 import { computeRms } from './yinPitch';
+import {
+  consumePrimedAudioContext,
+  createLowLatencyAudioContext,
+  isAudioContextInactive as isContextInactive,
+  registerActiveMicContextResumer,
+  resumePrimedAudioContextIfInactive
+} from './micGesturePrimer';
 import { PolyphonicPianoTracker, PolyphonicPitchEngine } from './pianoPitchEngine';
 import { pianoSynth } from './pianoSynth';
 
@@ -126,29 +133,6 @@ export function buildRawMicConstraints(): MediaStreamConstraints {
     },
     video: false
   };
-}
-
-function isContextInactive(ctx: AudioContext | null): boolean {
-  if (!ctx) return false;
-  const st = ctx.state as string;
-  return st === 'suspended' || st === 'interrupted';
-}
-
-function createLowLatencyAudioContext(): AudioContext | null {
-  if (typeof window === 'undefined') return null;
-  const AudioCtx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return null;
-  try {
-    return new AudioCtx({ latencyHint: 'interactive' });
-  } catch {
-    try {
-      return new AudioCtx();
-    } catch {
-      return null;
-    }
-  }
 }
 
 /**
@@ -324,7 +308,7 @@ export class PianoMicListener {
       return;
     }
     if (!this.primedCtx || this.primedCtx.state === 'closed') {
-      this.primedCtx = createLowLatencyAudioContext();
+      this.primedCtx = consumePrimedAudioContext() ?? createLowLatencyAudioContext();
     }
     if (isContextInactive(this.primedCtx)) {
       this.primedCtx!.resume().catch(() => {});
@@ -424,6 +408,7 @@ export class PianoMicListener {
         if (isContextInactive(this.primedCtx)) {
           this.primedCtx!.resume().catch(() => {});
         }
+        resumePrimedAudioContextIfInactive();
       };
       window.addEventListener('pointerdown', this.gestureResumeHandler, { passive: true });
       window.addEventListener('touchstart', this.gestureResumeHandler, { passive: true });
@@ -481,7 +466,7 @@ export class PianoMicListener {
       ctx = this.primedCtx;
       this.primedCtx = null;
     } else {
-      ctx = createLowLatencyAudioContext();
+      ctx = consumePrimedAudioContext() ?? createLowLatencyAudioContext();
     }
     if (isContextInactive(ctx)) {
       ctx!.resume().catch(() => {});
@@ -657,6 +642,13 @@ export class PianoMicListener {
       this.ctx.onstatechange = null;
       this.ctx.close().catch(() => {});
       this.ctx = null;
+    }
+    if (this.midiAccess) {
+      this.midiAccess.onstatechange = null;
+      this.midiAccess.inputs.forEach((input) => {
+        input.onmidimessage = null;
+      });
+      this.midiAccess = null;
     }
     this.trackSettings = null;
     this.buffer = null;
@@ -855,10 +847,12 @@ export class PianoMicListener {
     }
     try {
       const access = await navigator.requestMIDIAccess();
+      if (this.status !== 'listening') return;
       this.midiAccess = access;
       const bindInputs = () => {
         access.inputs.forEach((input) => {
           input.onmidimessage = (e: MIDIMessageEvent) => {
+            if (this.isPaused || this.status !== 'listening') return;
             if (!e.data || e.data.length < 3) return;
             const status = e.data[0] & 0xf0;
             const note = e.data[1];
@@ -875,6 +869,15 @@ export class PianoMicListener {
       // Web MIDI is optional (iPad Safari doesn't require it since we use Microphone!)
     }
   }
+
+  public hasActiveAudioContextForPrimer(): boolean {
+    if (!this.ctx) return false;
+    if (isContextInactive(this.ctx)) {
+      this.ctx.resume().catch(() => {});
+    }
+    return true;
+  }
 }
 
 export const micListener = new PianoMicListener();
+registerActiveMicContextResumer(() => micListener.hasActiveAudioContextForPrimer());

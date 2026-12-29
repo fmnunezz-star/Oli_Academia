@@ -913,3 +913,39 @@ export function computeLessonDurationSec(
   }
   return totalSec;
 }
+
+/**
+ * Compute the initial `lastScheduledMetBeat` cursor when starting, resuming, or seeking
+ * Demo/Rhythm playback at `startBeat`:
+ * - Negative lead-in or exact beat `0` (`<= 0`) -> `-1` so beat `0` clicks.
+ * - Exact integer beat after seek (e.g. `8.0`) -> `7` so beat `8` clicks immediately.
+ * - Mid-beat resume after pause (e.g. `8.35`) -> `8` so beat `8` is not replayed late and beat `9` clicks next.
+ */
+export function computeInitialLastScheduledMetBeat(startBeat: number): number {
+  if (!Number.isFinite(startBeat) || startBeat <= 0) return -1;
+  return Math.ceil(startBeat - 1e-6) - 1;
+}
+
+/**
+ * Pure progress percentage (`0..100`) for `LessonPlayer`'s header progress bar across
+ * Wait, Rhythm, and Demo modes (zero untracked ref reads; advances immediately on Step 0 strike).
+ */
+export function computeLessonProgressPct(params: {
+  playMode: 'wait' | 'rhythm' | 'demo';
+  totalSteps: number;
+  activeStepIndex: number;
+  isPlayingAuto: boolean;
+  currentBeat: number;
+  lessonEndBeat: number;
+  demoHasStruckFirstStep: boolean;
+  hitStepCount: number;
+}): number {
+  const total = Math.max(1, params.totalSteps);
+  if (params.playMode === 'demo') {
+    if (!params.isPlayingAuto && params.currentBeat >= params.lessonEndBeat - 0.1) return 100;
+    if (!params.demoHasStruckFirstStep) return 0;
+    const clampedIdx = Math.max(0, Math.min(total - 1, params.activeStepIndex));
+    return Math.min(100, Math.max(1, Math.round(((clampedIdx + 1) / total) * 100)));
+  }
+  return Math.min(100, Math.round((Math.max(0, params.hitStepCount) / total) * 100));
+}
