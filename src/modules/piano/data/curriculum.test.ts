@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_LESSONS, COURSES, getLessonById } from './curriculum';
 import { isBlackKey } from '../music/noteUtils';
+import { computeLessonDurationSec } from '../components/lessonNoteLogic';
 
 describe('curriculum integrity', () => {
   it('has unique lesson IDs and every note inside its keyboard keyRange', () => {
@@ -53,16 +54,17 @@ describe('curriculum integrity', () => {
         expect(lesson!.pickupBeats).toBe(1);
       }
       if (cfg.id.startsWith('n6-danse-macabre')) {
-        expect(totalBeats).toBe(1296); // 432 full 3/4 bars
+        expect(totalBeats).toBe(1542); // 514 full 3/4 bars exact Kassia VbmT-I35k10
+        expect(lesson!.steps.filter((s) => s.tempo !== undefined).length).toBe(17);
         expect(lesson!.steps.every((s) => s.notes.every((n) => n.midi >= 21 && n.midi <= 108))).toBe(true);
       }
     }
 
-    // Avanzado matches Kassia VbmT-I35k10 (~9:02 / 542s)
+    // Avanzado matches Kassia VbmT-I35k10 music span (~8:47 / 527.3s; integrated = 530.0s)
     const dmHard = getLessonById('n6-danse-macabre-2m')!;
-    const dmHardSec = 1296 / (dmHard.bpm / 60);
-    expect(dmHardSec).toBeGreaterThanOrEqual(510);
-    expect(dmHardSec).toBeLessThanOrEqual(555);
+    const dmHardSec = computeLessonDurationSec(dmHard.steps, dmHard.bpm);
+    expect(dmHardSec).toBeGreaterThanOrEqual(515);
+    expect(dmHardSec).toBeLessThanOrEqual(545);
   });
 
   it('keeps River Flows in You · Fácil strictly on white keys', () => {

@@ -47,6 +47,7 @@ import {
   extractUnprocessedTriggers,
   filterOctaveLenientHarmonicGhosts,
   findHeldWrongMidi,
+  getEffectiveBpmAtBeat,
   getNextSustainedExpiryDelayMs,
   getVisibleSustainedMidis,
   groupLessonTriggers,
@@ -308,11 +309,16 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     return () => window.removeEventListener('mousedown', handleClickOutside);
   }, [speedMenuOpen]);
 
-  const effectiveBpm = Math.max(20, Math.round(lesson.bpm * speed));
+  const activeStep = lesson.steps[activeStepIndex];
+  const activeSectionBpm = getEffectiveBpmAtBeat(
+    lesson.steps,
+    Math.max(0, activeStep ? activeStep.beat : currentBeat),
+    lesson.bpm
+  );
+  const effectiveBpm = Math.max(20, Math.round(activeSectionBpm * speed));
   const speedPct = Math.round(speed * 100);
   const speedEmoji = speed <= 0.55 ? '🐢' : speed < 0.95 ? '🐣' : speed > 1.05 ? '🚀' : '🎵';
 
-  const activeStep = lesson.steps[activeStepIndex];
   const [kbMinMidi, kbMaxMidi] = resolveKeyboardRange(lesson.keyRange, settings.keyboardLayoutMode);
 
   // Reset when lesson changes
@@ -480,7 +486,12 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     const tick = (now: number) => {
       const dtSec = Math.min(0.1, (now - lastTs) / 1000);
       lastTs = now;
-      const beatsPerSec = (lesson.bpm * speedRef.current) / 60;
+      const sectionBpm = getEffectiveBpmAtBeat(
+        lesson.steps,
+        Math.max(0, beatRef.current),
+        lesson.bpm
+      );
+      const beatsPerSec = (sectionBpm * speedRef.current) / 60;
       beatRef.current += dtSec * beatsPerSec;
       const b = beatRef.current;
       setCurrentBeat(b);
@@ -507,16 +518,18 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             demoPlayedStepsRef.current.add(st.id);
             setActiveStepIndex(i);
             const beatsPerBar = lesson.timeSignature[0] || 4;
-            const barDurSec = beatsPerBar / beatsPerSec;
+            const stepBps =
+              (getEffectiveBpmAtBeat(lesson.steps, st.beat, lesson.bpm) * speedRef.current) / 60;
+            const barDurSec = beatsPerBar / stepBps;
             const beatInBar =
               (((st.beat - pickupBeats) % beatsPerBar) + beatsPerBar) % beatsPerBar;
             const isDownbeat = Math.abs(beatInBar) < 0.02;
-            const durSec = Math.max(0.14, (st.duration / beatsPerSec) * 0.94);
+            const durSec = Math.max(0.14, (st.duration / stepBps) * 0.94);
             const expressiveVel = st.velocity ?? (isDownbeat ? 0.78 : 0.68);
             const autoPedal =
               st.pedal ?? (isDownbeat && st.notes.some((n) => n.midi < 57) && beatsPerBar === 3);
             const pedalBarDurSec = autoPedal
-              ? computePedalBarDurSec(lesson.steps, i, beatsPerBar, beatsPerSec, pickupBeats)
+              ? computePedalBarDurSec(lesson.steps, i, beatsPerBar, stepBps, pickupBeats)
               : barDurSec;
             pianoSynth.playChord(
               st.notes.map((n) => n.midi),
@@ -618,7 +631,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
     // 4-beat count-in for Rhythm mode
     const beatsCount = lesson.timeSignature[0] || 4;
-    const beatMs = (60 / (lesson.bpm * speed)) * 1000;
+    const openingBpm = getEffectiveBpmAtBeat(lesson.steps, 0, lesson.bpm);
+    const beatMs = (60 / (openingBpm * speed)) * 1000;
     beatRef.current = -beatsCount;
     setCurrentBeat(-beatsCount);
     setCountIn(beatsCount);

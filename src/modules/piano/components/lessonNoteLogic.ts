@@ -765,3 +765,46 @@ export function computePedalBarDurSec(
 
   return fullBarDurSec;
 }
+
+/**
+ * Return the active BPM at `beat`: the latest valid `step.tempo` (`> 0`) with
+ * `step.beat <= beat + 1e-6`, falling back to `defaultBpm`.
+ */
+export function getEffectiveBpmAtBeat(
+  steps: ReadonlyArray<{ beat: number; tempo?: number }>,
+  beat: number,
+  defaultBpm: number
+): number {
+  let active = defaultBpm;
+  for (let i = 0; i < steps.length; i++) {
+    const st = steps[i];
+    if (st.beat > beat + 1e-6) break;
+    if (typeof st.tempo === 'number' && Number.isFinite(st.tempo) && st.tempo > 0) {
+      active = st.tempo;
+    }
+  }
+  return active;
+}
+
+/**
+ * Integrate total lesson duration (in seconds) across all steps using each step's
+ * effective BPM (falls back cleanly to `defaultBpm` when no step sets `tempo`).
+ */
+export function computeLessonDurationSec(
+  steps: ReadonlyArray<{ beat: number; duration: number; tempo?: number }>,
+  defaultBpm: number
+): number {
+  if (steps.length === 0 || defaultBpm <= 0) return 0;
+  let currentBpm = defaultBpm;
+  let totalSec = 0;
+  for (let i = 0; i < steps.length; i++) {
+    const st = steps[i];
+    if (typeof st.tempo === 'number' && Number.isFinite(st.tempo) && st.tempo > 0) {
+      currentBpm = st.tempo;
+    }
+    if (st.duration > 0) {
+      totalSec += st.duration / (currentBpm / 60);
+    }
+  }
+  return totalSec;
+}
