@@ -140,7 +140,15 @@ function applyBiquad(
 function applyTabletRoomChain(
   buf: Float32Array,
   sr: number,
-  opts: { hpfHz?: number; hpfOrder?: number; reverb?: boolean; noiseRms?: number; sat?: number } = {}
+  opts: {
+    hpfHz?: number;
+    hpfOrder?: number;
+    reverb?: boolean;
+    tap0Ms?: number;
+    noiseRms?: number;
+    sat?: number;
+    seed?: number;
+  } = {}
 ): void {
   const hpfHz = opts.hpfHz ?? 220;
   const hpfOrder = opts.hpfOrder ?? 1;
@@ -148,13 +156,15 @@ function applyTabletRoomChain(
     for (let s = 0; s < hpfOrder; s++) applyBiquad(buf, sr, 'hp', hpfHz, 0.707);
   }
   if (opts.reverb !== false) {
+    const t0 = opts.tap0Ms ?? 4.5;
+    const scale = t0 / 4.5;
     const dry = new Float32Array(buf);
     for (const [delayMs, gain] of [
-      [4.5, 0.42],
-      [11.2, 0.3],
-      [19.7, 0.22],
-      [33.4, 0.16],
-      [51.8, 0.11]
+      [t0, 0.42],
+      [11.2 * scale, 0.3],
+      [19.7 * scale, 0.22],
+      [33.4 * scale, 0.16],
+      [51.8 * scale, 0.11]
     ] as const) {
       const d = Math.round((delayMs * sr) / 1000);
       for (let i = d; i < buf.length; i++) buf[i] += dry[i - d] * gain;
@@ -165,7 +175,7 @@ function applyTabletRoomChain(
     for (let i = 0; i < buf.length; i++) buf[i] = Math.tanh(buf[i] * sat) / sat;
   }
   if (opts.noiseRms && opts.noiseRms > 0) {
-    let seed = 1337;
+    let seed = opts.seed ?? 1337;
     let b0 = 0;
     let b1 = 0;
     let b2 = 0;
@@ -579,5 +589,856 @@ describe('Real-World Tablet Piano Regression Suite (Bass + Chords + Upright + Sa
       expect(reds, 'Danse Macabre red flashes').toEqual([]);
     },
     90_000
+  );
+
+  it('recovers all 24 chromatic left-hand keys (C2..B3) on dark 6-harmonic 49-key bass and tracks beating-prone/softer-bass two-key bass chords', () => {
+    // 1. Dark 6-harmonic 49-key B=0 left-hand chromatic sweep C2..B3 (36..59) under 300Hz 24dB/oct HPF
+    const synthDark6 = (midi: number, durSec: number, gain: number): Float32Array => {
+      const len = Math.floor(durSec * SR_48K);
+      const out = new Float32Array(len);
+      const f0 = midiToFrequency(midi);
+      const partials = [0.22, 0.55, 0.85, 0.72, 0.45, 0.25];
+      for (let i = 0; i < len; i++) {
+        const t = i / SR_48K;
+        const env = Math.min(1, t / 0.006) * (0.4 * Math.exp(-t * 3.5) + 0.6 * Math.exp(-t * 0.7));
+        let s = 0;
+        for (let k = 0; k < partials.length; k++) {
+          s += partials[k] * Math.exp(-t * 0.4 * k) * Math.sin(2 * Math.PI * f0 * (k + 1) * t + k * 0.4);
+        }
+        out[i] = s * gain * env;
+      }
+      return out;
+    };
+
+    let darkRecall = 0;
+    let darkExact = 0;
+    const darkHits = new Set<number>();
+    const darkMisses: string[] = [];
+    for (let midi = 36; midi <= 59; midi++) {
+      const buf = new Float32Array(Math.round(1.1 * SR_48K));
+      const note = synthDark6(midi, 0.85, 0.08);
+      const s0 = Math.round(0.2 * SR_48K);
+      for (let i = 0; i < note.length && s0 + i < buf.length; i++) buf[s0 + i] += note[i];
+      applyTabletRoomChain(buf, SR_48K, { hpfHz: 300, hpfOrder: 2, reverb: true, noiseRms: 0.0003 });
+      const { triggered } = runTrackerStream(buf, SR_48K, 8192);
+      if (triggered.includes(midi)) {
+        darkRecall++;
+        darkHits.add(midi);
+      } else {
+        darkMisses.push(`${midi}->[${triggered.join(',')}]`);
+      }
+      if (triggered.length === 1 && triggered[0] === midi) darkExact++;
+    }
+    expect(darkHits.has(36), 'Dark 6-harm 49-key C2 (36) recovered').toBe(true);
+    expect(darkHits.has(37), 'Dark 6-harm 49-key C#2 (37) recovered').toBe(true);
+    expect(darkHits.has(46), 'Dark 6-harm 49-key A#2 (46) recovered').toBe(true);
+    expect(darkRecall, `Dark 6-harm 49-key C2..B3 recall (misses: ${darkMisses.join(' ')})`).toBe(24);
+    expect(darkExact, 'Dark 6-harm 49-key C2..B3 exact').toBeGreaterThanOrEqual(20);
+
+    // 2. Close beating bass dyads (B2+C3, C2+B2) + bass-softer 0.45:1 + reverse stagger (RH first +60ms)
+    const toughPairs: ReadonlyArray<[string, [number, number], number, number]> = [
+      ['B2+C3 beating semitone', [47, 48], 0, 1.0],
+      ['C2+B2 beating maj7', [36, 47], 0, 1.0],
+      ['C2+G2 bass fifth (softer bass)', [36, 43], 0, 0.45],
+      ['A2+E3 bass fifth (softer bass)', [45, 52], 0, 0.45],
+      ['D3+F3 bass third (softer bass)', [50, 53], 0, 0.45],
+      ['A2+A4 double oct (softer bass)', [45, 69], 0, 0.45],
+      ['C3+G4 twelfth (softer bass)', [48, 67], 0, 0.45],
+      ['G2+B4 17th (reverse stagger +60ms)', [43, 71], -60, 1.0],
+      ['E2+E4 double oct (reverse stagger +60ms)', [40, 64], -60, 1.0],
+      ['C2+C5 triple oct', [36, 72], 0, 1.0]
+    ];
+    let bothCount = 0;
+    let doublesCount = 0;
+    for (const [label, [m1, m2], staggerMs, bassGain] of toughPairs) {
+      const buf = new Float32Array(Math.round(1.25 * SR_48K));
+      const p1 = synthPhysicalPiano(m1, SR_48K, 0.95, 0.08 * bassGain, { B: 0.00035, chorusCents: 2.2 });
+      const p2 = synthPhysicalPiano(m2, SR_48K, 0.95, 0.08, { B: 0.00035, chorusCents: 2.2 });
+      const s1 = Math.round(((staggerMs < 0 ? 200 - staggerMs : 200) / 1000) * SR_48K);
+      const s2 = Math.round(((staggerMs > 0 ? 200 + staggerMs : 200) / 1000) * SR_48K);
+      for (let i = 0; i < p1.length && s1 + i < buf.length; i++) buf[s1 + i] += p1[i];
+      for (let i = 0; i < p2.length && s2 + i < buf.length; i++) buf[s2 + i] += p2[i];
+      applyTabletRoomChain(buf, SR_48K, { hpfHz: 220, hpfOrder: 1, reverb: true, noiseRms: 0.0003 });
+      const { triggered } = runTrackerStream(buf, SR_48K, 8192, [m1, m2]);
+      if (triggered.includes(m1) && triggered.includes(m2)) bothCount++;
+      if (new Set(triggered).size !== triggered.length) doublesCount++;
+      expect(new Set(triggered).size, `${label} no beating retriggers: [${triggered}]`).toBe(triggered.length);
+    }
+    expect(bothCount, 'Tough physical bass & two-hand pairs recall').toBeGreaterThanOrEqual(9);
+    expect(doublesCount, 'Tough physical bass & two-hand pairs doubles').toBe(0);
+  }, 60_000);
+
+  itReal(
+    'Yamaha C5 Salamander recordings: all 24 chromatic bass keys C2..B3, legato bass scales, left-hand octaves/fifths/thirds progressions, beating bass dyads, bass-softer & reverse-stagger chords',
+    () => {
+      const buildRealMix = (
+        notes: ReadonlyArray<{ midi: number; startMs: number; gain: number }>,
+        totalMs = 1250
+      ) => {
+        const buf = new Float32Array(Math.round((totalMs / 1000) * SR_48K));
+        for (const n of notes) {
+          const p = loadRealSalamanderNote(n.midi, SR_48K, 1.15);
+          const s0 = Math.round((n.startMs / 1000) * SR_48K);
+          for (let i = 0; i < p.length && s0 + i < buf.length; i++) buf[s0 + i] += p[i] * n.gain;
+        }
+        return buf;
+      };
+
+      // 1. All 24 chromatic left-hand bass keys (C2..B3, white AND black) under 220Hz & 300Hz 24dB+Sat
+      for (const [label, hpfHz, hpfOrder, sat] of [
+        ['220Hz+Rev', 220, 1, 0],
+        ['300Hz24dB+Rev+Sat', 300, 2, 2.0]
+      ] as const) {
+        let exact = 0;
+        for (let midi = 36; midi <= 59; midi++) {
+          const buf = buildRealMix([{ midi, startMs: 200, gain: 0.14 }], 1050);
+          applyTabletRoomChain(buf, SR_48K, { hpfHz, hpfOrder, reverb: true, noiseRms: 0.0003, sat });
+          const { triggered } = runTrackerStream(buf, SR_48K, 8192);
+          if (triggered.length === 1 && triggered[0] === midi) exact++;
+        }
+        expect(exact, `All 24 chromatic bass keys C2..B3 (${label}) exact`).toBe(24);
+      }
+
+      // 2. Legato ascending & descending left-hand bass scales (550ms IOI, 600ms hold + damper release = ~50ms legato overlap)
+      const scaleAsc = [36, 38, 40, 41, 43, 45, 47, 48, 50, 52, 53, 55, 57, 59];
+      const scaleDesc = [...scaleAsc].reverse();
+      for (const [label, seq, hpfHz, hpfOrder, sat] of [
+        ['Asc 220Hz', scaleAsc, 220, 1, 0],
+        ['Desc 220Hz', scaleDesc, 220, 1, 0],
+        ['Asc 300Hz24dB+Sat', scaleAsc, 300, 2, 2.0],
+        ['Desc 300Hz24dB+Sat', scaleDesc, 300, 2, 2.0]
+      ] as const) {
+        const totalMs = 200 + seq.length * 550 + 500;
+        const buf = new Float32Array(Math.round((totalMs / 1000) * SR_48K));
+        seq.forEach((midi, idx) => {
+          const p = loadRealSalamanderNote(midi, SR_48K, 0.85);
+          const s0 = Math.round(((200 + idx * 550) / 1000) * SR_48K);
+          const holdSamples = Math.round(0.55 * SR_48K);
+          for (let i = 0; i < p.length && s0 + i < buf.length; i++) {
+            const rel = i > holdSamples ? Math.exp(-((i - holdSamples) / SR_48K) * 24) : 1;
+            buf[s0 + i] += p[i] * 0.14 * rel;
+          }
+        });
+        applyTabletRoomChain(buf, SR_48K, { hpfHz, hpfOrder, reverb: true, noiseRms: 0.0003, sat });
+        const { triggered } = runTrackerStream(buf, SR_48K, 8192);
+        expect(triggered, `Legato bass scale ${label}`).toEqual(seq);
+      }
+
+      // 3. Consecutive 2-key Wait-Mode progressions (Left-hand octaves C2+C3..B2+B3 & Two-hand Canon/Pop)
+      const runProgression = (
+        steps: ReadonlyArray<[number, number]>,
+        hpfHz: number,
+        hpfOrder: number,
+        sat: number
+      ) => {
+        const totalMs = 200 + steps.length * 850 + 500;
+        const buf = new Float32Array(Math.round((totalMs / 1000) * SR_48K));
+        const holdSamples = Math.round(0.75 * SR_48K);
+        steps.forEach(([a, b], i) => {
+          for (const [midi, startMs] of [
+            [a, 200 + i * 850],
+            [b, 200 + i * 850 + 35]
+          ] as const) {
+            const p = loadRealSalamanderNote(midi, SR_48K, 0.95);
+            const s0 = Math.round((startMs / 1000) * SR_48K);
+            for (let k = 0; k < p.length && s0 + k < buf.length; k++) {
+              const rel = k > holdSamples ? Math.exp(-((k - holdSamples) / SR_48K) * 24) : 1;
+              buf[s0 + k] += p[k] * 0.14 * rel;
+            }
+          }
+        });
+        applyTabletRoomChain(buf, SR_48K, { hpfHz, hpfOrder, reverb: true, noiseRms: 0.0003, sat });
+        const engine = new PolyphonicPitchEngine();
+        const tracker = new PolyphonicPianoTracker();
+        let stepIdx = 0;
+        let got = new Set<number>();
+        const reds: string[] = [];
+        for (let pos = 8192; pos <= buf.length && stepIdx < steps.length; pos += HOP_60FPS_48K) {
+          const nowMs = (pos / SR_48K) * 1000;
+          const exp = steps[stepIdx];
+          const frame = engine.analyzeFrame(buf.subarray(pos - 8192, pos), SR_48K, {
+            minRms: MIN_RMS,
+            maxPolyphony: 4,
+            expectedMidis: exp
+          });
+          const res = tracker.update(frame, nowMs, {
+            minRms: MIN_RMS,
+            requiredStableFrames: 2,
+            repeatRefractoryMs: 165,
+            rejectVoice: true,
+            expectedMidis: exp
+          });
+          for (const m of res.triggeredMidis) {
+            if (exp.includes(m)) got.add(m);
+            else reds.push(`st${stepIdx + 1}@${Math.round(nowMs)}:${m}`);
+            if (exp.every((x) => got.has(x))) {
+              stepIdx++;
+              got = new Set<number>();
+            }
+          }
+        }
+        return { completed: stepIdx, reds, partial: [...got] };
+      };
+
+      const lhOctaves: ReadonlyArray<[number, number]> = [
+        [36, 48],
+        [38, 50],
+        [40, 52],
+        [41, 53],
+        [43, 55],
+        [45, 57],
+        [47, 59]
+      ];
+      const oct220 = runProgression(lhOctaves, 220, 1, 0);
+      expect(
+        oct220.completed,
+        `Left-hand octaves 220Hz completion (partial=${oct220.partial}, reds=${oct220.reds.join(',')})`
+      ).toBe(7);
+      expect(oct220.reds, 'Left-hand octaves 220Hz red flashes').toEqual([]);
+      const oct300 = runProgression(lhOctaves, 300, 2, 2.0);
+      expect(
+        oct300.completed,
+        `Left-hand octaves 300Hz24dB+Sat completion (partial=${oct300.partial}, reds=${oct300.reds.join(',')})`
+      ).toBe(7);
+
+      // Guided solo safety on left-hand bass octaves across BOTH 220Hz & 300Hz (C2..B2 solo must NEVER award C3..B3!)
+      for (const [lo, hi] of lhOctaves) {
+        for (const [hpfHz, hpfOrder, sat] of [
+          [220, 1, 0],
+          [300, 2, 2.0]
+        ] as const) {
+          const buf = buildRealMix([{ midi: lo, startMs: 200, gain: 0.14 }], 1050);
+          applyTabletRoomChain(buf, SR_48K, { hpfHz, hpfOrder, reverb: true, noiseRms: 0.0003, sat });
+          const { triggered } = runTrackerStream(buf, SR_48K, 8192, [lo, hi]);
+          expect(triggered, `Guided solo safety ${lo} in [${lo},${hi}] @${hpfHz}Hz`).toEqual([lo]);
+        }
+      }
+
+      const canonProg: ReadonlyArray<[number, number]> = [
+        [48, 64],
+        [43, 62],
+        [45, 60],
+        [40, 59],
+        [41, 57],
+        [36, 55],
+        [41, 57],
+        [43, 59]
+      ];
+      const canon220 = runProgression(canonProg, 220, 1, 0);
+      expect(
+        canon220.completed,
+        `Two-hand Canon/Pop 220Hz completion (partial=${canon220.partial}, reds=${canon220.reds.join(',')})`
+      ).toBe(8);
+      expect(canon220.reds.length, `Two-hand Canon/Pop 220Hz red flashes: ${canon220.reds.join(',')}`).toBeLessThanOrEqual(2);
+      const canon300 = runProgression(canonProg, 300, 2, 2.0);
+      expect(
+        canon300.completed,
+        `Two-hand Canon/Pop 300Hz24dB+Sat completion (partial=${canon300.partial}, reds=${canon300.reds.join(',')})`
+      ).toBe(8);
+
+      // 4. Hard bass & two-hand dyads: beating intervals, colliding partials (D2+C3, D#2+C#3, C#2+E3),
+      //    bass-softer (0.4:1 without late triple-octave tail ghosts), reverse stagger, wide 31sts & triple-octave
+      const hardBassDyads: ReadonlyArray<[string, [number, number], number, number, boolean]> = [
+        ['B2+C3 (beating 1st)', [47, 48], 0, 1.0, false],
+        ['C2+B2 (beating 11st)', [36, 47], 0, 1.0, false],
+        ['D2+C3 (colliding bass min7)', [38, 48], 0, 1.0, true],
+        ['D#2+C#3 (colliding bass min7)', [39, 49], 0, 1.0, true],
+        ['C#2+E3 (transient sub-oct shadow)', [37, 52], 0, 1.0, true],
+        ['D3+F3 (softer bass)', [50, 53], 0, 0.45, true],
+        ['C2+G3 (bass twelfth 300Hz)', [36, 55], 0, 1.0, true],
+        ['E2+E3 (bass octave)', [40, 52], 0, 1.0, true],
+        ['D2+D4 (softer bass 0.4:1, no D5 tail)', [38, 62], 0, 0.4, true],
+        ['E2+E4 (softer bass 0.4:1, no E5 tail)', [40, 64], 0, 0.4, true],
+        ['A2+A4 (softer bass 0.4:1)', [45, 69], 0, 0.4, true],
+        ['C3+G4 (softer bass 0.4:1)', [48, 67], 0, 0.4, true],
+        ['G2+B4 (RH first +60ms)', [43, 71], -60, 1.0, true],
+        ['F2+C5 (wide 31st unguided)', [41, 72], 0, 1.0, false],
+        ['C2+C5 (triple oct)', [36, 72], 0, 1.0, true]
+      ];
+      for (const [label, [m1, m2], staggerMs, bassGain, guided] of hardBassDyads) {
+        const is300 = label.includes('300Hz');
+        const buf = buildRealMix(
+          [
+            { midi: m1, startMs: staggerMs < 0 ? 200 - staggerMs : 200, gain: 0.14 * bassGain },
+            { midi: m2, startMs: staggerMs > 0 ? 200 + staggerMs : 200, gain: 0.14 }
+          ],
+          label.includes('tail') ? 1350 : 1250
+        );
+        applyTabletRoomChain(buf, SR_48K, {
+          hpfHz: is300 ? 300 : 220,
+          hpfOrder: is300 ? 2 : 1,
+          reverb: true,
+          noiseRms: 0.0003,
+          sat: is300 ? 2.0 : 0
+        });
+        const { triggered } = runTrackerStream(buf, SR_48K, 8192, guided ? [m1, m2] : null);
+        expect(triggered, `Hard Salamander dyad ${label} contains both`).toEqual(
+          expect.arrayContaining([m1, m2])
+        );
+        if (label.includes('tail')) {
+          expect(
+            triggered.sort((a, b) => a - b),
+            `Hard Salamander dyad ${label} exact (no late tail ghost)`
+          ).toEqual([m1, m2]);
+        }
+        expect(new Set(triggered).size, `Hard Salamander dyad ${label} no doubles: [${triggered}]`).toBe(
+          triggered.length
+        );
+      }
+
+      // 5. Intentional repeated strikes of close beating bass dyads (hasBeatingBassNeighbor must NEVER block repeats!)
+      const repeatBeatingCases: ReadonlyArray<[string, Array<{ midi: number; startMs: number; holdMs: number }>, Record<number, number>]> = [
+        [
+          'B2+C3 staccato repeat 450ms',
+          [
+            { midi: 47, startMs: 200, holdMs: 320 },
+            { midi: 48, startMs: 200, holdMs: 320 },
+            { midi: 47, startMs: 650, holdMs: 320 },
+            { midi: 48, startMs: 650, holdMs: 320 }
+          ],
+          { 47: 2, 48: 2 }
+        ],
+        [
+          'C3+D3 legato repeat 350ms',
+          [
+            { midi: 48, startMs: 200, holdMs: 340 },
+            { midi: 50, startMs: 200, holdMs: 340 },
+            { midi: 48, startMs: 550, holdMs: 340 },
+            { midi: 50, startMs: 550, holdMs: 340 }
+          ],
+          { 48: 2, 50: 2 }
+        ],
+        [
+          'C2+B2 legato repeat 450ms',
+          [
+            { midi: 36, startMs: 200, holdMs: 440 },
+            { midi: 47, startMs: 200, holdMs: 440 },
+            { midi: 36, startMs: 650, holdMs: 440 },
+            { midi: 47, startMs: 650, holdMs: 440 }
+          ],
+          { 36: 2, 47: 2 }
+        ],
+        [
+          'Hold C3 while repeating D3 twice',
+          [
+            { midi: 48, startMs: 200, holdMs: 1100 },
+            { midi: 50, startMs: 200, holdMs: 420 },
+            { midi: 50, startMs: 650, holdMs: 420 }
+          ],
+          { 48: 1, 50: 2 }
+        ]
+      ];
+      for (const [label, notes, expectedCounts] of repeatBeatingCases) {
+        const buf = new Float32Array(Math.round(1.35 * SR_48K));
+        for (const n of notes) {
+          const p = loadRealSalamanderNote(n.midi, SR_48K, 1.15);
+          const s0 = Math.round((n.startMs / 1000) * SR_48K);
+          const holdSamples = Math.round((n.holdMs / 1000) * SR_48K);
+          for (let i = 0; i < p.length && s0 + i < buf.length; i++) {
+            const rel = i > holdSamples ? Math.exp(-((i - holdSamples) / SR_48K) * 24) : 1;
+            buf[s0 + i] += p[i] * 0.14 * rel;
+          }
+        }
+        applyTabletRoomChain(buf, SR_48K, { hpfHz: 220, hpfOrder: 1, reverb: true, noiseRms: 0.0003 });
+        const { triggered } = runTrackerStream(buf, SR_48K, 8192);
+        for (const [mStr, minCount] of Object.entries(expectedCounts)) {
+          const m = Number(mStr);
+          const count = triggered.filter((x) => x === m).length;
+          expect(count, `${label}: MIDI ${m} count (triggered=[${triggered}])`).toBe(minCount);
+        }
+      }
+
+      // 6. Unguided anechoic double-octave impersonator safety (A2+A4 & F2+F4 must NEVER be stolen by A3/F3)
+      for (const [label, [m1, m2]] of [
+        ['A2+A4 unguided anechoic', [45, 69]],
+        ['F2+F4 unguided anechoic', [41, 65]]
+      ] as const) {
+        const buf = buildRealMix(
+          [
+            { midi: m1, startMs: 200, gain: 0.14 },
+            { midi: m2, startMs: 200, gain: 0.14 }
+          ],
+          1150
+        );
+        applyTabletRoomChain(buf, SR_48K, { hpfHz: 220, hpfOrder: 1, reverb: false, noiseRms: 0.0003 });
+        const { triggered } = runTrackerStream(buf, SR_48K, 8192);
+        expect(triggered.sort((a, b) => a - b), label).toEqual([m1, m2]);
+      }
+    },
+    90_000
+  );
+
+  it(
+    'generalizes across 49-key digital (B=0) timbres (Bright-10/12/14 without h8 notch, Dark-6, Mellow-5, Mellow-4) for guided solo bass-octave safety across rooms and 2-key bass chords',
+    () => {
+      const synthDigitalPatch = (
+        midi: number,
+        partials: readonly number[],
+        durSec = 0.85,
+        decaySlope = 0.3
+      ): Float32Array => {
+        const len = Math.floor(durSec * SR_48K);
+        const out = new Float32Array(len);
+        const f0 = midiToFrequency(midi);
+        for (let i = 0; i < len; i++) {
+          const t = i / SR_48K;
+          const env = Math.min(1, t / 0.005) * (0.45 * Math.exp(-t * 3.5) + 0.55 * Math.exp(-t * 0.65));
+          let s = 0;
+          for (let k = 0; k < partials.length; k++) {
+            const n = k + 1;
+            const fh = f0 * n;
+            if (fh >= SR_48K * 0.42) break;
+            s += partials[k] * Math.exp(-t * decaySlope * k) * Math.sin(2 * Math.PI * fh * t + k * 0.4);
+          }
+          out[i] = s * 0.08 * env;
+        }
+        return out;
+      };
+
+      const timbres: ReadonlyArray<{
+        name: string;
+        partials: readonly number[];
+        decaySlope?: number;
+        minSoloSafe: number;
+        minGuidedChords: number;
+        minUnguidedChords: number;
+      }> = [
+        {
+          name: 'Bright-10 (no h8 strike-point notch)',
+          partials: [0.16, 0.58, 0.72, 0.65, 0.52, 0.42, 0.32, 0.24, 0.16, 0.11],
+          minSoloSafe: 60,
+          minGuidedChords: 20,
+          minUnguidedChords: 20
+        },
+        {
+          name: 'Bright-12 (no h8 notch, extended highs)',
+          partials: [0.16, 0.55, 0.7, 0.64, 0.54, 0.45, 0.36, 0.28, 0.22, 0.17, 0.13, 0.1],
+          decaySlope: 0.25,
+          minSoloSafe: 58,
+          minGuidedChords: 19,
+          minUnguidedChords: 19
+        },
+        {
+          name: 'Bright-14 Saw-ish (no h8 notch, 14 harmonics)',
+          partials: [0.2, 0.6, 0.65, 0.55, 0.48, 0.42, 0.36, 0.31, 0.26, 0.22, 0.18, 0.15, 0.12, 0.1],
+          decaySlope: 0.2,
+          minSoloSafe: 58,
+          minGuidedChords: 18,
+          minUnguidedChords: 18
+        },
+        {
+          name: 'Dark-6',
+          partials: [0.22, 0.65, 0.75, 0.52, 0.32, 0.18],
+          minSoloSafe: 60,
+          minGuidedChords: 18,
+          minUnguidedChords: 18
+        },
+        {
+          name: 'Mellow-5',
+          partials: [0.25, 0.7, 0.62, 0.35, 0.16],
+          minSoloSafe: 60,
+          minGuidedChords: 18,
+          minUnguidedChords: 18
+        },
+        {
+          name: 'Mellow-4',
+          partials: [0.3, 0.72, 0.55, 0.24],
+          minSoloSafe: 60,
+          minGuidedChords: 17,
+          minUnguidedChords: 15
+        }
+      ];
+
+      const bassChords: ReadonlyArray<[number, number]> = [
+        // Octaves
+        [36, 48], [38, 50], [40, 52], [41, 53], [43, 55], [45, 57], [47, 59], [48, 60],
+        // Fifths
+        [36, 43], [38, 45], [40, 47], [41, 48],
+        // Thirds
+        [36, 40], [38, 41], [45, 48], [48, 52],
+        // Close seconds & sevenths
+        [36, 38], [47, 48], [38, 48], [36, 47]
+      ];
+      const roomDelays = [0, 3.0, 4.5, 6.5, 9.0] as const;
+
+      for (const patch of timbres) {
+        const dec = patch.decaySlope ?? 0.3;
+        let soloSafe = 0;
+        for (const tap0Ms of roomDelays) {
+          for (let m = 36; m <= 47; m++) {
+            const buf = new Float32Array(Math.round(1.05 * SR_48K));
+            const s = synthDigitalPatch(m, patch.partials, 0.8, dec);
+            const s0 = Math.round(0.2 * SR_48K);
+            for (let i = 0; i < s.length && s0 + i < buf.length; i++) buf[s0 + i] = s[i];
+            applyTabletRoomChain(buf, SR_48K, {
+              hpfHz: 220,
+              hpfOrder: 1,
+              reverb: tap0Ms > 0,
+              tap0Ms: tap0Ms > 0 ? tap0Ms : 4.5,
+              noiseRms: 0.0003
+            });
+            const { triggered } = runTrackerStream(buf, SR_48K, 8192, [m, m + 12]);
+            if (triggered.includes(m) && !triggered.includes(m + 12)) soloSafe++;
+          }
+        }
+        expect(soloSafe, `${patch.name} guided solo bass-octave safety`).toBeGreaterThanOrEqual(
+          patch.minSoloSafe
+        );
+
+        let guidedOk = 0;
+        let unguidedOk = 0;
+        for (const [m1, m2] of bassChords) {
+          const buf = new Float32Array(Math.round(1.05 * SR_48K));
+          const p1 = synthDigitalPatch(m1, patch.partials, 0.8, dec);
+          const p2 = synthDigitalPatch(m2, patch.partials, 0.8, dec);
+          const s0 = Math.round(0.2 * SR_48K);
+          for (let i = 0; i < p1.length && s0 + i < buf.length; i++) buf[s0 + i] = p1[i] + p2[i];
+          applyTabletRoomChain(buf, SR_48K, {
+            hpfHz: 220,
+            hpfOrder: 1,
+            reverb: true,
+            tap0Ms: 4.5,
+            noiseRms: 0.0003
+          });
+          const gRes = runTrackerStream(buf, SR_48K, 8192, [m1, m2]);
+          if (gRes.triggered.includes(m1) && gRes.triggered.includes(m2)) guidedOk++;
+          const uRes = runTrackerStream(buf, SR_48K, 8192, null);
+          if (uRes.triggered.includes(m1) && uRes.triggered.includes(m2)) unguidedOk++;
+        }
+        expect(guidedOk, `${patch.name} 2-key bass chords guided`).toBeGreaterThanOrEqual(
+          patch.minGuidedChords
+        );
+        expect(unguidedOk, `${patch.name} 2-key bass chords unguided`).toBeGreaterThanOrEqual(
+          patch.minUnguidedChords
+        );
+      }
+    },
+    90_000
+  );
+
+  itReal(
+    'Yamaha C5 Salamander recordings: multi-room unguided overlapping bass intervals (3/4.5/6.5/9ms), 300Hz+Sat solo safety, B2+C3 legato & Vol-1/noisy beating repeats, quiet dying-tail silence, hard bass pairs, and 3-note overlapping bass chords',
+    () => {
+      const buildRealMix = (
+        notes: ReadonlyArray<{ midi: number; startMs: number; gain: number; holdMs?: number }>,
+        totalMs = 1150
+      ) => {
+        const buf = new Float32Array(Math.round((totalMs / 1000) * SR_48K));
+        for (const n of notes) {
+          const p = loadRealSalamanderNote(n.midi, SR_48K, Math.min(2.8, totalMs / 1000));
+          const s0 = Math.round((n.startMs / 1000) * SR_48K);
+          const holdSamples = n.holdMs ? Math.round((n.holdMs / 1000) * SR_48K) : p.length;
+          for (let i = 0; i < p.length && s0 + i < buf.length; i++) {
+            const rel = i > holdSamples ? Math.exp(-((i - holdSamples) / SR_48K) * 24) : 1;
+            buf[s0 + i] += p[i] * n.gain * rel;
+          }
+        }
+        return buf;
+      };
+
+      // 1. Unguided (FreePlay) simultaneous overlapping bass intervals across non-4.5ms room reflection delays
+      const overlapBassIntervals: ReadonlyArray<[number, number]> = [
+        [36, 48], [37, 49], [38, 50], [39, 51], [40, 52], [41, 53],
+        [42, 54], [43, 55], [44, 56], [45, 57], [46, 58], [47, 59],
+        [48, 60], [50, 62], [52, 64], [53, 65], [55, 67],
+        [36, 55], [38, 57], [40, 59], [41, 60], [45, 69], [48, 72], [41, 72]
+      ];
+      for (const [tap0Ms, minRecall, sr] of [
+        [3.0, 21, SR_48K],
+        [4.5, 23, SR_48K],
+        [6.5, 20, SR_48K],
+        [9.0, 18, SR_48K],
+        [4.5, 23, SR_44K],
+        [6.5, 20, SR_44K]
+      ] as const) {
+        let recall = 0;
+        for (const [m1, m2] of overlapBassIntervals) {
+          const buf = new Float32Array(Math.round(1.15 * sr));
+          for (const midi of [m1, m2]) {
+            const p = loadRealSalamanderNote(midi, sr, 1.15);
+            const s0 = Math.round(0.2 * sr);
+            for (let i = 0; i < p.length && s0 + i < buf.length; i++) buf[s0 + i] += p[i] * 0.14;
+          }
+          applyTabletRoomChain(buf, sr, {
+            hpfHz: 220,
+            hpfOrder: 1,
+            reverb: true,
+            tap0Ms,
+            noiseRms: 0.0003
+          });
+          const { triggered } = runTrackerStream(buf, sr, 8192, null);
+          if (triggered.includes(m1) && triggered.includes(m2)) recall++;
+        }
+        expect(
+          recall,
+          `Unguided overlapping bass intervals sr=${sr} tap0=${tap0Ms}ms recall`
+        ).toBeGreaterThanOrEqual(minRecall);
+      }
+
+      // 2. Guided solo bass-octave & non-octave ghost safety (C2..B2 in [m, m+12]) across 220Hz & 300Hz 24dB+Sat rooms
+      //    (must be EXACT [m] across 3/4.5/6.5/9ms rooms, covering D#2@6.5ms, A2@4.5ms, D2/E2@9ms, C2/D2 300Hz@9ms!)
+      for (const [label, hpfHz, hpfOrder, sat, tap0Ms] of [
+        ['220Hz tap0=3ms', 220, 1, 0, 3.0],
+        ['220Hz tap0=6.5ms', 220, 1, 0, 6.5],
+        ['220Hz tap0=9ms', 220, 1, 0, 9.0],
+        ['300Hz24dB+Sat tap0=0ms', 300, 2, 2.0, 0],
+        ['300Hz24dB+Sat tap0=3ms', 300, 2, 2.0, 3.0],
+        ['300Hz24dB+Sat tap0=4.5ms', 300, 2, 2.0, 4.5],
+        ['300Hz24dB+Sat tap0=6.5ms', 300, 2, 2.0, 6.5],
+        ['300Hz24dB+Sat tap0=9ms', 300, 2, 2.0, 9.0]
+      ] as const) {
+        for (let m = 36; m <= 47; m++) {
+          const buf = buildRealMix([{ midi: m, startMs: 200, gain: 0.14 }], 1050);
+          applyTabletRoomChain(buf, SR_48K, {
+            hpfHz,
+            hpfOrder,
+            reverb: tap0Ms > 0,
+            tap0Ms: tap0Ms > 0 ? tap0Ms : 4.5,
+            sat,
+            noiseRms: 0.0003
+          });
+          const { triggered } = runTrackerStream(buf, SR_48K, 8192, [m, m + 12]);
+          expect(triggered, `Guided solo safety ${label} MIDI ${m}`).toEqual([m]);
+        }
+      }
+
+      // 3. B2+C3 legato repeats (normal + Vol-1 SNR), elevated-noise beating repeats, and single-hold stability
+      const beatingCases: ReadonlyArray<{
+        label: string;
+        notes: Array<{ midi: number; startMs: number; gain: number; holdMs: number }>;
+        totalMs: number;
+        noiseRms: number;
+        expected: Record<number, number>;
+      }> = [
+        {
+          label: 'B2+C3 legato 450ms (norm)',
+          notes: [
+            { midi: 47, startMs: 200, gain: 0.14, holdMs: 440 },
+            { midi: 48, startMs: 200, gain: 0.14, holdMs: 440 },
+            { midi: 47, startMs: 650, gain: 0.14, holdMs: 440 },
+            { midi: 48, startMs: 650, gain: 0.14, holdMs: 440 }
+          ],
+          totalMs: 1350,
+          noiseRms: 0.0003,
+          expected: { 47: 2, 48: 2 }
+        },
+        {
+          label: 'B2+C3 legato 350ms (norm)',
+          notes: [
+            { midi: 47, startMs: 200, gain: 0.14, holdMs: 340 },
+            { midi: 48, startMs: 200, gain: 0.14, holdMs: 340 },
+            { midi: 47, startMs: 550, gain: 0.14, holdMs: 340 },
+            { midi: 48, startMs: 550, gain: 0.14, holdMs: 340 }
+          ],
+          totalMs: 1250,
+          noiseRms: 0.0003,
+          expected: { 47: 2, 48: 2 }
+        },
+        {
+          label: 'B2+C3 legato Vol-1 (gain=0.012, noise=0.0005)',
+          notes: [
+            { midi: 47, startMs: 200, gain: 0.012, holdMs: 440 },
+            { midi: 48, startMs: 200, gain: 0.012, holdMs: 440 },
+            { midi: 47, startMs: 650, gain: 0.012, holdMs: 440 },
+            { midi: 48, startMs: 650, gain: 0.012, holdMs: 440 }
+          ],
+          totalMs: 1350,
+          noiseRms: 0.0005,
+          expected: { 47: 2, 48: 2 }
+        },
+        {
+          label: 'C3+D3 legato elevated noise (noise=0.0025)',
+          notes: [
+            { midi: 48, startMs: 200, gain: 0.14, holdMs: 340 },
+            { midi: 50, startMs: 200, gain: 0.14, holdMs: 340 },
+            { midi: 48, startMs: 550, gain: 0.14, holdMs: 340 },
+            { midi: 50, startMs: 550, gain: 0.14, holdMs: 340 }
+          ],
+          totalMs: 1250,
+          noiseRms: 0.0025,
+          expected: { 48: 2, 50: 2 }
+        },
+        {
+          label: 'C2+B2 legato elevated noise (noise=0.0025)',
+          notes: [
+            { midi: 36, startMs: 200, gain: 0.14, holdMs: 440 },
+            { midi: 47, startMs: 200, gain: 0.14, holdMs: 440 },
+            { midi: 36, startMs: 650, gain: 0.14, holdMs: 440 },
+            { midi: 47, startMs: 650, gain: 0.14, holdMs: 440 }
+          ],
+          totalMs: 1350,
+          noiseRms: 0.0025,
+          expected: { 36: 2, 47: 2 }
+        },
+        {
+          label: 'B2+C3 single hold 1.4s (no beating re-trigger)',
+          notes: [
+            { midi: 47, startMs: 200, gain: 0.14, holdMs: 1300 },
+            { midi: 48, startMs: 200, gain: 0.14, holdMs: 1300 }
+          ],
+          totalMs: 1650,
+          noiseRms: 0.0003,
+          expected: { 47: 1, 48: 1 }
+        },
+        {
+          label: 'C2+B3 single hold 1.4s (no +23 beating re-trigger)',
+          notes: [
+            { midi: 36, startMs: 200, gain: 0.14, holdMs: 1300 },
+            { midi: 59, startMs: 200, gain: 0.14, holdMs: 1300 }
+          ],
+          totalMs: 1650,
+          noiseRms: 0.0003,
+          expected: { 36: 1, 59: 1 }
+        },
+        {
+          label: 'Vol-1 F#2+G2 single hold (no low-SNR semitone beating double)',
+          notes: [
+            { midi: 42, startMs: 200, gain: 0.012, holdMs: 1000 },
+            { midi: 43, startMs: 200, gain: 0.012, holdMs: 1000 }
+          ],
+          totalMs: 1150,
+          noiseRms: 0.0004,
+          expected: { 42: 1, 43: 1 }
+        },
+        {
+          label: 'Vol-1 G#2+A2 single hold (no low-SNR semitone beating double)',
+          notes: [
+            { midi: 44, startMs: 200, gain: 0.012, holdMs: 1000 },
+            { midi: 45, startMs: 200, gain: 0.012, holdMs: 1000 }
+          ],
+          totalMs: 1150,
+          noiseRms: 0.0004,
+          expected: { 44: 1, 45: 1 }
+        }
+      ];
+      for (const tc of beatingCases) {
+        const buf = buildRealMix(tc.notes, tc.totalMs);
+        applyTabletRoomChain(buf, SR_48K, {
+          hpfHz: 220,
+          hpfOrder: 1,
+          reverb: true,
+          noiseRms: tc.noiseRms
+        });
+        const { triggered } = runTrackerStream(buf, SR_48K, 8192);
+        for (const [mStr, count] of Object.entries(tc.expected)) {
+          const m = Number(mStr);
+          expect(
+            triggered.filter((x) => x === m).length,
+            `${tc.label}: MIDI ${m} (got=[${triggered}])`
+          ).toBe(count);
+        }
+      }
+
+      // 4. Hard left-hand bass pairs (must be exact with 0 phantom +12 octaves, 0 D3+F3->F2 steals, 0 doubles)
+      const exactHardPairs: ReadonlyArray<[string, [number, number], number, number, number]> = [
+        ['D3+F3 (equal gain, no F2 steal)', [50, 53], 220, 1, 0],
+        ['C2+E2 (no C3 octave ghost)', [36, 40], 220, 1, 0],
+        ['F2+A2 (no A3 via 10*F2==8*A2)', [41, 45], 220, 1, 0],
+        ['G2+A2 (no A3 via 9*G2==8*A2)', [43, 45], 220, 1, 0],
+        ['D#2+A2 (no A3 via high D#2 partials)', [39, 45], 220, 1, 0],
+        ['A2+D3 (no A3 via 6*D3==8*A2)', [45, 50], 220, 1, 0],
+        ['A#2+C3 (no A#3 comb false-latch)', [46, 48], 220, 1, 0],
+        ['G#2+C3 (no C4 via 10*G#2==8*C3)', [44, 48], 220, 1, 0],
+        ['A2+C#3 (no C#4 via 10*A2==8*C#3)', [45, 49], 220, 1, 0],
+        ['B2+C#3 (no C#4 via 9*B2==8*C#3)', [47, 49], 220, 1, 0],
+        ['A3+B3 (no A4 via 7*B3==8*A3)', [57, 59], 220, 1, 0],
+        ['C2+G#2 (C2 preserved via h7, no early C3)', [36, 44], 220, 1, 0],
+        ['C#2+E3 (no E2 composite sub-octave steal)', [37, 52], 220, 1, 0],
+        ['C#2+B3 (C#2 preserved, no G2 ghost)', [37, 59], 220, 1, 0],
+        ['D2+C3 300Hz24dB+Sat', [38, 48], 300, 2, 2.0],
+        ['C2+B3 300Hz24dB+Sat (no C2 double)', [36, 59], 300, 2, 2.0],
+        ['E2+G#3 300Hz24dB+Sat (no -16 beating double)', [40, 56], 300, 2, 2.0]
+      ];
+      for (const [label, [m1, m2], hpfHz, hpfOrder, sat] of exactHardPairs) {
+        const buf = buildRealMix(
+          [
+            { midi: m1, startMs: 200, gain: 0.14 },
+            { midi: m2, startMs: 200, gain: 0.14 }
+          ],
+          1150
+        );
+        applyTabletRoomChain(buf, SR_48K, { hpfHz, hpfOrder, reverb: true, sat, noiseRms: 0.0003 });
+        const { triggered } = runTrackerStream(buf, SR_48K, 8192, [m1, m2]);
+        expect([...triggered].sort((a, b) => a - b), `Hard bass pair ${label}`).toEqual([m1, m2]);
+      }
+
+      // Vol-1 tail-ghost immunity on bass pairs (blocks F#2+B2->A#2, C2+A2->F2, D3+A3->D2)
+      for (const [label, [m1, m2]] of [
+        ['Vol-1 F#2+B2 (no A#2@1054 tail ghost)', [42, 47]],
+        ['Vol-1 C2+A2 (no F2@504 tail ghost)', [36, 45]],
+        ['Vol-1 D3+A3 (no D2@604 Tartini+noise-h1 ghost)', [50, 57]]
+      ] as const) {
+        const buf = buildRealMix(
+          [
+            { midi: m1, startMs: 200, gain: 0.012 },
+            { midi: m2, startMs: 200, gain: 0.012 }
+          ],
+          1150
+        );
+        applyTabletRoomChain(buf, SR_48K, { hpfHz: 220, hpfOrder: 1, reverb: true, noiseRms: 0.0004 });
+        const { triggered } = runTrackerStream(buf, SR_48K, 8192, [m1, m2]);
+        expect([...triggered].sort((a, b) => a - b), label).toEqual([m1, m2]);
+      }
+
+      // 5. Quiet dying reverb tail & 8192-sample pink-noise silence (0 low-SNR noise blip ghosts like F5/F2/D2)
+      for (const m of [36, 38, 40, 41, 43, 45, 47]) {
+        const buf = buildRealMix([{ midi: m, startMs: 200, gain: 0.012, holdMs: 420 }], 2900);
+        applyTabletRoomChain(buf, SR_48K, { hpfHz: 220, hpfOrder: 1, reverb: true, noiseRms: 0.00022 });
+        const { triggered } = runTrackerStream(buf, SR_48K, 8192);
+        expect(
+          triggered.filter((x) => x !== m),
+          `Quiet dying tail MIDI ${m} must emit 0 tail ghosts (got=[${triggered}])`
+        ).toEqual([]);
+      }
+      for (const seed of [101, 202, 303, 404, 505]) {
+        const buf = new Float32Array(Math.round(2.0 * SR_48K));
+        applyTabletRoomChain(buf, SR_48K, {
+          hpfHz: 220,
+          hpfOrder: 1,
+          reverb: false,
+          noiseRms: 0.00035,
+          seed
+        });
+        const { triggered } = runTrackerStream(buf, SR_48K, 8192);
+        expect(triggered, `8192-sample pink noise silence seed=${seed}`).toEqual([]);
+      }
+
+      // 6. Overlapping 3-note bass chords where the bass root can sit at activeSet[1] (guided & unguided)
+      const threeNoteBassChords: ReadonlyArray<[string, [number, number, number], boolean]> = [
+        ['C2+G2+C3', [36, 43, 48], true],
+        ['D2+A2+D3', [38, 45, 50], true],
+        ['E2+B2+E3', [40, 47, 52], true],
+        ['F2+C3+F3', [41, 48, 53], true],
+        ['G2+D3+G3', [43, 50, 55], true],
+        ['A2+E3+A3', [45, 52, 57], true],
+        ['C3+G3+C4', [48, 55, 60], true],
+        ['C2+E2+C3', [36, 40, 48], true],
+        ['C2+F2+C3', [36, 41, 48], true],
+        ['C2+G2+E3', [36, 43, 52], true],
+        ['A2+E3+A4', [45, 52, 69], false]
+      ];
+      for (const [label, chord, exactUnguided] of threeNoteBassChords) {
+        const buf = buildRealMix(
+          chord.map((midi) => ({ midi, startMs: 200, gain: 0.14 })),
+          1150
+        );
+        applyTabletRoomChain(buf, SR_48K, { hpfHz: 220, hpfOrder: 1, reverb: true, noiseRms: 0.0003 });
+        const gRes = runTrackerStream(buf, SR_48K, 8192, chord);
+        expect([...gRes.triggered].sort((a, b) => a - b), `3-note bass chord ${label} guided exact`).toEqual(
+          [...chord].sort((a, b) => a - b)
+        );
+        const uRes = runTrackerStream(buf, SR_48K, 8192, null);
+        if (exactUnguided) {
+          expect([...uRes.triggered].sort((a, b) => a - b), `3-note bass chord ${label} unguided exact`).toEqual(
+            [...chord].sort((a, b) => a - b)
+          );
+        } else {
+          expect(uRes.triggered, `3-note bass chord ${label} unguided`).toEqual(
+            expect.arrayContaining([...chord])
+          );
+        }
+      }
+    },
+    120_000
   );
 });

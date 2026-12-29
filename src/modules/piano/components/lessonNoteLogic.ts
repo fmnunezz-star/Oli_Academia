@@ -251,11 +251,20 @@ export function matchesExpectedMidi(
 /**
  * True when `candidateMidi` is a common piano overtone or sub-octave alias of `heldMidi`
  * (`+12` 2nd harmonic, `-12` sub-octave, `+19` 3rd harmonic / twelfth, `+24` 4th harmonic,
- * `+28` 5th harmonic, `+34` 7th harmonic).
+ * `+28` 5th harmonic, `+31` 6th harmonic, `+34` 7th harmonic, `+36` 8th harmonic / triple-octave).
  */
 export function isHarmonicAliasOfMidi(candidateMidi: number, heldMidi: number): boolean {
   const diff = candidateMidi - heldMidi;
-  return diff === 12 || diff === -12 || diff === 19 || diff === 24 || diff === 28 || diff === 34;
+  return (
+    diff === 12 ||
+    diff === -12 ||
+    diff === 19 ||
+    diff === 24 ||
+    diff === 28 ||
+    diff === 31 ||
+    diff === 34 ||
+    diff === 36
+  );
 }
 
 /**

@@ -26,7 +26,7 @@ const HARMONIC_WEIGHTS = [
   1.0, 0.88, 0.72, 0.56, 0.44, 0.35, 0.28, 0.23, 0.19, 0.16, 0.13, 0.11, 0.09, 0.08
 ] as const;
 
-const INHARMONICITY_GRID = [0.00025, 0, 0.00055, 0.00095] as const;
+const INHARMONICITY_GRID = [0.00025, 0, 0.00055, 0.00105] as const;
 
 // Block length (in frames @ ~60fps) for stationary AC mains hum minimum-statistics tracking
 const HUM_BLOCK_FRAMES = 28; // ~460ms
@@ -330,6 +330,8 @@ export class PolyphonicPitchEngine {
   private noteFundRatio = new Float32Array(NUM_NOTES);
   private notePeakFreq = new Float32Array(NUM_NOTES);
   private noteHarmSpread = new Float32Array(NUM_NOTES);
+  private noteAlignedSpread = new Float32Array(NUM_NOTES);
+  private noteAlignedClean = new Uint8Array(NUM_NOTES);
   private noteMaxH = new Uint8Array(NUM_NOTES);
   private notePeakRef = new Float32Array(NUM_NOTES);
   private noteVerifiedRealBass = new Uint8Array(NUM_NOTES);
@@ -351,6 +353,8 @@ export class PolyphonicPitchEngine {
   private harmWeightScratch = new Float32Array(16);
   private harmIdxScratch = new Uint8Array(16);
   private flankScratch = new Float32Array(6);
+  private octRatios = new Float32Array(8);
+  private octObs = new Float32Array(8);
 
   // Joint NNLS sparse dictionary scratch (up to MAX_SHORTLIST candidates × MAX_HARMONICS peaks)
   private shortlist = new Int16Array(MAX_SHORTLIST);
@@ -359,7 +363,6 @@ export class PolyphonicPitchEngine {
   private dictLen = new Uint8Array(MAX_SHORTLIST);
   private dictDotY = new Float32Array(MAX_SHORTLIST);
   private dictGram = new Float32Array(MAX_SHORTLIST * MAX_SHORTLIST);
-  private nnlsX = new Float32Array(6);
   private trialX = new Float32Array(6);
   private trialSet = new Int16Array(6);
   private activeSet = new Int16Array(6);
@@ -1086,6 +1089,7 @@ export class PolyphonicPitchEngine {
       let activeHarmonics = 0;
       let cleanHarmonics = 0;
       let maxHarmonicAmp = 0;
+      let secondMaxHarmonicAmp = 0;
       let maxHarmonicSnr = 0;
       let estCount = 0;
 
@@ -1156,7 +1160,12 @@ export class PolyphonicPitchEngine {
         if (h > normMaxH && effAmp > 0) {
           weightNorm += w * 0.65;
         }
-        if (effAmp > maxHarmonicAmp) maxHarmonicAmp = effAmp;
+        if (effAmp > maxHarmonicAmp) {
+          secondMaxHarmonicAmp = maxHarmonicAmp;
+          maxHarmonicAmp = effAmp;
+        } else if (effAmp > secondMaxHarmonicAmp) {
+          secondMaxHarmonicAmp = effAmp;
+        }
         if (snr > maxHarmonicSnr) maxHarmonicSnr = snr;
 
         // Accumulate noise-gating SNR sum up to h<=7 (or genuinely clean h>=8) so noise stays at 0 FP
@@ -1212,13 +1221,20 @@ export class PolyphonicPitchEngine {
         this.noteFundRatio[idx] = 0;
         this.notePeakFreq[idx] = f0;
         this.noteHarmSpread[idx] = 0;
+        this.noteAlignedSpread[idx] = 0;
+        this.noteAlignedClean[idx] = 0;
         this.notePeakRef[idx] = 0;
         continue;
       }
 
+      const hiResNoiseSnrFloor = useHiRes16k
+        ? cleanHarmonics <= 2
+          ? (idx >= 44 ? 4.3 : 3.7) * snrScale
+          : minMultiPeakSnr
+        : minMultiPeakSnr;
       const isMultiHarmonicTone =
         cleanHarmonics >= 2 &&
-        maxHarmonicSnr >= minMultiPeakSnr &&
+        maxHarmonicSnr >= hiResNoiseSnrFloor &&
         weightedSnrSum >= minMultiSnrSum;
       const isPureTone =
         maxHarmonicSnr >= minSinglePeakSnr && weightedSnrSum >= minSingleSnrSum;
@@ -1227,12 +1243,13 @@ export class PolyphonicPitchEngine {
       const peakRef = Math.max(maxHarmonicAmp, 1e-9);
       this.notePeakRef[idx] = peakRef;
 
-      // Adaptive Inharmonicity B fitting across {0.00025, 0, 0.00055, 0.00095}:
+      // Adaptive Inharmonicity B fitting across {0.00025, 0, 0.00055, 0.00105}:
       // - Keep deterministic B=0.00025 (h<=7) for pitch-tracking estF/spread in the speech band (>=200 Hz)
       //   so B=0 human humming NEVER gets artificially smoothed frequency/spread!
-      // - Select bestB across {0, 0.00025, 0.00055, 0.00095} for partial alignment (supports B=0 digital,
-      //   B~0.0003 grand, and B~0.0009 upright pianos!) and for deep bass (<200 Hz) estF precision.
+      // - Select bestB (with matching alignEstF) for partial alignment (supports B=0 digital,
+      //   B~0.0003 grand, and B~0.0010 upright pianos!) and for deep bass (<200 Hz) spread precision.
       let estF = f0;
+      let alignEstF = f0;
       let spread = 0;
       let bestB = 0.00025;
 
@@ -1256,6 +1273,7 @@ export class PolyphonicPitchEngine {
         );
         // Keep estF ALWAYS deterministic at B=0.00025 so noisy bass frames never jitter ±20c by flipping B!
         estF = this.fitOutEstF;
+        alignEstF = estF;
         spread = this.fitOutSpread;
         bestB = INHARMONICITY_GRID[0];
 
@@ -1288,16 +1306,32 @@ export class PolyphonicPitchEngine {
             if (this.fitOutSpread + 0.75 < bestSpread) {
               bestSpread = this.fitOutSpread;
               bestB = candB;
+              if (candB > 0.0004) {
+                alignEstF = this.fitOutEstF;
+              }
             }
           }
-          // For real upright pianos (B ~ 0.0009) with >=4 clean bass partials, reflect improved partial alignment in spread
+          // For real upright pianos (B ~ 0.0009-0.0012) with >=4 clean bass partials, reflect improved partial alignment in spread
           if (f0 < 200 && estCount >= 4 && bestSpread + 2.5 < spread) {
             spread = bestSpread;
           }
         }
       }
 
-      // Re-verify alignment of all partials h=1..maxH against fitted (estF, bestB)
+      // Outlier-resistant reference for rich multi-partial bass notes in chords:
+      // when a louder partner note shares ONE partial with this bass note (e.g. A4=4*A2 in A2+A4,
+      // G4=3*C3 in C3+G4, 5*Eb2≈6*C2 in C2+Eb2), normalizing by maxHarmonicAmp alone crushes the
+      // bass note's own odd/coprime partials by 3-5x. Requiring cleanHarmonics>=6 prevents weak
+      // 4-peak coincidences (e.g. A3 on 44.1kHz C2) from being boosted, while Tartini ghosts stay at coprime6Clean=0.
+      const ownPeakRef =
+        f0 < 260 &&
+        cleanHarmonics >= 6 &&
+        secondMaxHarmonicAmp >= peakRef * 0.1 &&
+        maxHarmonicAmp > secondMaxHarmonicAmp * 1.65
+          ? Math.max(secondMaxHarmonicAmp, peakRef * 0.25)
+          : peakRef;
+
+      // Re-verify alignment of all partials h=1..maxH against fitted (alignEstF, bestB)
       let oddAmpSum = 0;
       let evenAmpSum = 0;
       let oddClean = 0;
@@ -1305,14 +1339,24 @@ export class PolyphonicPitchEngine {
       let coprime6Clean = 0;
       let coprime6Max = 0;
       let coprime6Sum = 0;
-      let alignedLow8 = 0;
+      let alignedCleanCount = 0;
+      let alignedSpreadSum = 0;
       let oddMax = 0;
       let nonThirdMax = 0;
+      let h5StrictHarm = false;
 
       const r1 = this.partAmp[baseOff] / peakRef;
       const r2 = maxH >= 2 ? this.partAmp[baseOff + 1] / peakRef : 0;
       const r3 = maxH >= 3 ? this.partAmp[baseOff + 2] / peakRef : 0;
       const r6 = maxH >= 6 ? this.partAmp[baseOff + 5] / peakRef : 0;
+      const r1Own = this.partAmp[baseOff] / ownPeakRef;
+      const r2Own = maxH >= 2 ? this.partAmp[baseOff + 1] / ownPeakRef : 0;
+      const r3Own = maxH >= 3 ? this.partAmp[baseOff + 2] / ownPeakRef : 0;
+      const r4Own = maxH >= 4 ? this.partAmp[baseOff + 3] / ownPeakRef : 0;
+      const r5Own = maxH >= 5 ? this.partAmp[baseOff + 4] / ownPeakRef : 0;
+      const r6Own = maxH >= 6 ? this.partAmp[baseOff + 5] / ownPeakRef : 0;
+      const r7Own = maxH >= 7 ? this.partAmp[baseOff + 6] / ownPeakRef : 0;
+      const r8Own = maxH >= 8 ? this.partAmp[baseOff + 7] / ownPeakRef : 0;
 
       for (let h = 1; h <= maxH; h++) {
         const a = this.partAmp[baseOff + h - 1];
@@ -1320,12 +1364,14 @@ export class PolyphonicPitchEngine {
         const rf = this.partFreq[baseOff + h - 1];
         const snr = this.partSnr[baseOff + h - 1];
         const w = HARMONIC_WEIGHTS[h - 1] ?? 0.08;
-        const r = a / peakRef;
+        const r = a / ownPeakRef;
 
         let aligned = true;
+        let devC = 0;
+        let rawCents5 = 0;
         if (estCount >= 2 && rf > 0) {
-          const expH = estF * h * (bestB > 0 ? Math.sqrt(1 + bestB * (h * h - 1)) : 1);
-          const devC = Math.abs(1731.234 * (rf - expH) / expH);
+          const expH = alignEstF * h * (bestB > 0 ? Math.sqrt(1 + bestB * (h * h - 1)) : 1);
+          devC = Math.abs(1731.234 * (rf - expH) / expH);
           // Equal-tempered chord tones sit +13.7c (5x), -31.2c (7x), +51c (11x), +41c (13x) off!
           const maxDev =
             h === 1
@@ -1340,20 +1386,31 @@ export class PolyphonicPitchEngine {
           if (devC > maxDev) aligned = false;
           // Extra guard on h=5: reject equal-tempered major-3rd (+13.7c) when B=0 OR when adaptive B>0
           // was fitted on a sub-octave Tartini triad ghost (r1=0, r6>=0.25, no h7, e.g. F3+A3+C4 -> F2)!
-          const h7Present = maxH >= 7 && this.partAmp[baseOff + 6] >= peakRef * 0.04;
-          if (
-            aligned &&
-            h === 5 &&
-            (bestB === 0 || (f0 < 240 && r1 < 0.06 && !h7Present && r6 >= 0.25))
-          ) {
-            const rawCents5 = (1731.234 * (rf - estF * 5)) / Math.max(1, estF * 5);
-            if (rawCents5 > 10.8) aligned = false;
+          // Always measure rawCents5 against deterministic low-order `estF` so high triad partials
+          // (e.g. h10=4*A3) never shift the anchor upward and hide +13.7c ET thirds!
+          const h7Present = maxH >= 7 && this.partAmp[baseOff + 6] >= ownPeakRef * 0.04;
+          if (h === 5) {
+            rawCents5 = (1731.234 * (rf - estF * 5)) / Math.max(1, estF * 5);
+            if (
+              aligned &&
+              (bestB === 0 || (f0 < 240 && r1Own < 0.06 && !h7Present && r6Own >= 0.25)) &&
+              rawCents5 > 10.8
+            ) {
+              aligned = false;
+            }
           }
         }
         this.partAligned[baseOff + h - 1] = aligned ? 1 : 0;
 
         if (!aligned) continue;
-        if (h <= 8 && snr >= cleanHarmSnrCut) alignedLow8++;
+        if (snr >= cleanHarmSnrCut) {
+          alignedCleanCount++;
+          alignedSpreadSum += devC;
+        }
+        // Strictly harmonic h5 (|devC|<=6c & rawCents5<=5.5c) — impossible for ET major-3rd (+13.7c) even with ±2c unison!
+        if (h === 5 && snr >= cleanHarmSnrCut && devC <= 6.0 && rawCents5 <= 5.5) {
+          h5StrictHarm = true;
+        }
 
         if (h % 2 === 1) {
           oddAmpSum += w * a;
@@ -1382,45 +1439,126 @@ export class PolyphonicPitchEngine {
       let harmonicValidity = 1.0;
 
       // Guard 1: Reject even-only sub-octave aliases (true note is M+12)
-      if (oddMax < 0.06) {
+      if (oddMax < 0.06 || (oddClean === 0 && r1 < 0.12 && r2 >= 0.45)) {
         harmonicValidity *= 0.12;
-      } else if (r1 < 0.05 && oddMax < 0.12 && r2 > 0.4) {
+      } else if (r1Own < 0.05 && oddMax < 0.12 && r2Own > 0.4) {
         harmonicValidity *= 0.25;
       }
 
-      // Guard 2: Reject 3k-only sub-twelfth aliases (true note is M+19) or empty-low-band sub-aliases
-      // (blocks E2->G#2, C2+G2->F2/F#2, and V6->V1 pink-noise C3->G4 where h2,h4,h5 are all zero!)
-      const r4 = maxH >= 4 ? this.partAmp[baseOff + 3] / peakRef : 0;
-      const r5 = maxH >= 5 ? this.partAmp[baseOff + 4] / peakRef : 0;
-      if (nonThirdMax < 0.06 || (r3 >= 0.45 && r6 >= 0.25 && r2 < 0.06 && r4 < 0.06 && r5 < 0.06)) {
-        harmonicValidity *= 0.12;
-      } else if (f0 < 250 && r1 < 0.06 && r2 < 0.06 && r3 < 0.06) {
-        if (!(f0 < 110 && alignedLow8 >= 4 && coprime6Clean >= 2 && coprime6Sum >= 0.25)) {
-          harmonicValidity *= 0.08;
-        }
-      } else if (f0 < 250 && r1 < 0.75 && r2 < 0.08 && r3 < 0.08 && r4 < 0.08) {
-        harmonicValidity *= 0.08;
-      }
-
-      // Guard 1B/1C unified (Coprime-to-6 Tartini Immunity + Rolled-Off Bass Preservation!):
-      // Real rolled-off bass (even through 300-400Hz HPF + desk comb notch wiping h5 + upright B=0.0009,
-      // or in C2+E4 where ET E4 masks 5*C2!) retains either >=2 aligned coprime-to-6 partials across
-      // {h5, h7, h11, h13} OR an aligned 7th harmonic (-31.2c off ET, impossible for chords to fake!)
-      // alongside h3 + odd/non-3k partials, whereas Tartini ghosts (C4+F4->F3, C4+G4->C3, C4+E4+G4) fail!
       const h7Clean =
         maxH >= 7 &&
         this.partAligned[baseOff + 6] === 1 &&
         this.partSnr[baseOff + 6] >= cleanHarmSnrCut &&
-        this.partAmp[baseOff + 6] >= peakRef * 0.06;
-      const missingH1AndH2 = r1 < 0.05 && r2 < 0.08;
+        this.partAmp[baseOff + 6] >= ownPeakRef * 0.06;
+      const r9Own = maxH >= 9 ? this.partAmp[baseOff + 8] / ownPeakRef : 0;
+      const r10Own = maxH >= 10 ? this.partAmp[baseOff + 9] / ownPeakRef : 0;
+
+      // Guard 2: Reject 3k-only sub-twelfth aliases (true note is M+19) or empty-low-band sub-aliases
+      // (blocks E2->G#2, D2->B2, E2->C#3, C2+G2->F2/F#2, and V6->V1 pink-noise C3->G4 where h2,h4,h5 are all zero!)
+      const r4 = maxH >= 4 ? this.partAmp[baseOff + 3] / peakRef : 0;
+      if (
+        nonThirdMax < 0.06 ||
+        (r3Own >= 0.45 && (r6Own >= 0.25 || r9Own >= 0.2) && r2Own < 0.06 && r4Own < 0.06 && r5Own < 0.06)
+      ) {
+        harmonicValidity *= 0.12;
+      } else if (f0 < 250 && r1Own < 0.06 && r2Own < 0.06 && r3Own < 0.06) {
+        if (
+          !(
+            f0 < 125 &&
+            alignedCleanCount >= 4 &&
+            nonThirdClean >= 3 &&
+            ((coprime6Clean >= 2 && coprime6Sum >= 0.25) ||
+              (h7Clean && r7Own >= 0.22 && this.partSnr[baseOff + 6] >= 6.0 * snrScale))
+          )
+        ) {
+          harmonicValidity *= 0.08;
+        }
+      } else if (f0 < 250 && r1Own < 0.75 && r2Own < 0.08 && r3Own < 0.08 && r4Own < 0.08) {
+        harmonicValidity *= 0.08;
+      }
+
+      // Guard 1B/1C unified (Coprime-to-6 Tartini Immunity + Rolled-Off Bass Preservation!):
+      // Real rolled-off bass (even through 300-400Hz HPF + desk comb notch wiping h5 + upright B=0.001,
+      // dark 6-harmonic & mellow 4-5 harmonic 49-key bass patches, or in C2+E4 / A2+A4 / C2+G#2 / C#2+G2
+      // where a partner note masks/collides with one partial!) retains genuine coprime/odd/finite-harmonic
+      // proof, whereas Tartini ghosts (C4+F4->F3, C4+G4->C3, F3+A3+C4->F2) fail!
+      const combNotchedH7Bass =
+        f0 < 145 &&
+        h7Clean &&
+        oddClean >= 2 &&
+        nonThirdClean >= 3 &&
+        alignedCleanCount >= 5 &&
+        (alignedCleanCount >= 2 ? alignedSpreadSum / alignedCleanCount : spread) <= 7.5 &&
+        (r2Own >= 0.25 || r3Own >= 0.14);
+      // A single strong aligned h7 (-31.2c off ET!) or strictly harmonic h5 (<=5.5c, impossible for +13.7c ET maj3)
+      // proves a deep rolled-off bass string even when room notches or chord collisions wipe its other odd partials.
+      const strongSingleCoprimeBass =
+        f0 < 130 &&
+        alignedCleanCount >= 4 &&
+        nonThirdClean >= 3 &&
+        (r2Own >= 0.35 || r4Own >= 0.5) &&
+        spread <= 10.5 &&
+        ((h7Clean && r7Own >= 0.22 && this.partSnr[baseOff + 6] >= 6.0 * snrScale) ||
+          (h5StrictHarm &&
+            r5Own >= 0.24 &&
+            this.partSnr[baseOff + 4] >= 6.5 * snrScale &&
+            (r2Own >= 0.4 || r3Own >= 0.15)));
+      const mellow4HarmBass =
+        f0 < 240 &&
+        r7Own < 0.04 &&
+        r9Own < 0.04 &&
+        r10Own < 0.04 &&
+        ((r2Own >= 0.3 &&
+          r3Own >= 0.12 &&
+          r4Own >= 0.06 &&
+          r5Own < 0.04 &&
+          ((r6Own < 0.04 && r8Own < 0.04) ||
+            (r4Own >= 0.1 && r6Own < 0.35 && r8Own < 0.025) ||
+            (f0 < 145 && r1Own >= 0.015 && r3Own >= 0.16 && r3Own <= 0.65 && r4Own >= 0.35))) ||
+          (f0 < 145 &&
+            r2Own >= 0.08 &&
+            r3Own >= 0.5 &&
+            r4Own >= 0.25 &&
+            h5StrictHarm &&
+            r5Own >= 0.08 &&
+            r5Own <= 0.45 &&
+            r6Own < 0.04 &&
+            r8Own < 0.04 &&
+            spread <= 6.5));
+      const missingH1AndH2 = r1Own < 0.05 && r2Own < 0.08;
+      // Dark 6-harmonic rolled-off bass ONLY triggers when h1 is rolled off & h2 is rolled off (<0.35)
+      // and h7/h8 are absent (closes the 0.08..0.35 gap for C#2/D2/A#2 while never matching triads like
+      // F3+A3+C4 where r2=1.00, h8 is strong, and ET h5 sits at +13.7c >> h5StrictHarm's 5.5c limit!).
+      const dark6HarmBass =
+        r1Own < 0.05 &&
+        r2Own < 0.35 &&
+        f0 < 130 &&
+        h5StrictHarm &&
+        r3Own >= 0.14 &&
+        r4Own >= 0.2 &&
+        r5Own >= 0.055 &&
+        this.partSnr[baseOff + 4] >= 6.0 * snrScale &&
+        r6Own >= 0.08 &&
+        r7Own < 0.08 &&
+        r8Own < 0.08 &&
+        oddClean >= 2 &&
+        nonThirdClean >= 3 &&
+        spread <= 8.5;
       const hasRealRolledOffBass = missingH1AndH2
-        ? (coprime6Clean >= 2 && coprime6Sum >= 0.2 && nonThirdClean >= 3 && alignedLow8 >= 4) ||
-          (f0 < 140 && r3 >= 0.16 && h7Clean && oddClean >= 3 && nonThirdClean >= 4)
+        ? (coprime6Clean >= 2 && coprime6Sum >= 0.18 && nonThirdClean >= 3 && alignedCleanCount >= 4) ||
+          (f0 < 140 && r3Own >= 0.16 && h7Clean && oddClean >= 3 && nonThirdClean >= 4) ||
+          combNotchedH7Bass ||
+          strongSingleCoprimeBass ||
+          dark6HarmBass
         : (coprime6Clean >= 2 && coprime6Sum >= 0.18) ||
-          (f0 < 140 && r3 >= 0.16 && h7Clean && oddClean >= 3 && nonThirdClean >= 4) ||
-          (f0 < 250 && r3 >= 0.18 && coprime6Max >= 0.13 && (r2 >= 0.12 || coprime6Clean >= 2)) ||
-          (r1 >= 0.035 && coprime6Max >= 0.055) ||
-          (f0 < 95 && r2 >= 0.45 && r3 >= 0.14 && r6 < 0.04) ||
+          (f0 < 140 && r3Own >= 0.16 && h7Clean && oddClean >= 3 && nonThirdClean >= 4) ||
+          combNotchedH7Bass ||
+          strongSingleCoprimeBass ||
+          dark6HarmBass ||
+          mellow4HarmBass ||
+          (f0 < 250 && r3Own >= 0.18 && coprime6Max >= 0.13 && (r2Own >= 0.12 || coprime6Clean >= 2)) ||
+          (r1Own >= 0.035 && coprime6Max >= 0.055) ||
+          (f0 < 95 && r2Own >= 0.45 && r3Own >= 0.14 && r6Own < 0.04) ||
           (f0 < 500 &&
             r3 >= 0.82 &&
             r2 >= 0.11 &&
@@ -1428,8 +1566,33 @@ export class PolyphonicPitchEngine {
             r6 < 0.035 &&
             this.partSnr[baseOff + 2] >= 8.0 * snrScale &&
             this.partSnr[baseOff + 1] >= (f0 < 125 ? 2.0 : 3.0) * snrScale) ||
-          (r2 >= 0.4 && r3 >= 0.24 && coprime6Max >= 0.085 && r6 < 0.28);
-      if (f0 < 500 && r1 < 0.075 && !hasRealRolledOffBass) {
+          (r2Own >= 0.4 && r3Own >= 0.24 && coprime6Max >= 0.085 && r6Own < 0.28);
+      const hasUpperCoprime6 =
+        r5Own >= 0.04 ||
+        r7Own >= 0.04 ||
+        (maxH >= 11 && this.partAmp[baseOff + 10] >= ownPeakRef * 0.04) ||
+        (maxH >= 13 && this.partAmp[baseOff + 12] >= ownPeakRef * 0.04);
+      const isNoisyFakeH1 =
+        f0 < 250 &&
+        r1Own > 0 &&
+        r1Own < 0.32 &&
+        this.partSnr[baseOff] < 4.5 * snrScale &&
+        maxHarmonicSnr >= 10 * snrScale &&
+        !hasUpperCoprime6 &&
+        r2Own >= 0.5 &&
+        r4Own >= 0.5;
+      const emptyLowOddComposite =
+        f0 >= 78 &&
+        f0 < 260 &&
+        r1Own < 0.04 &&
+        r3Own < 0.04 &&
+        r7Own < 0.04 &&
+        r9Own < 0.04;
+      if (
+        emptyLowOddComposite ||
+        (f0 < 500 && r1Own < 0.075 && !hasRealRolledOffBass) ||
+        (isNoisyFakeH1 && !mellow4HarmBass)
+      ) {
         harmonicValidity *= 0.1;
       }
 
@@ -1439,7 +1602,7 @@ export class PolyphonicPitchEngine {
       if (
         maxHarmonicSnr >= 5.0 * snrScale &&
         r1 > 0 &&
-        r1 < 0.75 &&
+        (r1 < 0.75 || (oddClean <= 1 && (r2 >= 0.25 || r4 >= 0.25))) &&
         r3 < 0.12 &&
         coprime6Clean <= 1 &&
         h1RawFreq > 0 &&
@@ -1506,6 +1669,15 @@ export class PolyphonicPitchEngine {
       const snrBoost = Math.min(3.1, Math.max(0.2, weightedSnrSum / 1.4));
       const finalValid = snrValid && !isMainsHum && harmonicValidity >= 0.2 && balanceFactor > 0.4;
 
+      const alignedSpread = alignedCleanCount >= 2 ? alignedSpreadSum / alignedCleanCount : spread;
+      const alignedR1 = this.partAligned[baseOff] === 1 ? r1 : 0;
+      const bassSpreadOk =
+        spread <= 11.5 ||
+        (alignedCleanCount >= 4 &&
+          alignedCleanCount * 2 >= cleanHarmonics &&
+          alignedSpread <= 7.0 &&
+          oddClean >= 3);
+
       this.noteScores[idx] = finalValid ? ampScore : 0;
       this.noteRankScores[idx] = finalValid ? ampScore * snrBoost : 0;
       this.notePeakSnr[idx] = maxHarmonicSnr;
@@ -1518,16 +1690,19 @@ export class PolyphonicPitchEngine {
       this.noteCoprime6Sum[idx] = coprime6Sum;
       this.noteOddRatio[idx] = oddAmpSum / Math.max(evenAmpSum, 1e-9);
       this.noteInharmB[idx] = bestB;
-      this.noteFundRatio[idx] = r1;
+      this.noteFundRatio[idx] = alignedR1;
       this.notePeakFreq[idx] = estF;
       this.noteHarmSpread[idx] = spread;
+      this.noteAlignedSpread[idx] = alignedSpread;
+      this.noteAlignedClean[idx] = alignedCleanCount;
       this.noteVerifiedRealBass[idx] =
         finalValid &&
         f0 < 280 &&
-        spread <= 11.5 &&
-        ((r1 >= 0.16 && oddClean >= 2) ||
+        bassSpreadOk &&
+        ((r1Own >= 0.16 && this.partSnr[baseOff] >= 4.5 * snrScale && oddClean >= 2) ||
           (oddClean >= 2 && coprime6Clean >= 2 && coprime6Sum >= 0.18) ||
-          (oddClean >= 2 && coprime6Max >= 0.12 && r3 >= 0.16))
+          (oddClean >= 2 && coprime6Max * (ownPeakRef / peakRef) >= 0.12 && r3 >= 0.16) ||
+          dark6HarmBass)
           ? 1
           : 0;
     }
@@ -1814,7 +1989,7 @@ export class PolyphonicPitchEngine {
       if (
         this.noteCleanHarmonics[loIdx] < 2 ||
         this.noteCleanHarmonics[hiIdx] < minClean ||
-        this.notePeakSnr[loIdx] < (isGuided ? 5.5 : 13.5) * snrScale ||
+        this.notePeakSnr[loIdx] < (isGuided ? 5.5 : 10.5) * snrScale ||
         this.notePeakSnr[hiIdx] < minSnr ||
         this.noteHarmSpread[loIdx] > 11.0 ||
         this.noteHarmSpread[hiIdx] > 15.5
@@ -1833,15 +2008,91 @@ export class PolyphonicPitchEngine {
       const hiB = this.noteInharmB[hiIdx];
       const refAmp = Math.max(this.notePeakRef[loIdx], this.notePeakRef[hiIdx], 1e-9);
 
-      // Helper: check if freqHz is ALREADY explained by a strong primary partial (h<=5) of another active note
-      const explainedByOtherActive = (freqHz: number): boolean => {
+      // Helper: check if freqHz is ALREADY explained by a strong primary partial of another active note
+      // (up to h<=7 for bass notes <C4 whose 6th/7th partials remain strong <1kHz, h<=5 above C4;
+      // keeping h<=7 for k<=3 avoids masking 3*A4 == 8*E3 in A2+E3+A4 while blocking 7*B2 -> 4*A3 in A2+B2!).
+      // When `checkHighBass` is true (used ONLY for octave upper-partial slots k>=4, i.e. 8*lo..14*lo),
+      // check ALL harmonics up to noteMaxH (and up to h=24 for a lower bass note otherIdx < loIdx)
+      // so dense high partials of a 2nd bass note (e.g. 10*F2==8*A2, 9*G2==8*A2, 6*D3==8*A2, 14*D#2==10*A2)
+      // never falsely fill `lo`'s hammer strike-point notch and trigger a phantom octave!
+      // For an active fifth above `lo` (e.g. G2 in C2+G2+C3 or A2 in D2+A2+D3), if `obsAmp` at 4*fifth
+      // (=6*lo=3*hi) strongly exceeds the fifth's own smooth-envelope flank prediction (>=1.65x), it is
+      // genuine excess from `hi`, not explained away by the fifth!
+      const explainedByOtherActive = (
+        freqHz: number,
+        obsAmp = 0,
+        checkHighBass = false
+      ): boolean => {
         for (let a = 0; a < curActiveLen; a++) {
           const otherIdx = this.shortlist[this.activeSet[a]];
           if (otherIdx === loIdx || otherIdx === hiIdx) continue;
           const oOff = otherIdx * MAX_HARMONICS;
-          const oMax = Math.min(5, this.noteMaxH[otherIdx]);
+          const oMax = checkHighBass
+            ? this.noteMaxH[otherIdx]
+            : Math.min(otherIdx < 24 ? 7 : 5, this.noteMaxH[otherIdx]);
+          const oRef = Math.max(1e-9, this.notePeakRef[otherIdx]);
+          const tolCents = checkHighBass ? 45 : 42;
+          for (let oh = 1; oh <= oMax; oh++) {
+            const oa = this.partAmp[oOff + oh - 1];
+            const minOa = checkHighBass
+              ? Math.min(oRef * 0.03, obsAmp > 0 ? obsAmp * 0.25 : oRef * 0.03)
+              : oRef * (oh <= 5 ? 0.1 : 0.14);
+            if (oa < minOa) continue;
+            const ofreq = this.partFreq[oOff + oh - 1];
+            if (
+              ofreq > 0 &&
+              Math.abs((1731.234 * (ofreq - freqHz)) / Math.max(1, freqHz)) <= tolCents
+            ) {
+              if (
+                loF0 < 204 &&
+                obsAmp > 0 &&
+                ((otherIdx === loIdx + 7 && oh === 4 && oMax >= 5) ||
+                  (otherIdx === loIdx + 5 && oh === 3 && oMax >= 4))
+              ) {
+                const oPrev = this.partAmp[oOff + oh - 2];
+                const oNext = this.partAmp[oOff + oh];
+                const oPred =
+                  oPrev > 0 && oNext > 0
+                    ? 0.5 * (oPrev + oNext)
+                    : Math.max(oPrev, oNext) * 0.92;
+                if (oPred > 0 && obsAmp >= oPred * 1.65) {
+                  continue;
+                }
+              }
+              return true;
+            }
+          }
+          if (checkHighBass && otherIdx < 24 && otherIdx < loIdx) {
+            const oF0 = this.notePeakFreq[otherIdx];
+            const oB = this.noteInharmB[otherIdx];
+            const estH = Math.round(freqHz / Math.max(1, oF0));
+            if (estH > oMax && estH <= 24) {
+              const predF = oF0 * estH * (oB > 0 ? Math.sqrt(1 + oB * (estH * estH - 1)) : 1);
+              if (Math.abs((1731.234 * (predF - freqHz)) / Math.max(1, freqHz)) <= 45) {
+                return true;
+              }
+            }
+          }
+        }
+        return false;
+      };
+
+      // Helper: check if a flank partial of `lo` is genuinely contaminated by a primary partial (h<=2,
+      // or h=2,6 for an active bass fifth `lo+7` whose partials land on 3*lo & 9*lo in C2+G2+C3!)
+      // of an INDEPENDENT (non-overlapping) active note, WITHOUT letting 4*E4==5*C4 in C4+E4 fake C5!
+      const explainedByIndependentPrimaryFlank = (freqHz: number): boolean => {
+        for (let a = 0; a < curActiveLen; a++) {
+          const otherIdx = this.shortlist[this.activeSet[a]];
+          if (otherIdx === loIdx || otherIdx === hiIdx) continue;
+          if (getOverlapMultiple(loIdx, otherIdx) > 0 || getOverlapMultiple(otherIdx, loIdx) > 0) {
+            continue;
+          }
+          const oOff = otherIdx * MAX_HARMONICS;
+          const isActiveBassFifthAboveLo = loF0 < 204 && otherIdx === loIdx + 7;
+          const oMax = Math.min(isActiveBassFifthAboveLo ? 6 : 2, this.noteMaxH[otherIdx]);
           const oRef = Math.max(1e-9, this.notePeakRef[otherIdx]);
           for (let oh = 1; oh <= oMax; oh++) {
+            if (isActiveBassFifthAboveLo && oh !== 2 && oh !== 6) continue;
             const oa = this.partAmp[oOff + oh - 1];
             if (oa < oRef * 0.1) continue;
             const ofreq = this.partFreq[oOff + oh - 1];
@@ -1853,33 +2104,8 @@ export class PolyphonicPitchEngine {
         return false;
       };
 
-      // Helper: check if a flank partial of `lo` is genuinely contaminated by a primary partial (h<=2)
-      // of an INDEPENDENT (non-overlapping) active note (e.g. 2*E3 == 3*A2 in A2+E3+A4), WITHOUT letting
-      // 4*E4==5*C4 in C4+E4 fake C5 or D4=4*D2 in D2+D4 fake A3!
-      const explainedByIndependentPrimaryFlank = (freqHz: number): boolean => {
-        for (let a = 0; a < curActiveLen; a++) {
-          const otherIdx = this.shortlist[this.activeSet[a]];
-          if (otherIdx === loIdx || otherIdx === hiIdx) continue;
-          if (getOverlapMultiple(loIdx, otherIdx) > 0 || getOverlapMultiple(otherIdx, loIdx) > 0) {
-            continue;
-          }
-          const oOff = otherIdx * MAX_HARMONICS;
-          const oMax = Math.min(2, this.noteMaxH[otherIdx]);
-          const oRef = Math.max(1e-9, this.notePeakRef[otherIdx]);
-          for (let oh = 1; oh <= oMax; oh++) {
-            const oa = this.partAmp[oOff + oh - 1];
-            if (oa < oRef * 0.14) continue;
-            const ofreq = this.partFreq[oOff + oh - 1];
-            if (ofreq > 0 && Math.abs((1731.234 * (ofreq - freqHz)) / Math.max(1, freqHz)) <= 42) {
-              return true;
-            }
-          }
-        }
-        return false;
-      };
-
-      // High-order upper harmonics m >= 7 (e.g. 7*C2=A#4, 9*C3=D6, 10*C2=E5, 15*C2=B5, 20*C2=E6, 24*E2=B6):
-      // Reject single-note upper-partial ghosts unless explicitly guided or very strong & off-harmonic!
+      // High-order upper harmonics m >= 7 (e.g. 7*C2=A#4, 8*C2=C5 triple-octave, 10*C2=E5, 15*C2=B5):
+      // Reject single-note upper-partial ghosts while allowing verified triple-octaves (m=8) & guided targets!
       if (m >= 7) {
         if (!hiSpreadStrictOk) return false;
         const expMLo = loF0 * m * (loB > 0 ? Math.sqrt(1 + loB * (m * m - 1)) : 1);
@@ -1887,6 +2113,84 @@ export class PolyphonicPitchEngine {
         const h1Hi = this.partAmp[hiOff];
         if (isGuided && isExpectedNote(hiIdx) && h1Hi >= refAmp * 0.16 && this.noteFundRatio[hiIdx] >= 0.4) {
           return true;
+        }
+        // Triple-octave (m === 8, e.g. C2+C5, D2+D5, E2+E5, C3+C6): verify 8*lo + 16*lo + 24*lo surge
+        // or reverse-stagger (hi was already ringing before lo struck), while never stealing from a
+        // valid lower octave (m=4 or m=2, e.g. E4 in E2+E4 or E3 in E2+E3)!
+        if (
+          m === 8 &&
+          !explainedByOtherActive(hiF0) &&
+          this.noteHarmSpread[hiIdx] <= 8.5 &&
+          this.noteFundRatio[hiIdx] >= 0.6 &&
+          h1Hi >= refAmp * (isGuided ? 0.16 : 0.22)
+        ) {
+          if (this.fluxPairLatch[hiIdx] > 0) {
+            return true;
+          }
+          // Reverse-stagger (RH-first, e.g. C5 sounding before C2 arrives): hi was strong in fastEma/prevFastPeak
+          // while lo's unshared partials were absent right before lo struck!
+          let loUnshMag8 = 0;
+          let loUnshFlux8 = 0;
+          let loUnshPrev8 = 0;
+          for (let h = 1; h <= Math.min(loMaxH, 7); h++) {
+            const fhl = loF0 * h;
+            if (fhl < 130 && this.noteFundRatio[loIdx] < 0.18) continue;
+            const fm = probeFast(magFast, fhl);
+            const fl = probeFast(fluxFast, fhl);
+            const pp = probeFast(prevFastPeak, fhl);
+            if (fm > loUnshMag8) loUnshMag8 = fm;
+            if (fl > loUnshFlux8) loUnshFlux8 = fl;
+            if (pp > loUnshPrev8) loUnshPrev8 = pp;
+          }
+          const hiPrev8 = probeFast(prevFastPeak, hiF0);
+          const hiEma8 = probeFast(fastEma, hiF0);
+          const hiMag8 = probeFast(magFast, hiF0);
+          const hiFlux8 = probeFast(fluxFast, hiF0);
+          if (
+            loUnshMag8 > fastTinyFloor * 4 &&
+            loUnshFlux8 > loUnshMag8 * 0.32 &&
+            hiMag8 > fastTinyFloor * 4 &&
+            hiFlux8 < hiMag8 * 0.14 &&
+            hiEma8 >= hiMag8 * 0.55 &&
+            hiPrev8 > fastTinyFloor * 5 &&
+            loUnshPrev8 < Math.max(hiPrev8 * 0.14, fastTinyFloor * 2.5) &&
+            loUnshMag8 > loUnshPrev8 * 3.0
+          ) {
+            this.fluxPairLatch[hiIdx] = 10;
+            return true;
+          }
+          const mid4 = hiIdx - 12;
+          const mid2 = hiIdx - 24;
+          const mid4Guided = mid4 >= 0 && isExpectedNote(mid4);
+          const mid2Guided = mid2 >= 0 && isExpectedNote(mid2);
+          const mid4HasOdd3 =
+            mid4 >= 0 &&
+            this.noteSnrValid[mid4] === 1 &&
+            this.partAmp[mid4 * MAX_HARMONICS] > h1Hi * 0.14 &&
+            this.noteMaxH[mid4] >= 3 &&
+            this.partAmp[mid4 * MAX_HARMONICS + 2] >= Math.max(refAmp * 0.1, h1Hi * 0.18);
+          const lowerOctaveExplains =
+            (!isGuided || !isExpectedNote(hiIdx)) &&
+            ((mid4 >= 0 &&
+              (this.partAmp[mid4 * MAX_HARMONICS] > h1Hi * (mid4Guided ? 0.14 : 0.35) ||
+                mid4HasOdd3 ||
+                verifyOverlappingInterval(loIdx, mid4, isGuided || mid4Guided, curActiveLen))) ||
+              (mid2 >= 0 &&
+                verifyOverlappingInterval(loIdx, mid2, isGuided || mid2Guided, curActiveLen)));
+          const h2Hi = hiMaxH >= 2 ? this.partAmp[hiOff + 1] : 0;
+          const h3Hi = hiMaxH >= 3 ? this.partAmp[hiOff + 2] : 0;
+          const a7 = loMaxH >= 7 ? this.partAmp[loOff + 6] : 0;
+          const a9 = loMaxH >= 9 ? this.partAmp[loOff + 8] : 0;
+          const pred8 = a7 > 0 && a9 > 0 ? 0.5 * (a7 + a9) : Math.max(a7, a9) * 0.92;
+          const r1m8 = h1Hi / Math.max(pred8, refAmp * 0.008);
+          if (
+            !lowerOctaveExplains &&
+            r1m8 >= (isGuided ? 1.8 : 2.6) &&
+            h2Hi >= Math.max(refAmp * 0.08, h1Hi * 0.16) &&
+            (h3Hi >= refAmp * 0.06 || this.noteCleanHarmonics[hiIdx] >= 4)
+          ) {
+            return true;
+          }
         }
         // Never let an even high harmonic (e.g. E5=10*C2) steal from its valid lower octave (E4=5*C2)!
         if (m % 2 === 0 && hiIdx - 12 >= 0 && this.noteSnrValid[hiIdx - 12] === 1) {
@@ -1914,29 +2218,67 @@ export class PolyphonicPitchEngine {
           if (h % 2 !== 0 && h % 3 !== 0) unsharedCoprime++;
         }
       }
-      if (unsharedClean < 2) return false;
-      if (m === 2 && this.noteFundRatio[loIdx] < 0.08 && unsharedCoprime === 0) return false;
+      const mellow4BassLo =
+        m === 2 &&
+        loF0 < 240 &&
+        loMaxH >= 3 &&
+        this.partAmp[loOff + 2] >= refAmp * 0.12 &&
+        this.partSnr[loOff + 2] >= 5.0 * snrScale &&
+        (loMaxH < 5 || this.partAmp[loOff + 4] < refAmp * 0.035) &&
+        (loMaxH < 7 || this.partAmp[loOff + 6] < refAmp * 0.035);
+      if (unsharedClean < 2 && !mellow4BassLo) return false;
+      if (m === 2 && this.noteFundRatio[loIdx] < 0.08 && unsharedCoprime === 0 && !mellow4BassLo) {
+        return false;
+      }
 
       // 2. Peak-Gated Fast-Branch Onset-Delta ΔS Proof (compares strictly against prevFastPeak!):
-      //    Fires on real staggered chords (e.g. C4 -> C5, C3 -> C4, E2 -> E4, D2 -> D4, C2 -> C3 at 40..150ms)
-      //    while staying immune to single-note attacks and unison-beating decay swells!
+      //    Symmetric for BOTH LH-first (lo steady, hi surges) AND RH-first reverse-stagger (hi already
+      //    ringing in fastEma/prevFastPeak while lo's unshared partials were absent right before lo struck!),
+      //    while staying immune to single-note attacks, comb-notched simultaneous bass attacks, and beating!
       if (m <= 4 && !explainedByOtherActive(hiF0)) {
         let loMaxUnsharedMag = 0;
         let loMaxUnsharedFlux = 0;
+        let loMaxUnsharedPrevPk = 0;
         for (let h = 1; h <= Math.min(loMaxH, 7); h++) {
           if (h % m === 0) continue;
           const fhl = loF0 * h;
           if (fhl < 130 && this.noteFundRatio[loIdx] < 0.18) continue;
           const fm = probeFast(magFast, fhl);
           const fl = probeFast(fluxFast, fhl);
+          const pp = probeFast(prevFastPeak, fhl);
           if (fm > loMaxUnsharedMag) loMaxUnsharedMag = fm;
           if (fl > loMaxUnsharedFlux) loMaxUnsharedFlux = fl;
+          if (pp > loMaxUnsharedPrevPk) loMaxUnsharedPrevPk = pp;
         }
         const loStrongStrike =
           loMaxUnsharedMag > fastTinyFloor * 4 && loMaxUnsharedFlux > loMaxUnsharedMag * 0.45;
         const loIsSteadyOrDecaying =
           loMaxUnsharedMag > fastTinyFloor * 4 && loMaxUnsharedFlux < loMaxUnsharedMag * 0.16;
-        if (loStrongStrike) {
+        const hiPrevFund = probeFast(prevFastPeak, hiF0);
+        const hiEmaFund = probeFast(fastEma, hiF0);
+        const hiMagFund = probeFast(magFast, hiF0);
+        const hiFluxFund = probeFast(fluxFast, hiF0);
+        const hiPrev2 = hiMaxH >= 2 ? probeFast(prevFastPeak, hiF0 * 2) : 0;
+        // True RH-first reverse-stagger: hi is ALREADY steady/decaying (very low flux, mature EMA) while
+        // lo's unshared partials jump >=4.5x from near-silence (<6% of hiPrevFund), so simultaneous
+        // comb-notched bass attacks (e.g. A#2+C3 -> A#3) where lo's unshared partials are already ringing
+        // NEVER false-latch as reverse-stagger!
+        const hiWasPriorNote =
+          loMaxUnsharedMag > fastTinyFloor * 4 &&
+          loMaxUnsharedFlux > loMaxUnsharedMag * 0.34 &&
+          hiMagFund > fastTinyFloor * 4 &&
+          hiFluxFund < hiMagFund * 0.09 &&
+          hiEmaFund >= hiMagFund * 0.6 &&
+          hiPrevFund > fastTinyFloor * 6 &&
+          loMaxUnsharedPrevPk < Math.max(hiPrevFund * 0.06, fastTinyFloor * 2.5) &&
+          loMaxUnsharedMag > loMaxUnsharedPrevPk * 4.5 &&
+          (hiPrev2 > fastTinyFloor * 2.5 || hiPrevFund > loMaxUnsharedPrevPk * 6.0) &&
+          this.noteFundRatio[hiIdx] >= 0.48 &&
+          this.noteCleanHarmonics[hiIdx] >= 3;
+        if (hiWasPriorNote) {
+          this.fluxPairLatch[hiIdx] = 10;
+          return hiSpreadStrictOk;
+        } else if (loStrongStrike) {
           this.fluxPairLatch[hiIdx] = 0;
         } else if (this.fluxPairLatch[hiIdx] > 0) {
           return hiSpreadStrictOk;
@@ -2000,12 +2342,18 @@ export class PolyphonicPitchEngine {
 
       if (!hiSpreadStrictOk) return false;
 
-      // 3. m === 5 (28 semitones = 2 oct + maj3, e.g. C2 + E4 vs solo D4->F#6 / C3->E5):
+      // 3. m === 5 (28 semitones = 2 oct + maj3, e.g. C2 + E4 vs solo A2->C#5 / D4->F#6 / C3->E5):
       //    Uses arithmetic mean for pred5 so comb notches never cause solo false triggers!
       if (m === 5) {
         if (explainedByOtherActive(hiF0)) return false;
-        const exp5Lo = loF0 * 5 * (loB > 0 ? Math.sqrt(1 + loB * 24) : 1);
+        const effLoB5 = loF0 < 220 ? Math.max(loB, 0.00025) : loB;
+        const exp5Lo = loF0 * 5 * (effLoB5 > 0 ? Math.sqrt(1 + effLoB5 * 24) : 1);
         const hiShiftCents = (1731.234 * (hiF0 - exp5Lo)) / Math.max(1, exp5Lo);
+        const loCents5 = 1200 * Math.log2(Math.max(1, loF0) / noteF0Table[loIdx]);
+        const hiCents5 = 1200 * Math.log2(Math.max(1, hiF0) / noteF0Table[hiIdx]);
+        // Solo 5th harmonic sits ~-13.7c (+inharmonicity = -6..-12c) flatter than lo; a real ET 17th
+        // played on the same piano sits near lo's own tuning (hiCents5 - loCents5 >= -3.5c)!
+        if (!isGuided && hiCents5 - loCents5 < -3.5) return false;
         const h1Hi = this.partAmp[hiOff];
         const h2Hi = hiMaxH >= 2 ? this.partAmp[hiOff + 1] : 0;
         const h3Hi = hiMaxH >= 3 ? this.partAmp[hiOff + 2] : 0;
@@ -2016,13 +2364,13 @@ export class PolyphonicPitchEngine {
           h1Hi >= refAmp * (isGuided ? 0.12 : 0.2) &&
           this.noteFundRatio[hiIdx] >= (isGuided ? 0.35 : 0.48) &&
           (isGuided
-            ? (hiShiftCents >= 7.0 && h1Hi >= pred5 * 1.15) || h1Hi >= pred5 * 1.85
-            : hiShiftCents >= 8.5 && h1Hi >= pred5 * 2.25 && h3Hi >= refAmp * 0.04)
+            ? (hiShiftCents >= 5.5 && h1Hi >= pred5 * 1.15) || h1Hi >= pred5 * 1.85
+            : hiShiftCents >= 7.0 && h1Hi >= pred5 * 2.25 && h3Hi >= refAmp * 0.04)
         ) {
           return true;
         }
         // Desk comb-notched h1 on m=5 (e.g. 333Hz notch on E4 in 1:0.35 C2+E4): verify h2/h3 excess + ET shift!
-        if (hiShiftCents >= 8.0 && h1Hi >= refAmp * 0.1 && h2Hi >= refAmp * 0.18 && h3Hi >= refAmp * 0.05) {
+        if (hiShiftCents >= 6.5 && h1Hi >= refAmp * 0.1 && h2Hi >= refAmp * 0.18 && h3Hi >= refAmp * 0.05) {
           const a9 = loMaxH >= 9 ? this.partAmp[loOff + 8] : 0;
           const a11 = loMaxH >= 11 ? this.partAmp[loOff + 10] : 0;
           const pred10 = a9 > 0 && a11 > 0 ? 0.5 * (a9 + a11) : Math.max(a9, a11) * 0.92;
@@ -2050,19 +2398,20 @@ export class PolyphonicPitchEngine {
 
       const h1T = this.partAmp[hiOff];
       const h1TSnr = this.partSnr[hiOff];
-      const bassOctRolledOffFund =
-        m === 2 &&
-        hiF0 < 200 &&
+      const bassRolledOffFund =
+        ((m === 2 && hiF0 < 200) || (m === 3 && hiF0 < 210)) &&
         hiMaxH >= 3 &&
-        this.partAmp[hiOff + 1] >= refAmp * 0.4 &&
-        this.partSnr[hiOff + 1] >= (isGuided ? 6.5 : 8.5) * snrScale;
-      if (!bassOctRolledOffFund && (h1T <= 0 || h1TSnr < (isGuided ? 4.8 : 6.5) * snrScale)) {
+        Math.max(this.partAmp[hiOff + 1], this.partAmp[hiOff + 2]) >= refAmp * 0.4 &&
+        Math.max(this.partSnr[hiOff + 1], this.partSnr[hiOff + 2]) >= (isGuided ? 6.5 : 8.5) * snrScale;
+      if (!bassRolledOffFund && (h1T <= 0 || h1TSnr < (isGuided ? 4.8 : 6.5) * snrScale)) {
         return false;
       }
       if (explainedByOtherActive(hiF0)) return false;
 
-      const ratios = this.flankScratch;
-      const obsAmps = this.harmAmpScratch;
+      const ratios = this.octRatios;
+      const obsAmps = this.octObs;
+      ratios.fill(0);
+      obsAmps.fill(0);
       let surgedCount = 0;
       const ratioCut = isGuided
         ? m === 2
@@ -2075,18 +2424,43 @@ export class PolyphonicPitchEngine {
           : m === 3
             ? 2.25
             : 2.15;
-      const maxK = Math.min(5, hiMaxH);
+      const maxK = m === 2 && loF0 < 240 ? 7 : Math.min(5, hiMaxH);
+      let o3MaskedByActiveFifth = false;
 
       for (let k = 1; k <= maxK; k++) {
         const slotH = k * m;
-        const obsSnr = this.partSnr[hiOff + k - 1];
-        const obsFreq = hiF0 * k * (hiB > 0 ? Math.sqrt(1 + hiB * (k * k - 1)) : 1);
-        const obsRaw =
-          obsSnr >= (isGuided ? 4.2 : 5.2) * snrScale ? this.partAmp[hiOff + k - 1] : 0;
-        // Exclude partials already owned by another active chord note (e.g. E3's h4 in A2+E3+A4, G5's h1 in C3+G5)
-        const obs = obsRaw > 0 && !explainedByOtherActive(obsFreq) ? obsRaw : 0;
+        let obsSnr = 0;
+        let obsRaw = 0;
+        let obsFreq = hiF0 * k * (hiB > 0 ? Math.sqrt(1 + hiB * (k * k - 1)) : 1);
+        if (k <= hiMaxH) {
+          obsSnr = this.partSnr[hiOff + k - 1];
+          obsRaw =
+            obsSnr >= (isGuided ? 4.2 : 5.2) * snrScale ? this.partAmp[hiOff + k - 1] : 0;
+        } else {
+          // Upper octave partials k=6,7 (12*lo, 14*lo) for bass/low-mid octave ceiling-extension proof
+          const fhExt = loF0 * slotH * (loB > 0 ? Math.sqrt(1 + loB * (slotH * slotH - 1)) : 1);
+          obsFreq = fhExt;
+          if (fhExt < maxFreqCut) {
+            sampleHarmonicPeak(fhExt, 45);
+            obsSnr = this.pkOutSnr;
+            obsRaw = obsSnr >= (isGuided ? 4.2 : 5.2) * snrScale ? this.pkOutAmp : 0;
+          }
+        }
+        // Exclude partials already owned by another active chord note (e.g. E3's h4 in A2+E3+A4, G5's h1 in C3+G5;
+        // for octave upper slots k>=4, check all bass harmonics so 10*F2/9*G2/6*D3 never fill A2's h8 notch!)
+        const maskedByOther =
+          obsRaw > 0 && explainedByOtherActive(obsFreq, obsRaw, m === 2 && k >= 4);
+        if (m === 2 && k === 3 && maskedByOther) {
+          for (let a = 0; a < curActiveLen; a++) {
+            if (this.shortlist[this.activeSet[a]] === loIdx + 7) {
+              o3MaskedByActiveFifth = true;
+              break;
+            }
+          }
+        }
+        const obs = obsRaw > 0 && !maskedByOther ? obsRaw : 0;
         obsAmps[k] = obs;
-        if (obs < refAmp * (isGuided ? 0.02 : 0.034)) {
+        if (obs < refAmp * (isGuided ? 0.02 : 0.028)) {
           ratios[k] = 0;
           continue;
         }
@@ -2097,8 +2471,8 @@ export class PolyphonicPitchEngine {
           ratios[k] = 0;
           continue;
         }
-        // If a flank partial of `lo` is contaminated by a primary partial (h<=2) of an INDEPENDENT active note
-        // (e.g. 2*E3 == 3*A2 in A2+E3+A4), don't let that inflate `pred` and hide `hi`!
+        // If a flank partial of `lo` is contaminated by a primary partial (h<=2, or h=2,6 of active fifth lo+7)
+        // of an INDEPENDENT active note, don't let that inflate `pred` and hide `hi`!
         const flFreqL = (slotH - 1) * loF0;
         const flFreqR = (slotH + 1) * loF0;
         const aL = aLRaw > 0 && explainedByIndependentPrimaryFlank(flFreqL) ? 0 : aLRaw;
@@ -2124,33 +2498,97 @@ export class PolyphonicPitchEngine {
 
         const rk = obs / Math.max(pred, refAmp * 0.008);
         ratios[k] = rk;
-        if (rk >= ratioCut) surgedCount++;
+        if (k <= 5 && rk >= ratioCut) surgedCount++;
       }
 
       if (m === 2) {
         const r1 = ratios[1];
-        const r2 = maxK >= 2 ? ratios[2] : 0;
-        const r3 = maxK >= 3 ? ratios[3] : 0;
-        const r4 = maxK >= 4 ? ratios[4] : 0;
-        const r5 = maxK >= 5 ? ratios[5] : 0;
+        const r2 = ratios[2];
+        const r3 = ratios[3];
+        const r4 = ratios[4];
+        const r5 = ratios[5];
+        const r6 = ratios[6];
+        const r7 = ratios[7];
         const o1 = obsAmps[1];
-        const o2 = maxK >= 2 ? obsAmps[2] : 0;
-        const o3 = maxK >= 3 ? obsAmps[3] : 0;
+        const o2 = obsAmps[2];
+        const o3 = obsAmps[3];
+        const o4 = obsAmps[4];
+        const o5 = obsAmps[5];
+        const o6 = obsAmps[6];
+        const o7 = obsAmps[7];
         const b1 = this.partAmp[loOff];
         const b3 = loMaxH >= 3 ? this.partAmp[loOff + 2] : 0;
 
+        // Even-to-odd energy balance across h=2..12 vs h=3..13 (skipping HPF-attenuated h1 and any
+        // odd partial contaminated by an independent active fifth lo+7 such as 3*lo=2*G2 in C2+G2+C3!):
+        let evenSum = 0;
+        let oddSum = 0;
+        for (let k = 1; k <= 6; k++) evenSum += obsAmps[k];
+        for (let h = 3; h <= 13; h += 2) {
+          const oddA = probeLoPartial(h);
+          if (oddA > 0 && !explainedByIndependentPrimaryFlank(h * loF0)) {
+            oddSum += oddA;
+          }
+        }
+        const evenOddRatio = evenSum / Math.max(oddSum, refAmp * 0.02);
+
         // Double-octave (M+24) & twelfth/31st (M+19 / M+31 -> 6*lo) impersonator guards:
-        // - M+24 boosts 4*lo & 8*lo while leaving 3*(M+12)=6*lo & 5*(M+12)=10*lo flat!
-        // - M+19 (2*M19 = 6*lo) and M+31 (1*M31 = 6*lo) boost 3*(M+12)=6*lo while leaving 2*lo & 4*lo flat!
+        // - M+24 boosts 4*lo, 8*lo, 12*lo while leaving odd multiples of hi (3*hi=6*lo, 5*hi=10*lo,
+        //   7*hi=14*lo) flat! Gate r3/r5/r7 on meaningful amplitude relative to o2 so tiny decaying o5
+        //   never defeats doubleOctImpersonator, while comb-notched octaves (e.g. F2+F3@3ms where 7*hi=14*lo
+        //   is strong) and 3-note bass chords (C2+G2+C3 where G2 masks 6*C2) are NOT falsely blocked!
+        const effR3 = o3 >= Math.max(refAmp * 0.12, o2 * 0.16) ? r3 : 0;
+        const effR5 = o5 >= Math.max(refAmp * 0.095, o2 * 0.1) ? r5 : 0;
+        const effR7 = o7 >= Math.max(refAmp * 0.14, o2 * 0.18) ? r7 : 0;
+        const maxOddHiR = Math.max(effR3, effR5, effR7);
+        const hasStrongThirdOctPartial =
+          (r3 >= 1.32 && o3 >= Math.max(refAmp * 0.25, o2 * 0.45)) ||
+          (o3MaskedByActiveFifth && (effR5 >= 1.8 || (r2 >= 3.0 && o2 >= refAmp * 0.5)));
+        // Strong 7th partial of hi (7*hi = 14*lo, e.g. F2+F3@3ms / F#2+F#3@3ms) is impossible for M+24!
+        const hasStrongSeventhOctPartial =
+          o7 >= Math.max(refAmp * 0.25, o2 * 0.25) && r7 >= 2.0;
+        const hasRealUpperEvenE3E4 =
+          loF0 >= 140 &&
+          r1 >= (isGuided ? 1.55 : 1.75) &&
+          r3 >= 0.95 &&
+          r4 >= 0.75 &&
+          o4 >= refAmp * 0.12;
         const hasValidDoubleOct =
           loIdx + 24 < NUM_NOTES &&
           this.noteSnrValid[loIdx + 24] === 1 &&
           this.noteFundRatio[loIdx + 24] >= 0.52;
         const doubleOctImpersonator =
-          (o2 > o1 * 0.72 &&
-            Math.max(r3, r5) < (isGuided ? 1.25 : 1.45) &&
+          !hasStrongThirdOctPartial &&
+          !hasStrongSeventhOctPartial &&
+          !hasRealUpperEvenE3E4 &&
+          ((o2 > o1 * 0.72 &&
+            maxOddHiR < (isGuided ? 1.25 : 1.45) &&
             o1 < Math.max(b1 * 0.95, b3 * 2.15)) ||
-          (hasValidDoubleOct && o2 >= o1 * 0.48 && Math.max(r3, r5) < 1.15 && r1 < 3.6);
+            (hasValidDoubleOct &&
+              o2 >= o1 * 0.48 &&
+              maxOddHiR < 1.15 &&
+              r1 < 2.4) ||
+            (hasValidDoubleOct &&
+              o2 >= o1 * 0.42 &&
+              o3 < o2 * 0.22 &&
+              o4 >= refAmp * 0.06 &&
+              o6 >= refAmp * 0.1 &&
+              maxOddHiR < 1.15) ||
+            (hasValidDoubleOct &&
+              o2 >= o1 * 0.85 &&
+              effR3 < 1.35 &&
+              effR5 < 1.6 &&
+              effR7 < 4.0 &&
+              r1 < 2.4 &&
+              o1 < o2 * 0.85) ||
+            (hasValidDoubleOct &&
+              o2 >= o1 * 0.72 &&
+              o3 < o2 * 0.38 &&
+              o4 >= Math.max(refAmp * 0.14, o3 * 0.48) &&
+              o6 >= Math.max(refAmp * 0.075, o5 * 0.95) &&
+              o7 < Math.max(refAmp * 0.08, o6 * 0.8) &&
+              (effR5 < 2.0 || o3 < o2 * 0.15) &&
+              r1 < 2.4));
         const hasTwelfthOr31st =
           (loIdx + 31 < NUM_NOTES &&
             this.noteSnrValid[loIdx + 31] === 1 &&
@@ -2160,7 +2598,11 @@ export class PolyphonicPitchEngine {
             this.noteFundRatio[loIdx + 19] >= 0.42 &&
             this.partAmp[(loIdx + 19) * MAX_HARMONICS] > Math.max(b1 * 0.7, b3 * 0.85));
         const sixthHarmImpersonator =
-          o3 > o1 * 0.36 && r1 < 1.95 && r2 < 1.38 && hasTwelfthOr31st;
+          !(r4 >= 0.85 && o4 >= refAmp * 0.09) &&
+          o3 > o1 * 0.36 &&
+          r1 < 1.95 &&
+          r2 < 1.38 &&
+          hasTwelfthOr31st;
         if (doubleOctImpersonator || sixthHarmImpersonator) return false;
 
         // Avoid unguided false octave when fifth below lo is active or lo is too high for 7*lo check
@@ -2175,52 +2617,11 @@ export class PolyphonicPitchEngine {
           }
         }
 
-        // Mellow treble octaves (e.g. C4+C5 where C5 has strong h1 and gentler h2~0.20*o1):
-        // Unguided requires r1>=2.2, r2>=1.32, r3>=1.22 (SOLO C4 has 1.92/0.91/0.48 -> rejected!).
-        // Guided also allows quiet 1:0.35 C4+C5 (r1>=2.4, r2>=1.08, fundRatio>=0.45).
-        const mellowUpperOctConfirmed =
-          loF0 >= 230 &&
-          o1 >= b1 * 1.12 &&
-          o2 >= o1 * 0.15 &&
-          (isGuided && isExpectedNote(hiIdx)
-            ? (surgedCount >= 2 && r1 >= 2.05 && r2 >= 1.42) ||
-              (r1 >= 2.4 && r2 >= 1.08 && this.noteFundRatio[hiIdx] >= 0.45)
-            : (!expected || expected.length <= 1) &&
-              o1 >= b1 * 1.22 &&
-              r1 >= 2.25 &&
-              r2 >= 1.35 &&
-              r3 >= 1.25);
-
-        // Rolled-off bass/low-mid (f0 < 240Hz under 220/300Hz tablet HPF) has strong HPF tilt boosting
-        // 2*lo/4*lo/6*lo over 1*lo/3*lo/5*lo; require genuine r2/r4 surge and disable unguided
-        // fundTowerConfirmed so SOLO A2 (220Hz), SOLO A3 (300Hz), and SOLO C2 NEVER ghost!
-        const ultraLowRolledOff = loF0 < 85 && b1 < o1 * 0.15;
-        const deepRolledOffLo = loF0 < 240 && b1 < o1 * 0.35;
-        const r2SoloCut = ultraLowRolledOff ? (isGuided ? 2.65 : 3.35) : isGuided ? 2.25 : 2.95;
-
-        const nonMonotoneUpper =
-          o2 >= o1 * (isGuided ? 0.39 : 0.54) ||
-          o3 >= o1 * (isGuided ? 0.22 : 0.28) ||
-          Math.max(r3, r4) >= (isGuided ? 2.1 : 2.65);
-
-        const rolledOffSurgedOk =
-          !deepRolledOffLo || isGuided || r2 >= 2.75 || (r1 >= 1.85 && r2 >= 2.25) || r4 >= 2.0;
-
-        // Rolled-off bass upper octave (e.g. C2+C3 under 220/300Hz HPF where C3's 130.8Hz h1 is rolled off
-        // while 2*C3=261.6Hz & 3*C3=392.4Hz surge 4-6x above 3*C2 & 5*C2; SOLO C2 has r2<=2.7, r3<=0.69!)
-        if (hiF0 < 200 && o1 < refAmp * 0.08) {
-          return (
-            r2 >= (isGuided ? 3.5 : 3.8) &&
-            r3 >= (isGuided ? 1.25 : 1.55) &&
-            o2 >= refAmp * 0.4 &&
-            o3 >= o2 * 0.22
-          );
-        }
-
-        // Clean quiet 1:0.35 deep-bass octave (e.g. C2+C3 clean where o2/o1=0.695 vs SOLO C2 0.254)
+        // Clean quiet 1:0.35 deep-bass octave (e.g. anechoic C2+C3 where b1 is not HPF-wiped)
         const cleanBass135Oct =
           !isGuided &&
           loF0 < 100 &&
+          b1 >= refAmp * 0.025 &&
           b3 >= refAmp * 0.35 &&
           o1 >= refAmp * 0.7 &&
           o2 >= o1 * 0.55 &&
@@ -2229,16 +2630,237 @@ export class PolyphonicPitchEngine {
           r2 >= 1.45 &&
           r3 >= 1.22;
 
-        const overtoneConfirmed =
-          (surgedCount >= (ultraLowRolledOff || (deepRolledOffLo && !isGuided) ? 3 : 2) &&
-            nonMonotoneUpper &&
-            rolledOffSurgedOk) ||
-          mellowUpperOctConfirmed ||
-          cleanBass135Oct ||
-          (r2 >= r2SoloCut && o2 >= o1 * (isGuided ? 0.52 : 0.68));
+        // Unified Physics-Based Bass/Low-Mid Octave Verifier (loF0 < 204Hz, C2..G3):
+        // Acoustic piano strings below ~204Hz (C2..G3) have their hammer strike-point node near 8*lo;
+        // above 204Hz (G#3..C6) the strike-point shifts and h8 is no longer notched, so G#3+ uses the
+        // treble/mid-range octave rules below!
+        if (loF0 < 204) {
+          if (cleanBass135Oct) return true;
+          const o1n = o1 / refAmp;
+          const o2n = o2 / refAmp;
+          const o3n = o3 / refAmp;
+          const o4n = o4 / refAmp;
+          const o5n = o5 / refAmp;
+          const o6n = o6 / refAmp;
+          const o7n = o7 / refAmp;
 
+          const bandCut = isGuided ? 1.55 : 1.75;
+          let surgedLow = 0;
+          let surgedHigh = 0;
+          if (o1n >= 0.12 && r1 >= bandCut) surgedLow++;
+          if (o2n >= 0.14 && r2 >= bandCut) surgedLow++;
+          if (o3n >= 0.08 && r3 >= bandCut) surgedLow++;
+          if (o4n >= 0.04 && r4 >= bandCut) surgedHigh++;
+          if (o5n >= 0.04 && r5 >= bandCut) surgedHigh++;
+          if (o6n >= 0.05 && r6 >= bandCut) surgedHigh++;
+          if (o7n >= 0.045 && r7 >= bandCut) surgedHigh++;
+
+          let loMaxR = 1.0;
+          if (o1n >= 0.1 && r1 > loMaxR) loMaxR = r1;
+          if (o2n >= 0.14 && r2 > loMaxR) loMaxR = r2;
+          if (o3n >= 0.08 && r3 > loMaxR) loMaxR = r3;
+
+          const isStrikePointNotchV =
+            o4n < 0.115 && o4n < o3n * 0.14 && o4n < o5n * 0.32 && r4 < 1.15;
+          const hasH8 =
+            !isStrikePointNotchV &&
+            o4n >= (isGuided ? 0.055 : 0.06) &&
+            r4 >= (isGuided ? 0.62 : 0.68);
+          // Harmonic-count-independent un-notched digital solo envelope detector (works across Bright-8/10/12/14+):
+          // A smooth un-notched digital patch has strong h4, h6, h8 (o2n>=0.50, o3n>=0.30, o4n>=0.14, o4n<=o3n*1.15)
+          // without a hammer strike-point notch; under any room comb delay, its upper ratios r4 & r6 stay bounded by
+          // the low-band comb baseline loMaxR (while real digital octaves trigger ceilBright / progUpper above).
+          const unnotchedSoloLike =
+            o4n >= 0.14 &&
+            o3n >= 0.3 &&
+            o2n >= 0.5 &&
+            o4n <= o3n * 1.15 &&
+            !(o7n >= 0.1 && o7n > o5n * 1.35) &&
+            r4 < Math.max(4.0, loMaxR * 1.45) &&
+            r6 < Math.max(6.0, loMaxR * 1.65) &&
+            !(surgedLow >= 1 && o5n >= 0.25 && r5 >= 8.0) &&
+            !(o3n >= o2n * 1.35 && r3 >= 4.0);
+
+          // 1. Finite-harmonic ceiling extension (Mellow-4/5 & Dark-6)
+          const ceilMellow =
+            (o3n >= 0.085 &&
+              r3 >= (isGuided ? 2.4 : 2.5) &&
+              o4n >= 0.038 &&
+              r4 >= 2.0 &&
+              evenOddRatio >= 3.5 &&
+              o6n < 0.05) ||
+            (o3n >= 0.085 && r3 >= (isGuided ? 4.2 : 5.0) && o4n >= 0.03 && r4 >= 1.0 && evenOddRatio >= 2.2) ||
+            (o4n >= 0.05 && r4 >= 3.5 && o5n >= 0.035 && r5 >= 2.2 && o6n < 0.03 && evenOddRatio >= 4.0) ||
+            (o4n >= 0.08 && r4 >= (isGuided ? 6.5 : 8.0) && (o5n >= 0.04 || o3n >= 0.12) && evenOddRatio >= 1.25);
+
+          // 2. Bright / multi-harmonic ceiling extension (12*lo beats comb baseline with non-notched h8)
+          const ceilBright =
+            hasH8 &&
+            ((o6n >= 0.12 &&
+              r6 >= Math.max(isGuided ? 6.5 : 7.0, loMaxR * 1.75) &&
+              evenOddRatio >= (isGuided ? 1.55 : 1.65) &&
+              (surgedLow >= 1 || (o4n >= 0.15 && r4 >= 2.2 && o5n >= 0.12 && r5 >= 3.0))) ||
+              (o6n >= 0.25 && r6 >= 14.0 && evenOddRatio >= 1.25));
+
+          // 3. Progressive multi-upper growth (2+ of k=4..7 beat comb baseline + non-notched h8)
+          let upHighCount = 0;
+          const upCut = Math.max(isGuided ? 3.8 : 4.2, loMaxR * 1.5);
+          if (o4n >= 0.075 && r4 >= upCut) upHighCount++;
+          if (o5n >= 0.075 && r5 >= upCut) upHighCount++;
+          if (o6n >= 0.075 && r6 >= upCut) upHighCount++;
+          if (o7n >= 0.075 && r7 >= upCut) upHighCount++;
+          const progUpper =
+            hasH8 &&
+            upHighCount >= 2 &&
+            evenOddRatio >= (isGuided ? 1.65 : 1.75) &&
+            (surgedLow >= 1 || (r4 >= 4.0 && o4n >= 0.15 && evenOddRatio >= 2.0));
+
+          if (ceilMellow || ceilBright || progUpper) return true;
+
+          // 4. Acoustic h8-fill & upper-harmonic tower (skipped for un-notched digital solo envelopes)
+          if (!unnotchedSoloLike) {
+            if (
+              hasH8 &&
+              evenOddRatio >= (isGuided ? 1.18 : 1.25) &&
+              ((surgedLow >= 1 && surgedHigh >= 2) ||
+                (surgedLow >= 2 && evenOddRatio >= 1.45) ||
+                (r4 >= (isGuided ? 0.85 : 0.95) &&
+                  (o4n >= 0.065 || r5 >= 2.4 || r7 >= 3.8) &&
+                  evenOddRatio >= 1.32) ||
+                (r2 >= 1.45 && o2n >= 0.35 && (r5 >= 4.0 || r7 >= 10.0) && (o5n >= 0.08 || o7n >= 0.12)) ||
+                (r1 >= 2.2 && r2 >= 1.05 && o4n >= 0.06 && r4 >= 0.85 && evenOddRatio >= 1.5) ||
+                (o3n >= o2n * 1.35 && r3 >= 4.0 && r4 >= 1.5))
+            ) {
+              return true;
+            }
+            // Low-mid octave (C3..G3) when 8*lo sits on a room comb notch or soft 4th partial (e.g. G3+G4@4.5ms,
+            // C3+C4@9ms, D3+D4@9ms) while un-rolled-off b1 + strong r1/r2 + upper partials & eo prove hi!
+            if (
+              (loF0 >= 165 &&
+                o1n >= 0.85 &&
+                r1 >= 6.0 &&
+                r2 >= 2.2 &&
+                o2n >= 0.2 &&
+                evenOddRatio >= 2.5) ||
+              (loF0 >= 140 &&
+                r1 >= (isGuided ? 3.0 : 3.2) &&
+                r2 >= (isGuided ? 1.55 : 1.65) &&
+                evenOddRatio >= 2.6 &&
+                o7n >= 0.06 &&
+                r7 >= 4.0) ||
+              (loF0 >= 125 &&
+                b1 >= refAmp * 0.25 &&
+                o1n >= 0.6 &&
+                o2n >= 0.8 &&
+                r2 >= 2.4 &&
+                o5n >= 0.1 &&
+                r5 >= 2.0 &&
+                evenOddRatio >= 2.2 &&
+                ((r1 >= 2.5 && r2 >= 5.0 && r5 >= 4.5 && evenOddRatio >= 4.0) ||
+                  (o3n >= 0.22 && r3 >= 2.1 && o6n >= 0.1 && r6 >= 5.5)))
+            ) {
+              return true;
+            }
+            // Deep-bass rolled-off h1 (C2..D#2) when 8*lo is comb-notched or stagger-cancelled while 4*lo & 6*lo dominate,
+            // comb-notched F2+F3/F#2+F#3@3ms where 1*hi is comb-notched (<0.28) while 7*hi=14*lo (>=0.36) & 2*hi=4*lo dominate,
+            // OR 3-note root+fifth+octave chords (C2+G2+C3, G2+D3+G3) where active fifth lo+7 masks 6*lo!
+            if (
+              (loF0 < 100 &&
+                o1n < 0.32 &&
+                o2n >= 0.7 &&
+                ((r2 >= (isGuided ? 2.6 : 3.2) &&
+                  r3 >= (isGuided ? 1.85 : 2.3) &&
+                  o3n >= 0.25 &&
+                  evenOddRatio >= 1.65) ||
+                  (o2n >= 0.85 &&
+                    r2 >= (isGuided ? 3.8 : 4.0) &&
+                    o3n >= 0.18 &&
+                    r3 >= (isGuided ? 1.22 : 1.32) &&
+                    evenOddRatio >= 1.55) ||
+                  (isGuided &&
+                    o2n >= 0.85 &&
+                    r2 >= 2.6 &&
+                    o3n >= 0.22 &&
+                    r3 >= 1.2 &&
+                    o5n >= 0.18 &&
+                    r5 >= 1.9 &&
+                    this.noteHarmSpread[hiIdx] <= 4.5))) ||
+              (o1n < 0.28 && o7n >= 0.36 && r7 >= 4.0 && o2n >= 0.7 && r2 >= 2.2 && evenOddRatio >= 1.35) ||
+              (o3MaskedByActiveFifth &&
+                o2n >= 0.55 &&
+                r2 >= 3.0 &&
+                r5 >= 2.0 &&
+                o5n >= 0.1 &&
+                evenOddRatio >= 1.65)
+            ) {
+              return true;
+            }
+            // Clean un-rolled-off quiet 1:0.5 guided/unguided 5-harmonic bass octaves (e.g. C3+C4 in synth tests
+            // where b1 is NOT HPF-wiped and 8*lo=4*hi is NOT strike-point-notched!)
+            if (
+              (hasH8 || (r4 >= 1.0 && o4n >= 0.04)) &&
+              b1 >= refAmp * 0.25 &&
+              o1n >= 0.7 &&
+              o2n >= 0.3 &&
+              r1 >= (isGuided ? 1.55 : 1.85) &&
+              r2 >= (isGuided ? 1.65 : 1.95) &&
+              r3 >= (isGuided ? 1.75 : 2.15) &&
+              evenOddRatio >= 1.45
+            ) {
+              return true;
+            }
+          }
+          // Guided 1:0.35 quiet bass octave fallback (only with clear non-notched h8 + strong r1/r2/eo)
+          if (
+            isGuided &&
+            !unnotchedSoloLike &&
+            o1n >= 0.65 &&
+            r1 >= 2.4 &&
+            r2 >= 1.35 &&
+            evenOddRatio >= 1.75 &&
+            (hasH8 ||
+              (o4n >= 0.04 &&
+                r4 >= 0.62 &&
+                r1 >= 3.2 &&
+                r2 >= 1.8 &&
+                r5 >= 3.5 &&
+                evenOddRatio >= 2.4))
+          ) {
+            return true;
+          }
+          return false;
+        }
+
+        // Treble / mid-range octaves (loF0 >= 204Hz, e.g. G#3+G#4, A3+A4, C4+C5):
+        const deepRolledOffMid = loF0 < 245 && (b1 < o1 * 0.35 || b1 < refAmp * 0.25);
+        const mellowUpperOctConfirmed =
+          loF0 >= 230 &&
+          o1 >= b1 * (isGuided && isExpectedNote(hiIdx) ? 1.05 : 1.12) &&
+          o2 >= o1 * 0.15 &&
+          (isGuided && isExpectedNote(hiIdx)
+            ? (surgedCount >= 2 && r1 >= 2.05 && r2 >= 1.42) ||
+              (r1 >= 2.1 && r2 >= 1.1 && this.noteFundRatio[hiIdx] >= 0.45)
+            : (!expected || expected.length <= 1) &&
+              o1 >= b1 * 1.22 &&
+              r1 >= 2.25 &&
+              r2 >= 1.35 &&
+              r3 >= 1.25);
+        const nonMonotoneUpper =
+          o2 >= o1 * (isGuided ? 0.39 : 0.54) ||
+          o3 >= o1 * (isGuided ? 0.22 : 0.28) ||
+          Math.max(r3, r4) >= (isGuided ? 2.1 : 2.65);
+        const r2ShortcutOk =
+          !deepRolledOffMid &&
+          r2 >= (isGuided ? 2.25 : 2.95) &&
+          o2 >= o1 * (isGuided ? 0.52 : 0.68);
+        const overtoneConfirmed =
+          (surgedCount >= (deepRolledOffMid && !isGuided ? 3 : 2) &&
+            nonMonotoneUpper &&
+            (!deepRolledOffMid || isGuided || r2 >= 2.25 || r4 >= 2.0)) ||
+          mellowUpperOctConfirmed ||
+          r2ShortcutOk;
         const fundTowerConfirmed =
-          !(deepRolledOffLo && !isGuided) &&
+          !deepRolledOffMid &&
           o1 >= Math.max(b1 * (isGuided ? 4.2 : 5.2), b3 * (isGuided ? 2.8 : 3.45), refAmp * 0.34) &&
           (r3 >= (isGuided ? 1.55 : 1.95) || (r4 >= 0.5 && b3 >= b1 * 0.8));
 
@@ -2254,12 +2876,34 @@ export class PolyphonicPitchEngine {
       const o3 = maxK >= 3 ? obsAmps[3] : 0;
       const r4 = maxK >= 4 ? ratios[4] : 0;
       const o4 = maxK >= 4 ? obsAmps[4] : 0;
-      const minFundHi = isGuided ? (m === 6 ? 0.45 : m === 4 ? 0.24 : 0.34) : m === 6 ? 0.58 : 0.46;
-      if (this.noteFundRatio[hiIdx] < minFundHi) {
+      const r5 = maxK >= 5 ? ratios[5] : 0;
+      const o5 = maxK >= 5 ? obsAmps[5] : 0;
+      const combNotchedBassTwelfth =
+        m === 3 &&
+        hiF0 < 210 &&
+        o2 >= refAmp * 0.4 &&
+        o3 >= refAmp * 0.25 &&
+        r2 >= 2.8 &&
+        r3 >= 3.5 &&
+        this.noteHarmSpread[hiIdx] <= 4.5;
+      const minFundHi = isGuided
+        ? m === 6
+          ? 0.45
+          : m === 4
+            ? 0.24
+            : m === 3 && hiF0 < 290
+              ? 0.14
+              : 0.34
+        : m === 6
+          ? 0.58
+          : m === 3 && hiF0 < 290
+            ? 0.18
+            : 0.46;
+      if (!combNotchedBassTwelfth && this.noteFundRatio[hiIdx] < minFundHi) {
         return false;
       }
-      // Prevent M+12+M+24 confusion when M+12 is already active OR overwhelmingly dominates M+24
-      // (avoids blocking HPF C3+C5 or clean 1:0.35 D2+D4 where 2*lo is merely lo's natural 2nd harmonic!)
+      // Prevent M+12+M+24 confusion when M+12 is already active OR when M+12's unshared odd partials
+      // (3*midOct = 6*lo and 5*midOct = 10*lo, which M+24 CANNOT produce!) strongly surge (e.g. E2+E3, D2+D3, F2+F3)!
       if (m === 4 && hiIdx - 12 >= 0) {
         const midOct = hiIdx - 12;
         let midOctActive = false;
@@ -2269,52 +2913,189 @@ export class PolyphonicPitchEngine {
             break;
           }
         }
+        if (this.noteSnrValid[midOct] === 1 && (!isGuided || !isExpectedNote(hiIdx))) {
+          const midH3 = loMaxH >= 6 ? this.partAmp[loOff + 5] : 0;
+          const midH5 = loMaxH >= 10 ? this.partAmp[loOff + 9] : 0;
+          const a5Lo = loMaxH >= 5 ? this.partAmp[loOff + 4] : 0;
+          const a7Lo = loMaxH >= 7 ? this.partAmp[loOff + 6] : 0;
+          const pred6Lo = a5Lo > 0 && a7Lo > 0 ? 0.5 * (a5Lo + a7Lo) : Math.max(a5Lo, a7Lo) * 0.92;
+          const r3Mid = midH3 / Math.max(pred6Lo, refAmp * 0.008);
+          const midOctHasOddSurge =
+            (r3Mid >= 1.48 && midH3 >= Math.max(refAmp * 0.28, o1 * 0.75)) ||
+            (r3Mid >= 1.32 && midH3 >= Math.max(refAmp * 0.32, o1 * 0.75) && midH5 >= refAmp * 0.08) ||
+            (isExpectedNote(midOct) && r3Mid >= 1.15 && midH3 >= Math.max(refAmp * 0.14, o1 * 0.55));
+          if (
+            midOctActive ||
+            midOctHasOddSurge ||
+            (this.noteFundRatio[midOct] >= 0.4 &&
+              this.partAmp[midOct * MAX_HARMONICS] > o1 * 1.6 &&
+              r1 < 1.9)
+          ) {
+            return false;
+          }
+        }
+      }
+      // Prevent M+19 when hi-12 (M+7 fifth) is actually playing, OR when hi+12 (M+31 = 6*lo) is
+      // actually playing and impersonates M+19 via 2*hi (=6*lo) with tiny 3*hi (=9*lo)!
+      if (m === 3) {
+        if (hiIdx - 12 >= 0 && this.noteScores[hiIdx - 12] > this.noteScores[hiIdx] * 0.75) {
+          sampleHarmonicPeak(hiF0 * 1.5, 40);
+          const odd15 = this.pkOutAmp;
+          sampleHarmonicPeak(hiF0 * 2.5, 40);
+          const odd25 = this.pkOutAmp;
+          const oddBelow = Math.max(odd15, odd25);
+          if (oddBelow > o1 * 0.6 || this.noteFundEnergies[hiIdx - 12] > refAmp * 0.035) {
+            return false;
+          }
+        }
         if (
-          this.noteSnrValid[midOct] === 1 &&
-          this.noteFundRatio[midOct] >= 0.4 &&
-          (midOctActive || (this.partAmp[midOct * MAX_HARMONICS] > o1 * 1.8 && r1 < 1.85)) &&
+          hiIdx + 12 < NUM_NOTES &&
+          this.noteSnrValid[hiIdx + 12] === 1 &&
+          this.noteFundRatio[hiIdx + 12] >= 0.65 &&
+          o2 >= refAmp * 0.65 &&
+          (o2 > o1 * 2.5 || (o2 >= o1 * 1.15 && o4 >= Math.max(refAmp * 0.08, o3 * 2.5))) &&
+          o3 < o2 * 0.08 &&
           (!isGuided || !isExpectedNote(hiIdx))
         ) {
           return false;
         }
       }
-      // Prevent M+19 when hi-12 (M+7 fifth) is actually playing
-      if (m === 3 && hiIdx - 12 >= 0 && this.noteScores[hiIdx - 12] > this.noteScores[hiIdx] * 0.75) {
-        sampleHarmonicPeak(hiF0 * 1.5, 40);
-        const odd15 = this.pkOutAmp;
-        sampleHarmonicPeak(hiF0 * 2.5, 40);
-        const odd25 = this.pkOutAmp;
-        const oddBelow = Math.max(odd15, odd25);
-        if (oddBelow > o1 * 0.6 || this.noteFundEnergies[hiIdx - 12] > refAmp * 0.035) {
-          return false;
-        }
-      }
 
       // Count upper surging partials (k >= 2) with meaningful amplitude relative to o1 (blocks tiny solo overtones!)
-      let upperSurged = 0;
       let upperStrongSurged = 0;
-      const minUpperRel = m === 3 ? 0.2 : 0.14;
+      const minUpperRel = m === 3 ? 0.2 : 0.125;
       for (let k = 2; k <= maxK; k++) {
-        if (ratios[k] >= ratioCut) {
-          upperSurged++;
-          if (obsAmps[k] >= Math.max(refAmp * 0.04, o1 * minUpperRel)) {
-            upperStrongSurged++;
-          }
+        if (ratios[k] >= ratioCut && obsAmps[k] >= Math.max(refAmp * 0.04, o1 * minUpperRel)) {
+          upperStrongSurged++;
         }
       }
 
       if (m === 6) {
-        return (
-          r1 >= (isGuided ? 1.9 : 3.8) &&
-          o1 >= refAmp * (isGuided ? 0.16 : 0.28) &&
-          upperStrongSurged >= (isGuided ? 1 : 2)
-        );
+        const m6Ok =
+          (r1 >= (isGuided ? 1.9 : 3.8) &&
+            o1 >= refAmp * (isGuided ? 0.16 : 0.28) &&
+            upperStrongSurged >= (isGuided ? 1 : 2)) ||
+          (o1 >= refAmp * 0.6 &&
+            this.noteHarmSpread[hiIdx] <= 7.5 &&
+            ((r1 >= 1.35 && r2 >= 3.2 && o2 >= Math.max(refAmp * 0.14, o1 * 0.14) && r3 >= 4.0 && o3 >= refAmp * 0.07) ||
+              (r1 >= 1.85 && r2 >= 1.9 && o2 >= Math.max(refAmp * 0.1, o1 * 0.11) && r3 >= 3.2) ||
+              (r1 >= 2.2 && r2 >= 1.35 && r3 >= 4.5 && o3 >= refAmp * 0.075)));
+        if (!m6Ok) return false;
+        // Scratch buffers are done being read: defer to lower twelfth (M+19, 2*midTw=6*lo) OR
+        // lower octave (M+12, 3*midOct=6*lo, e.g. G2+G3 tail impersonating D5=6*G2=3*G3!) whenever
+        // either lower parent owns strong unshared partials or itself verifies!
+        const midTwelfth = hiIdx - 12;
+        const midOct6 = loIdx + 12;
+        if (!isGuided || !isExpectedNote(hiIdx)) {
+          if (midTwelfth >= 0) {
+            const midOff = midTwelfth * MAX_HARMONICS;
+            const midH1 = this.partAmp[midOff];
+            const midH3 = this.noteMaxH[midTwelfth] >= 3 ? this.partAmp[midOff + 2] : 0;
+            const a8Lo = probeLoPartial(8);
+            const a10Lo = probeLoPartial(10);
+            const pred9Lo =
+              a8Lo > 0 && a10Lo > 0 ? 0.5 * (a8Lo + a10Lo) : Math.max(a8Lo, a10Lo, 0) * 0.92;
+            const r3MidTw = midH3 / Math.max(pred9Lo, refAmp * 0.008);
+            const midTwHasOddSurge =
+              this.noteSnrValid[midTwelfth] === 1 &&
+              midH1 >= o1 * 0.2 &&
+              midH3 >= Math.max(refAmp * 0.14, o1 * 0.16) &&
+              r3MidTw >= 2.2;
+            if (
+              midTwHasOddSurge ||
+              verifyOverlappingInterval(
+                loIdx,
+                midTwelfth,
+                isGuided || isExpectedNote(midTwelfth),
+                curActiveLen
+              )
+            ) {
+              return false;
+            }
+          }
+          if (midOct6 < NUM_NOTES && this.noteSnrValid[midOct6] === 1) {
+            const octOff = midOct6 * MAX_HARMONICS;
+            const octH1 = this.partAmp[octOff];
+            const octH2 = this.noteMaxH[midOct6] >= 2 ? this.partAmp[octOff + 1] : 0;
+            const octH4 = this.noteMaxH[midOct6] >= 4 ? this.partAmp[octOff + 3] : 0;
+            const a3Lo = probeLoPartial(3);
+            const a5Lo = probeLoPartial(5);
+            const pred4Lo =
+              a3Lo > 0 && a5Lo > 0 ? 0.5 * (a3Lo + a5Lo) : Math.max(a3Lo, a5Lo, 0) * 0.92;
+            const r2MidOct = octH2 / Math.max(pred4Lo, refAmp * 0.008);
+            const midOctHasUnshared =
+              octH1 >= Math.max(refAmp * 0.45, o1 * 0.55) &&
+              octH2 >= Math.max(refAmp * 0.35, o1 * 0.45) &&
+              octH4 >= refAmp * 0.12 &&
+              r2MidOct >= 1.15;
+            if (
+              midOctHasUnshared ||
+              verifyOverlappingInterval(
+                loIdx,
+                midOct6,
+                isGuided || isExpectedNote(midOct6),
+                curActiveLen
+              )
+            ) {
+              return false;
+            }
+          }
+        }
+        return true;
       }
       if (m === 3) {
+        // Reject odd-order saturation/comb twelfth aliases (e.g. Solo 300Hz 9ms D2->A3 where tanh x^3 boosts
+        // 3*A3=9*D2 and 5*A3=15*D2 while even multiples 2*A3 & 4*A3 stay flat and spread > 5c).
+        const oddOnlySatTwelfth =
+          !isGuided &&
+          r2 < 2.15 &&
+          r4 < 1.4 &&
+          this.noteHarmSpread[hiIdx] > 5.0 &&
+          upperStrongSurged <= 2;
         if (
+          !oddOnlySatTwelfth &&
           o1 >= refAmp * (isGuided ? 0.14 : 0.22) &&
           ((r1 >= (isGuided ? 1.72 : 2.2) && upperStrongSurged >= (isGuided ? 1 : 2)) ||
             (r1 >= 1.85 && upperStrongSurged >= 3))
+        ) {
+          return true;
+        }
+        // Bass/low-mid twelfths across room comb delays (C2+G3, C#2+G#3, D2+A3, E2+B3, F2+C4):
+        // A real twelfth has razor-tight harmonic alignment (sp <= 4.5c vs solo lo's 3k-shifted sp >= 5..7.5c)
+        // alongside multi-partial 6*lo/9*lo/12*lo surge even when a room comb notches 3*lo (h1 of hi)!
+        const tightTwelfth = this.noteHarmSpread[hiIdx] <= 4.5;
+        if (
+          r1 >= (hiF0 < 230 ? (isGuided ? 0.68 : 0.95) : isGuided ? 1.05 : 1.3) &&
+          r2 >= (isGuided ? 2.1 : 2.35) &&
+          r3 >= (isGuided ? 1.55 : 2.0) &&
+          o1 >= refAmp * 0.12 &&
+          o2 >= refAmp * 0.25 &&
+          o3 >= refAmp * 0.14
+        ) {
+          return true;
+        }
+        if (
+          tightTwelfth &&
+          ((r1 >= 2.5 && o1 >= refAmp * 0.45 && r2 >= 1.45 && o2 >= o1 * 0.25 && (r3 >= 3.0 || r4 >= 2.0)) ||
+            (hiF0 < 290 &&
+              o2 >= refAmp * 0.3 &&
+              ((r2 >= 2.3 && r3 >= 1.45 && o3 >= refAmp * 0.08 && (r4 >= 1.1 || r3 >= 2.5)) ||
+                (r2 >= 1.5 && r3 >= 3.5 && o3 >= refAmp * 0.35 && r4 >= 2.0 && o4 >= refAmp * 0.2) ||
+                (r2 >= 1.5 && r3 >= 6.0 && r4 >= 2.2 && o3 >= refAmp * 0.28) ||
+                (o3 >= refAmp * 0.5 && r3 >= 6.0 && r4 >= 2.2 && o4 >= refAmp * 0.25))))
+        ) {
+          return true;
+        }
+        // Comb-notched o3 bass twelfth (e.g. C#2+G#3 at 220Hz/300Hz where 9*lo hits a room comb notch while
+        // 3*lo, 6*lo, and 15*lo=5*hi surge strongly!):
+        if (
+          hiF0 < 230 &&
+          o1 >= refAmp * 0.28 &&
+          o2 >= refAmp * 0.65 &&
+          r1 >= 1.55 &&
+          r2 >= 2.8 &&
+          r5 >= 6.0 &&
+          o5 >= refAmp * 0.08
         ) {
           return true;
         }
@@ -2325,7 +3106,7 @@ export class PolyphonicPitchEngine {
           o1 >= refAmp * 0.1 &&
           ((r1 >= 2.3 && r2 >= 1.5 && o2 >= o1 * 0.5) ||
             (r2 >= 2.1 && r3 >= 3.5 && o2 >= o1 * 0.3 && o3 >= o1 * 0.2) ||
-            (r1 >= 1.65 && r2 >= 2.2 && r4 >= 2.5 && o2 >= o1 * 0.3) ||
+            (r1 >= (hiF0 < 230 ? 1.15 : 1.65) && r2 >= 2.2 && r4 >= 2.5 && o2 >= o1 * 0.3) ||
             (r3 >= 3.5 && r4 >= 4.0 && o3 >= o1 * 0.22 && o4 >= o1 * 0.16))
         ) {
           return true;
@@ -2334,14 +3115,25 @@ export class PolyphonicPitchEngine {
           !isGuided &&
           o1 >= refAmp * 0.18 &&
           ((r2 >= 2.3 && r3 >= 3.8 && o2 >= o1 * 0.35 && o3 >= o1 * 0.22) ||
-            (r1 >= 1.55 && r2 >= 2.3 && r4 >= 2.6 && o2 >= o1 * 0.32))
+            (r1 >= 1.55 && r2 >= 2.3 && r4 >= 2.6 && o2 >= o1 * 0.32) ||
+            (hiF0 < 230 &&
+              o1 >= refAmp * 0.65 &&
+              o2 >= o1 * 0.6 &&
+              r1 >= 1.55 &&
+              r2 >= 2.3 &&
+              r5 >= 3.5 &&
+              o5 >= o1 * 0.18))
         ) {
           return true;
         }
         return false;
       }
       // m === 4 (double-octave M+24, e.g. D2+D4, E2+E4, C3+C5, A2+E3+A4):
-      // Supports desk-comb-notched fundamental (e.g. 333Hz notch on E4 in E2+E4) when 2*hi..4*hi scream!
+      // A genuine double-octave key hi ALWAYS has a visible 2nd partial (2*hi = 8*lo), whereas a solo
+      // bass string's 8*lo is strike-point-notched to ~0 (blocks D#2 -> D#4 @ 300Hz 6.5ms where o2=0)!
+      if (o2 < Math.max(refAmp * 0.035, o1 * 0.07)) {
+        return false;
+      }
       if (
         r1 >= (isGuided ? 1.65 : 2.15) &&
         o1 >= refAmp * (isGuided ? 0.15 : 0.22) &&
@@ -2357,8 +3149,9 @@ export class PolyphonicPitchEngine {
       ) {
         return true;
       }
-      // Quiet 1:0.35 & mellow double-octaves (D2+D4, E2+E4, C3+C5):
-      // Unguided covers both C3+C5 (r=[2.69,1.79,22.5] vs SOLO C3 [0.16,0.00,3.76]) and Clean 1:0.35 D2+D4/E2+E4!
+      // Quiet 1:0.35 & mellow double-octaves (D2+D4, E2+E4, F2+F4, A2+A4, C3+C5):
+      // Warm piano treble notes (>=F4) often have gentle h3 (0.05..0.10*o1) alongside strong h1 & h2 (4*lo & 8*lo);
+      // solo bass has strike-point-suppressed 8*lo (r2<=0.41, o2<=0.04), so strong r1+r2+o2 cleanly separates them!
       if (
         !isGuided &&
         ((o1 >= refAmp * 0.3 &&
@@ -2367,6 +3160,11 @@ export class PolyphonicPitchEngine {
           r3 >= 4.0 &&
           o2 >= o1 * 0.2 &&
           o3 >= o1 * 0.18) ||
+          (o1 >= refAmp * 0.5 &&
+            r1 >= 2.2 &&
+            r2 >= 1.95 &&
+            o2 >= o1 * 0.2 &&
+            ((o3 >= o1 * 0.05 && r3 >= 1.4) || (r5 >= 3.2 && o5 >= refAmp * 0.045))) ||
           (o1 >= refAmp * 0.35 &&
             r1 >= 1.42 &&
             r2 >= 1.72 &&
@@ -2490,13 +3288,31 @@ export class PolyphonicPitchEngine {
         const m = getOverlapMultiple(candIdx, curIdx);
         if (m < 2 || m > 4) continue;
         if (this.noteHarmSpread[candIdx] > (candIdx < 24 ? 15.0 : 11.5)) continue;
+        // Never let a messy zero-fundamental composite sub-octave (e.g. D3+F3 -> F2 at sp=13.9c, fR=0.02)
+        // steal Step 0 from a crisp real bass note (F3 at sp=4.8c, fR=0.26)!
+        if (
+          this.noteFundRatio[candIdx] < 0.15 &&
+          this.noteHarmSpread[candIdx] > Math.max(10.5, this.noteHarmSpread[curIdx] + 4.5)
+        ) {
+          continue;
+        }
 
         const candExpl = this.dictDotY[s] * this.dictDotY[s];
         const candMatched = matchedPeakEnergy(s);
         const matchesMoreSpectrum =
           candMatched > curMatched * 1.03 && candExpl >= curExplained * 0.36;
         const matchesComparable = candExpl >= curExplained * (m === 2 ? 0.65 : 0.6);
-        if (!matchesMoreSpectrum && !matchesComparable) continue;
+        // When a loud upper chord note (e.g. A4=2*A3=4*A2 in 0.4:1 A2+A4) inflates curIdx's dictDotY,
+        // still allow Step 0 octave root promotion if candIdx owns >=3 strong odd & >=2 coprime-to-6 partials!
+        const strongOddBassRoot =
+          m === 2 &&
+          candIdx < 24 &&
+          this.noteHarmSpread[candIdx] <= 9.0 &&
+          this.noteOddClean[candIdx] >= 3 &&
+          this.noteCoprime6Clean[candIdx] >= 2 &&
+          candExpl >= curExplained * 0.2 &&
+          candMatched >= curMatched * 0.92;
+        if (!matchesMoreSpectrum && !matchesComparable && !strongOddBassRoot) continue;
 
         // Count genuinely strong, aligned unshared partials of candIdx (prevents pink-noise sub-twelfths
         // like F2->C4 or C3->G4 and sub-double-octaves like G2->G4 from stealing Step 0!)
@@ -2515,6 +3331,18 @@ export class PolyphonicPitchEngine {
           ) {
             unshStrong++;
           }
+        }
+        // Never let a composite sub-octave with ZERO h1, h3, h7, and h9 (e.g. C#2+E3 -> E2 where
+        // E3 supplies even partials and C#2 supplies colliding h5/h11!) steal Step 0 from E3!
+        if (
+          m === 2 &&
+          candIdx >= 4 &&
+          this.partAmp[cOff] < cRef * 0.04 &&
+          this.partAmp[cOff + 2] < cRef * 0.04 &&
+          (cMaxH < 7 || this.partAmp[cOff + 6] < cRef * 0.04) &&
+          (cMaxH < 9 || this.partAmp[cOff + 8] < cRef * 0.04)
+        ) {
+          continue;
         }
         if (this.noteHarmSpread[candIdx] > 11.5 && unshStrong < 2) continue;
         const isDom3Bass =
@@ -2624,14 +3452,19 @@ export class PolyphonicPitchEngine {
           }
         }
 
-        // Check if cand is a 7th-harmonic / upper-comb ghost (diff = 34, 35, 31, 36)
+        // Check if cand is a 7th-harmonic / 7/2-harmonic / upper-comb ghost (diff = 34, 22)
         let isUpperNonIntegerGhost = false;
         for (let a = 0; a < activeLen; a++) {
           const actIdx = this.shortlist[this.activeSet[a]];
           const diff = candIdx - actIdx;
           const candC = 1200 * Math.log2(Math.max(1, candF0) / noteF0Table[candIdx]);
+          const actC = 1200 * Math.log2(Math.max(1, this.notePeakFreq[actIdx]) / noteF0Table[actIdx]);
           if (
             (diff === 34 && (candC <= -15 || this.noteCleanHarmonics[candIdx] < 3)) ||
+            (diff === 22 &&
+              candC <= -18 &&
+              candC - actC <= -15 &&
+              this.noteCleanHarmonics[candIdx] <= 3) ||
             (actIdx < 20 && candIdx >= 24 && this.noteFundRatio[candIdx] < 0.12)
           ) {
             isUpperNonIntegerGhost = true;
@@ -2642,10 +3475,20 @@ export class PolyphonicPitchEngine {
 
         let verifiedOverlap = false;
         if (overlapKind === 'upper') {
-          // Prevent cascading unguided overtone chains (e.g. C3 -> C4 -> C5 -> G5):
-          // only probe unguided overlaps against the primary note or when guided by expectedMidis!
-          if (!candGuided && overlapPos > 0) continue;
+          // Prevent cascading unguided overtone chains (e.g. C3->C4->C5, [C4,E4,G4]->C5, G3->D5):
+          // block unguided overlaps from non-primary active notes EXCEPT when `loIdx` is the lowest
+          // active bass root (<G#3) forming an octave (m=2), e.g. C2 in [G2, C2] -> C2+G2+C3!
           const loIdx = this.shortlist[this.activeSet[overlapPos]];
+          let isLowestBassRootOctave = bestOverlapM === 2 && loIdx < 20;
+          if (isLowestBassRootOctave) {
+            for (let a = 0; a < activeLen; a++) {
+              if (a !== overlapPos && this.shortlist[this.activeSet[a]] < loIdx) {
+                isLowestBassRootOctave = false;
+                break;
+              }
+            }
+          }
+          if (!candGuided && overlapPos > 0 && !isLowestBassRootOctave) continue;
           if (!verifyOverlappingInterval(loIdx, candIdx, candGuided, activeLen)) continue;
           verifiedOverlap = true;
         } else if (overlapKind === 'lower') {
@@ -2654,6 +3497,14 @@ export class PolyphonicPitchEngine {
           // and genuine bass support (prevents [C4,E4]->C2, [C4,E4,G4]->F2, weakF0 C3->C2!)
           const evAll = countUnsharedEvidence(s, this.activeSet, activeLen);
           if (evAll.unsharedClean < 2 || evAll.maxUnsharedSnr < 4.8 * snrScale) continue;
+          if (
+            !candGuided &&
+            activeLen >= 2 &&
+            (evAll.maxUnsharedSnr < 6.5 * snrScale ||
+              (this.noteFundRatio[candIdx] < 0.35 && this.noteCoprime6Clean[candIdx] < 2))
+          ) {
+            continue;
+          }
           if (
             this.noteFundRatio[candIdx] < 0.12 &&
             !(candGuided && evAll.unsharedClean >= 2 && this.noteOddClean[candIdx] >= 2) &&
@@ -2692,10 +3543,29 @@ export class PolyphonicPitchEngine {
           const ev = countUnsharedEvidence(s, this.activeSet, activeLen);
           const candCents = 1200 * Math.log2(Math.max(1, candF0) / noteF0Table[candIdx]);
           // Any cleanly in-tune piano key (|candCents|<=18c) passes even alongside gliding speech;
-          // off-pitch speaker IMD lines (-31c) still fail both checks!
+          // off-pitch speaker IMD lines (-31c) and 2-harmonic noise blips (e.g. F5@-29c) fail!
           const tuningOk =
-            candGuided || Math.abs(candCents) <= 18 || Math.abs(candCents - primaryCents) <= 23;
+            candGuided ||
+            Math.abs(candCents) <= 18 ||
+            (Math.abs(candCents - primaryCents) <= 23 &&
+              !(
+                this.noteCleanHarmonics[candIdx] <= 2 &&
+                Math.abs(candCents) > 22 &&
+                Math.abs(candCents - primaryCents) > 18
+              ));
           if (!tuningOk) continue;
+
+          // Collision-resistant spread for bass keys in polyphonic chords (e.g. C3 in D2+C3 or -20c C3+E3
+          // where 1-3 upper partials collide within 35c of the other played note while 5+ aligned partials
+          // sit razor-tight!). Monophonic Step 0 / speech always keeps raw noteHarmSpread untouched.
+          const candChordSpread =
+            candIdx < 24 &&
+            this.noteAlignedClean[candIdx] >= 4 &&
+            this.noteAlignedClean[candIdx] * 2 >= this.noteCleanHarmonics[candIdx] &&
+            this.noteOddClean[candIdx] >= 2 &&
+            this.noteAlignedSpread[candIdx] <= 8.8
+              ? this.noteAlignedSpread[candIdx]
+              : this.noteHarmSpread[candIdx];
 
           const isBass = noteF0Table[candIdx] < 265;
           const hasGuidedQuietMulti =
@@ -2718,10 +3588,98 @@ export class PolyphonicPitchEngine {
             ev.unsharedClean < 1 ||
             ev.maxUnsharedSnr < minUnsharedSnr ||
             this.noteCleanHarmonics[candIdx] < minCleanH ||
-            this.noteHarmSpread[candIdx] > maxCandSpread ||
+            candChordSpread > maxCandSpread ||
             (this.noteFundRatio[candIdx] < 0.18 && this.noteCleanHarmonics[candIdx] < 3 && !isBass)
           ) {
             continue;
+          }
+
+          // Truly-unshared peak verification against ALL active notes (including high-order partials h<=28..30
+          // of active bass notes < C4 that exceed noteMaxH, e.g. 14*F#2==11*A#2, 15*D2==9*B2, 15*C2==6*E3!):
+          // Blocks solo sub-multiple ghosts, 300Hz composite ghosts, and Vol-1 decaying-tail noise-assisted ghosts!
+          if (!candGuided) {
+            let hasActiveBass = false;
+            for (let a = 0; a < activeLen; a++) {
+              if (this.shortlist[this.activeSet[a]] < 24) {
+                hasActiveBass = true;
+                break;
+              }
+            }
+            if (hasActiveBass || activeLen >= 2) {
+              let trulyUnsharedClean = 0;
+              let trulyUnsharedLowClean = 0;
+              let trulyUnsharedMaxSnr = 0;
+              const cOffH = s * MAX_HARMONICS;
+              const cLenH = this.dictLen[s];
+              for (let k = 0; k < cLenH; k++) {
+                const pIdx = this.dictPeakIdx[cOffH + k];
+                const pSnr = this.pkSnr[pIdx];
+                if (pSnr < cleanHarmSnrCut) continue;
+                const pf = this.pkFreq[pIdx];
+                let explainedByActive = false;
+                for (let a = 0; a < activeLen && !explainedByActive; a++) {
+                  const actShort = this.activeSet[a];
+                  const actIdx = this.shortlist[actShort];
+                  const aOffD = actShort * MAX_HARMONICS;
+                  const aLenD = this.dictLen[actShort];
+                  for (let j = 0; j < aLenD; j++) {
+                    if (this.dictPeakIdx[aOffD + j] === pIdx) {
+                      explainedByActive = true;
+                      break;
+                    }
+                  }
+                  if (explainedByActive || actIdx >= 24) continue;
+                  const aF0 = this.notePeakFreq[actIdx];
+                  const aB = this.noteInharmB[actIdx];
+                  const maxCheckH = candIdx - actIdx >= 12 ? 30 : candIdx > actIdx ? 28 : 16;
+                  const estH = Math.round(pf / Math.max(1, aF0));
+                  if (estH >= 1 && estH <= maxCheckH) {
+                    for (let dh = -1; dh <= 1; dh++) {
+                      const hh = estH + dh;
+                      if (hh < 1 || hh > maxCheckH) continue;
+                      const predF = aF0 * hh * (aB > 0 ? Math.sqrt(1 + aB * (hh * hh - 1)) : 1);
+                      if (Math.abs((1731.234 * (pf - predF)) / Math.max(1, predF)) <= 38) {
+                        explainedByActive = true;
+                        break;
+                      }
+                    }
+                  }
+                }
+                if (!explainedByActive) {
+                  trulyUnsharedClean++;
+                  if (pf <= candF0 * 8.5) trulyUnsharedLowClean++;
+                  if (pSnr > trulyUnsharedMaxSnr) trulyUnsharedMaxSnr = pSnr;
+                }
+              }
+
+              const lowFundOrSparse =
+                this.noteFundRatio[candIdx] < 0.08 || this.noteCleanHarmonics[candIdx] <= 2;
+              if (
+                trulyUnsharedClean < 1 ||
+                trulyUnsharedMaxSnr < minUnsharedSnr ||
+                (lowFundOrSparse &&
+                  (trulyUnsharedClean < (this.noteFundRatio[candIdx] < 0.08 ? 2 : 1) ||
+                    trulyUnsharedLowClean < 1))
+              ) {
+                continue;
+              }
+              if (activeLen >= 2) {
+                const centsGap = Math.abs(candCents - primaryCents);
+                if (
+                  trulyUnsharedLowClean < 1 ||
+                  trulyUnsharedMaxSnr < (isBass ? 5.8 : 6.0) * snrScale ||
+                  (this.noteFundRatio[candIdx] < 0.08 &&
+                    (trulyUnsharedClean < 2 || trulyUnsharedMaxSnr < 7.5 * snrScale || centsGap > 16)) ||
+                  (trulyUnsharedClean === 1 &&
+                    (this.noteFundRatio[candIdx] < 0.35 ||
+                      trulyUnsharedMaxSnr < 7.5 * snrScale ||
+                      centsGap > 14)) ||
+                  (centsGap > 14 && (trulyUnsharedClean < 2 || trulyUnsharedMaxSnr < 6.5 * snrScale))
+                ) {
+                  continue;
+                }
+              }
+            }
           }
 
           // Reject single-partial weak fifth ghosts (diff=7) when 0 independent fundamental/harmonics
@@ -2759,13 +3717,26 @@ export class PolyphonicPitchEngine {
 
       if (bestCandS < 0) break;
 
-      // Root-parsimony promotion for secondary independent notes (e.g. speech + weak-f0 C4 where
-      // C5's h1=2*C4 had higher dotY than C4, or bass partner's h2 beating the bass partner!)
-      if (!bestCandVerified) {
+      // Root-parsimony promotion for secondary notes (both independent like C2+G2->C3, A2+E3->A3,
+      // C3+E3->C4 AND lower overlaps like A2+A4->A3, C3+G4->C4!):
+      // Checks unshared odd partials of candIdx strictly outside `activeSet ∪ {bestCandS}`, which is
+      // immune to upper-octave maxH reach asymmetries AND 100% Tartini-proof (e.g. C4+G4 has 0 peaks outside {C4,G4})!
+      const isUpperOfActive =
+        bestCandVerified &&
+        bestCandOverlapPos >= 0 &&
+        getOverlapMultiple(this.shortlist[this.activeSet[bestCandOverlapPos]], this.shortlist[bestCandS]) > 0;
+      if (!isUpperOfActive) {
         const curIdx = this.shortlist[bestCandS];
+        const curSpread = this.noteHarmSpread[curIdx];
         const curEv = countUnsharedEvidence(bestCandS, this.activeSet, activeLen);
+        for (let a = 0; a < activeLen; a++) this.trialSet[a] = this.activeSet[a];
+        this.trialSet[activeLen] = bestCandS;
+
         let promS = -1;
-        let promMatched = matchedPeakEnergy(bestCandS);
+        let promScore = 0;
+        let promVerified = bestCandVerified;
+        let promOverlapPos = bestCandOverlapPos;
+
         for (let s = 0; s < shortLen; s++) {
           if (s === bestCandS) continue;
           let inAct = false;
@@ -2779,30 +3750,81 @@ export class PolyphonicPitchEngine {
           const candIdx = this.shortlist[s];
           const m = getOverlapMultiple(candIdx, curIdx);
           if (m < 2 || m > 3) continue;
-          if (this.noteHarmSpread[candIdx] > 11.0) continue;
-          // Never promote to a note that overlaps an already-active note
-          let overlapsAct = false;
+          const candPromSpread =
+            candIdx < 24 &&
+            this.noteAlignedClean[candIdx] >= 4 &&
+            this.noteAlignedClean[candIdx] * 2 >= this.noteCleanHarmonics[candIdx] &&
+            this.noteOddClean[candIdx] >= 2 &&
+            this.noteAlignedSpread[candIdx] <= 8.8
+              ? this.noteAlignedSpread[candIdx]
+              : this.noteHarmSpread[candIdx];
+          if (candPromSpread > Math.min(11.5, Math.max(9.0, curSpread + 4.5))) continue;
+
+          // Check relationship to already-active notes:
+          // - Never promote if candIdx is an UPPER harmonic of an active note
+          // - If candIdx is a LOWER harmonic of an active note (e.g. A2 under A4 in A2+A4, C3 under G4 in C3+G4),
+          //   only allow m===2 (octave root promotion) and verify candIdx has strong unshared partials!
+          let invalidOverlap = false;
+          let lowerActPos = -1;
           for (let a = 0; a < activeLen; a++) {
             const ai = this.shortlist[this.activeSet[a]];
-            if (getOverlapMultiple(ai, candIdx) > 0 || getOverlapMultiple(candIdx, ai) > 0) {
-              overlapsAct = true;
+            if (getOverlapMultiple(ai, candIdx) > 0) {
+              invalidOverlap = true;
               break;
             }
+            const mLoAct = getOverlapMultiple(candIdx, ai);
+            if (mLoAct > 0) {
+              if (m !== 2) {
+                invalidOverlap = true;
+                break;
+              }
+              if (lowerActPos < 0) lowerActPos = a;
+            }
           }
-          if (overlapsAct) continue;
+          if (invalidOverlap) continue;
+
+          const extraVsCur = countUnsharedEvidence(s, this.trialSet, activeLen + 1);
           const subEv = countUnsharedEvidence(s, this.activeSet, activeLen);
           const subMatched = matchedPeakEnergy(s);
           const hasSubRoot =
             this.noteVerifiedRealBass[candIdx] === 1 ||
             (this.noteFundRatio[candIdx] >= 0.08 && this.noteOddClean[candIdx] >= 2) ||
             (candIdx < 24 && this.noteOddClean[candIdx] >= 2 && this.noteCoprime6Clean[candIdx] >= 2);
-          if (hasSubRoot && subEv.unsharedClean > curEv.unsharedClean && subMatched > promMatched * 1.03) {
-            promMatched = subMatched;
-            promS = s;
+          const ownsTrueOddPartials =
+            ((m === 2 &&
+              extraVsCur.unsharedClean >= 2 &&
+              extraVsCur.maxUnsharedSnr >= 4.5 * snrScale &&
+              (lowerActPos < 0 ||
+                (extraVsCur.unsharedClean >= 3 &&
+                  this.noteOddClean[candIdx] >= 3 &&
+                  this.noteCoprime6Clean[candIdx] >= 2))) ||
+              (m === 3 &&
+                lowerActPos < 0 &&
+                candIdx < 24 &&
+                extraVsCur.unsharedClean >= 2 &&
+                extraVsCur.maxUnsharedSnr >= 4.5 * snrScale &&
+                this.noteNonThirdClean[candIdx] >= 3));
+          const classicProm =
+            lowerActPos < 0 &&
+            subEv.unsharedClean > curEv.unsharedClean &&
+            subMatched > matchedPeakEnergy(bestCandS) * 1.03;
+
+          if (hasSubRoot && (ownsTrueOddPartials || classicProm)) {
+            const sc = extraVsCur.unsharedClean * 100 + subMatched;
+            if (sc > promScore) {
+              promScore = sc;
+              promS = s;
+              if (lowerActPos >= 0) {
+                promVerified = true;
+                promOverlapPos = lowerActPos;
+              }
+            }
           }
         }
         if (promS >= 0) {
           bestCandS = promS;
+          bestCandVerified = promVerified;
+          bestCandOverlapPos = promOverlapPos;
         }
       }
 
@@ -2831,6 +3853,17 @@ export class PolyphonicPitchEngine {
       const ampConf = Math.min(1, score / Math.max(rmsWin * 0.35, 1e-7));
       const confidence = Math.max(0.45, Math.min(1, Math.max(snrConf, ampConf)));
 
+      const outSpread =
+        activeLen >= 2 &&
+        idx < 24 &&
+        this.noteAlignedClean[idx] >= 4 &&
+        this.noteAlignedClean[idx] * 2 >= this.noteCleanHarmonics[idx] &&
+        this.noteOddClean[idx] >= 2 &&
+        this.noteAlignedSpread[idx] <= 8.8 &&
+        (idx >= 6 || this.noteFundRatio[idx] >= 0.08 || this.noteHarmSpread[idx] <= 12.5)
+          ? this.noteAlignedSpread[idx]
+          : this.noteHarmSpread[idx];
+
       extracted.push({
         midi,
         frequency: estFreq,
@@ -2838,7 +3871,7 @@ export class PolyphonicPitchEngine {
         score,
         confidence,
         energy: this.noteEnergies[idx],
-        harmonicSpreadCents: this.noteHarmSpread[idx],
+        harmonicSpreadCents: outSpread,
         peakSnr,
         fundRatio: this.noteFundRatio[idx],
         cleanHarmonics: this.noteCleanHarmonics[idx],
@@ -2920,6 +3953,10 @@ export class PolyphonicPianoTracker {
   private freshAttackUntil = new Float64Array(NUM_NOTES);
   private overtoneShadowUntil = new Float64Array(NUM_NOTES);
   private shadowPeakE = new Float32Array(NUM_NOTES);
+  private preParentSeenTime = new Float64Array(NUM_NOTES);
+  private earlyVerifiedPairTime = new Float64Array(NUM_NOTES);
+  private recentReattackFluxUntil = new Float64Array(NUM_NOTES);
+  private lastHoldDurationMs = new Float32Array(NUM_NOTES);
   private recentPeakEnergy = new Float32Array(NUM_NOTES);
   private lastReleaseTime = new Float64Array(NUM_NOTES);
   private lastReleasePeak = new Float32Array(NUM_NOTES);
@@ -2990,6 +4027,10 @@ export class PolyphonicPianoTracker {
     this.freshAttackUntil.fill(-10000);
     this.overtoneShadowUntil.fill(-10000);
     this.shadowPeakE.fill(0);
+    this.preParentSeenTime.fill(-10000);
+    this.earlyVerifiedPairTime.fill(-10000);
+    this.recentReattackFluxUntil.fill(-10000);
+    this.lastHoldDurationMs.fill(0);
     this.recentPeakEnergy.fill(0);
     this.lastReleaseTime.fill(-10000);
     this.lastReleasePeak.fill(0);
@@ -3038,7 +4079,6 @@ export class PolyphonicPianoTracker {
     const refractoryMs = options.repeatRefractoryMs ?? 165;
     const transpose = options.transposeSemitones ?? 0;
     const rejectVoice = options.rejectVoice !== false;
-    const expected = options.expectedMidis;
 
     const rawDt = this.lastUpdateMs > -5000 ? nowMs - this.lastUpdateMs : 16.67;
     const dtMs = rawDt > 0 ? Math.max(4, Math.min(60, rawDt)) : 16.67;
@@ -3368,7 +4408,9 @@ export class PolyphonicPianoTracker {
       const lowerFifthIdx = idx - 19;
       const lowerTwoOctIdx = idx - 24;
       const lower17thIdx = idx - 28;
+      const lower31stIdx = idx - 31;
       const lower7thHarmIdx = idx - 34;
+      const lowerTripleOctIdx = idx - 36;
       const lowerP5Idx = idx - 7;
       const lowerOctDet = lowerOctIdx >= 0 ? detectedByMidi.get(midi - 12) : undefined;
       const lowerFifthDet = lowerFifthIdx >= 0 ? detectedByMidi.get(midi - 19) : undefined;
@@ -3400,21 +4442,78 @@ export class PolyphonicPianoTracker {
       const lower17thFresh =
         lower17thIdx >= 0 &&
         (this.isHeld[lower17thIdx] === 0 || nowMs - this.lastTriggerTime[lower17thIdx] < 165);
+      const lower31stFresh =
+        lower31stIdx >= 0 &&
+        (this.isHeld[lower31stIdx] === 0 || nowMs - this.lastTriggerTime[lower31stIdx] < 165);
+      const lowerTripleOctFresh =
+        lowerTripleOctIdx >= 0 &&
+        (this.isHeld[lowerTripleOctIdx] === 0 || nowMs - this.lastTriggerTime[lowerTripleOctIdx] < 165);
 
       const lowerParentHeldLong =
         (lowerOctIdx >= 0 && this.isHeld[lowerOctIdx] === 1 && !lowerOctFresh) ||
         (lowerFifthIdx >= 0 && this.isHeld[lowerFifthIdx] === 1 && !lowerFifthFresh) ||
         (lowerTwoOctIdx >= 0 && this.isHeld[lowerTwoOctIdx] === 1 && !lowerTwoOctFresh) ||
-        (lower17thIdx >= 0 && this.isHeld[lower17thIdx] === 1 && !lower17thFresh);
+        (lower17thIdx >= 0 && this.isHeld[lower17thIdx] === 1 && !lower17thFresh) ||
+        (lower31stIdx >= 0 && this.isHeld[lower31stIdx] === 1 && !lower31stFresh) ||
+        (lowerTripleOctIdx >= 0 && this.isHeld[lowerTripleOctIdx] === 1 && !lowerTripleOctFresh);
+
+      const anyFreshLowerParent =
+        (lowerOctIdx >= 0 && this.isHeld[lowerOctIdx] === 1 && lowerOctFresh) ||
+        (lowerFifthIdx >= 0 && this.isHeld[lowerFifthIdx] === 1 && lowerFifthFresh) ||
+        (lowerTwoOctIdx >= 0 && this.isHeld[lowerTwoOctIdx] === 1 && lowerTwoOctFresh) ||
+        (lower17thIdx >= 0 && this.isHeld[lower17thIdx] === 1 && lower17thFresh) ||
+        (lower31stIdx >= 0 && this.isHeld[lower31stIdx] === 1 && lower31stFresh) ||
+        (lowerTripleOctIdx >= 0 && this.isHeld[lowerTripleOctIdx] === 1 && lowerTripleOctFresh);
+
+      const parentRecentlyReleased =
+        (lowerOctIdx >= 0 &&
+          this.isHeld[lowerOctIdx] === 0 &&
+          nowMs - this.lastReleaseTime[lowerOctIdx] < 1650) ||
+        (lowerFifthIdx >= 0 &&
+          this.isHeld[lowerFifthIdx] === 0 &&
+          nowMs - this.lastReleaseTime[lowerFifthIdx] < 1650) ||
+        (lowerTwoOctIdx >= 0 &&
+          this.isHeld[lowerTwoOctIdx] === 0 &&
+          nowMs - this.lastReleaseTime[lowerTwoOctIdx] < 1650) ||
+        (lower17thIdx >= 0 &&
+          this.isHeld[lower17thIdx] === 0 &&
+          nowMs - this.lastReleaseTime[lower17thIdx] < 1650) ||
+        (lower31stIdx >= 0 &&
+          this.isHeld[lower31stIdx] === 0 &&
+          nowMs - this.lastReleaseTime[lower31stIdx] < 1650) ||
+        (lowerTripleOctIdx >= 0 &&
+          this.isHeld[lowerTripleOctIdx] === 0 &&
+          nowMs - this.lastReleaseTime[lowerTripleOctIdx] < 1650);
 
       // Joint-NNLS verified overlapping pair:
-      // - If this note is a LOWER bass partner or lower parent triggered <165ms ago, unlock immediately
-      //   (covers simultaneous & 0..120ms staggered chords cleanly).
-      // - Once a lower harmonic parent has been held >=165ms, require an actual energy/flux rise so
-      //   late decaying harmonics NEVER pop mid-sustain!
+      // - If this note is a LOWER bass partner, lower parent triggered <165ms ago, OR this upper note
+      //   was ALREADY cleanly seen right before the lower parent arrived (reverse-stagger RH-before-LH!),
+      //   unlock immediately without requiring a new rising attack edge.
+      // - Once a lower harmonic parent has been held >=165ms OR was recently released (without pre-parent
+      //   presence or a fresh parent), require an actual energy/flux rise so late decaying harmonics
+      //   (e.g. D2+D4 -> D5@1300ms) NEVER pop mid-sustain or post-release!
+      const wasSeenBeforeLowerParent =
+        this.isHeld[idx] === 0 && nowMs - this.preParentSeenTime[idx] <= 260;
+      const shadowedAfterRelease = parentRecentlyReleased && !anyFreshLowerParent;
+      if (
+        this.isHeld[idx] === 0 &&
+        det?.verifiedPair &&
+        this.candidateFrames[idx] >= 2 &&
+        !lowerParentHeldLong &&
+        !shadowedAfterRelease
+      ) {
+        this.earlyVerifiedPairTime[idx] = nowMs;
+      }
+      const hadEarlyVerifiedPair =
+        this.isHeld[idx] === 0 &&
+        !shadowedAfterRelease &&
+        nowMs - this.earlyVerifiedPairTime[idx] <= 280;
       const verifiedAttack = Boolean(
         det?.verifiedPair &&
-          ((!lowerParentHeldLong && this.isHeld[idx] === 0) ||
+          ((((!lowerParentHeldLong && !shadowedAfterRelease) ||
+            wasSeenBeforeLowerParent ||
+            hadEarlyVerifiedPair) &&
+            this.isHeld[idx] === 0) ||
             fastRise >= 1.35 ||
             rise100 >= 1.24 ||
             (fluxE > bgRef * 1.5 && (fastRise >= 1.12 || rise100 >= 1.12)))
@@ -3454,10 +4553,58 @@ export class PolyphonicPianoTracker {
           (this.isHeld[lowerTwoOctIdx] === 1 || nowMs - this.lastActiveTime[lowerTwoOctIdx] < 320)) ||
         (lower17thIdx >= 0 &&
           (this.isHeld[lower17thIdx] === 1 || nowMs - this.lastActiveTime[lower17thIdx] < 320)) ||
+        (lower31stIdx >= 0 &&
+          (this.isHeld[lower31stIdx] === 1 || nowMs - this.lastActiveTime[lower31stIdx] < 320)) ||
         (lower7thHarmIdx >= 0 &&
-          (this.isHeld[lower7thHarmIdx] === 1 || nowMs - this.lastActiveTime[lower7thHarmIdx] < 320));
+          (this.isHeld[lower7thHarmIdx] === 1 || nowMs - this.lastActiveTime[lower7thHarmIdx] < 320)) ||
+        (lowerTripleOctIdx >= 0 &&
+          (this.isHeld[lowerTripleOctIdx] === 1 || nowMs - this.lastActiveTime[lowerTripleOctIdx] < 320));
 
       if (this.isHeld[idx] === 0) {
+        if (
+          isPresent &&
+          !anyHarmonicParentHeldOrRecent &&
+          this.candidateFrames[idx] >= 2 &&
+          (det.peakSnr ?? 0) >= 10
+        ) {
+          this.preParentSeenTime[idx] = nowMs;
+        }
+        // If a brief transient attack ghost (held < 95ms, e.g. 1-frame E2 in C#2+E3) vanished and left
+        // an overtoneShadow on a strong, clean primary note (E3: snr>=35, fR>=0.72, ch>=7), clear the shadow!
+        if (
+          isPresent &&
+          nowMs <= this.overtoneShadowUntil[idx] &&
+          this.candidateFrames[idx] >= 3 &&
+          det.score >= primaryScore * 0.85 &&
+          (det.fundRatio ?? 0) >= 0.72 &&
+          (det.cleanHarmonics ?? 0) >= 7 &&
+          (det.peakSnr ?? 0) >= 35
+        ) {
+          let anyRealParentActiveOrHeldLong = false;
+          for (const pIdx of [
+            lowerOctIdx,
+            lowerFifthIdx,
+            lowerTwoOctIdx,
+            lower17thIdx,
+            lower31stIdx,
+            lower7thHarmIdx,
+            lowerTripleOctIdx
+          ]) {
+            if (pIdx < 0) continue;
+            if (
+              this.isHeld[pIdx] === 1 ||
+              this.absentMs[pIdx] < 50 ||
+              this.lastHoldDurationMs[pIdx] >= 95
+            ) {
+              anyRealParentActiveOrHeldLong = true;
+              break;
+            }
+          }
+          if (!anyRealParentActiveOrHeldLong) {
+            this.overtoneShadowUntil[idx] = -10000;
+            this.shadowPeakE[idx] = 0;
+          }
+        }
         if (anyHarmonicParentHeldOrRecent && smE > smBg * 0.65 && !verifiedAttack) {
           this.overtoneShadowUntil[idx] = Math.max(this.overtoneShadowUntil[idx], nowMs + 1650);
           if (nowMs > this.freshAttackUntil[idx] && smE > this.shadowPeakE[idx]) {
@@ -3621,19 +4768,76 @@ export class PolyphonicPianoTracker {
             (smE + bgRef) / (minA + bgRef) >= 1.38 &&
             smE - locMin55 >= bgRef * 1.05;
 
+          // Close bass intervals (semitones ±1, major-7th/minor-9th ±11/±13 below C4, whole-tones ±2
+          // below G#2, +23/+25 below C3 where 4*bass beats against upper h1, and -16 on E3..B3 where
+          // 5*bass beats against 2*hi) beat inside the 2048-pt fast branch. Require a real scale-invariant
+          // hammer-impact flux burst (fluxE relative to smE and bgRef) so intentional legato & staccato
+          // repeats work across Vol-6, Vol-1, and noisy rooms while single-hold beating stays at 0 doubles!
+          let hasBeatingBassNeighbor = false;
+          if (midi < 60) {
+            const beatOffsets =
+              midi < 44
+                ? [-13, -11, -2, -1, 1, 2, 11, 13, 23, 25]
+                : midi < 48
+                  ? [-13, -11, -1, 1, 11, 13, 23, 25]
+                  : midi < 52
+                    ? [-13, -11, -1, 1, 11, 13]
+                    : [-16, -13, -11, -1, 1, 11, 13];
+            for (const bOff of beatOffsets) {
+              const bIdx = idx + bOff;
+              if (bIdx >= 0 && bIdx < NUM_NOTES && this.isHeld[bIdx] === 1) {
+                hasBeatingBassNeighbor = true;
+                break;
+              }
+            }
+          }
+          const beatingFluxBurst =
+            fluxE > Math.max(bgRef * 4.2, smE * 0.92) ||
+            (fluxE > Math.max(bgRef * 4.2, smE * 0.78) && fastFund >= 2.0) ||
+            (fluxE > Math.max(bgRef * 4.2, smE * 0.7) && fastFund >= 3.2);
+          if (hasBeatingBassNeighbor && beatingFluxBurst) {
+            this.recentReattackFluxUntil[idx] = Math.max(
+              this.recentReattackFluxUntil[idx],
+              nowMs + 200
+            );
+          }
+          const beatingMinARatio = smE >= this.peakSinceTrigger[idx] * 0.92 ? 1.36 : 1.44;
+          const beatingFluxHit =
+            hasBeatingBassNeighbor &&
+            nowMs <= this.recentReattackFluxUntil[idx] &&
+            smE >= this.peakSinceTrigger[idx] * 0.62 &&
+            (smE + bgRef) / (minA + bgRef) >= beatingMinARatio &&
+            (fastRise >= 1.34 ||
+              rise100 >= 1.46 ||
+              (smE >= this.peakSinceTrigger[idx] * 0.84 && (fastRise >= 1.22 || rise100 >= 1.28)));
+          const beatingReattackOk =
+            !hasBeatingBassNeighbor ||
+            beatingFluxHit ||
+            (fastRise >= 1.95 && (smE + bgRef) / (minA + bgRef) >= 1.95);
+          const beatingUpperOk =
+            !hasAudibleUpper ||
+            fastUpper >= (smE >= this.peakSinceTrigger[idx] * 0.84 ? 1.18 : 1.26);
+          const beatingFluxLegatoRise =
+            beatingFluxHit &&
+            (!deadFundNow || midi < 52) &&
+            beatingUpperOk &&
+            smE - minA >= bgRef * 0.9;
+
           const surgeActive =
             !lowerOctJustSurged &&
             !inBgBurstRecovery &&
             fundSurgeOk &&
+            beatingReattackOk &&
             smE > 0 &&
-            (detachedReturn || totalLegatoRise || phaseCompLegatoRise);
+            (detachedReturn || totalLegatoRise || phaseCompLegatoRise || beatingFluxLegatoRise);
 
           if (surgeActive) {
             this.reattackConfirmMs[idx] += dtMs;
             if (this.fastRise35[idx] > this.peakFast35InSurge[idx]) {
               this.peakFast35InSurge[idx] = this.fastRise35[idx];
             }
-            const sharp35Ok = detachedReturn || this.peakFast35InSurge[idx] >= 1.32;
+            const sharp35Ok =
+              detachedReturn || beatingFluxLegatoRise || this.peakFast35InSurge[idx] >= 1.32;
             if (this.reattackConfirmMs[idx] >= 24 && sharp35Ok) {
               const latchMs = detachedReturn ? 155 : 130;
               this.pendingReattackUntil[idx] = Math.max(
@@ -3681,7 +4885,20 @@ export class PolyphonicPianoTracker {
         const peakSnr = det.peakSnr ?? 20;
         const inSpeechBand = midi >= 42 && midi <= 79;
 
-        const maxD1 = midi < 42 ? 13.0 : midi < 45 ? 4.5 : inSpeechBand ? 1.55 : 4.0;
+        const subBassSingleHarmBlip =
+          midi < 42 &&
+          (det.cleanHarmonics ?? 0) <= 1 &&
+          peakSnr < 8.5 &&
+          frame.rms < minRms * 3.0;
+        const maxD1 = subBassSingleHarmBlip
+          ? 6.0
+          : midi < 42
+            ? 13.0
+            : midi < 45
+              ? 4.5
+              : inSpeechBand
+                ? 1.55
+                : 4.0;
         const maxD2 = midi < 42 ? 16.0 : midi < 45 ? 6.0 : inSpeechBand ? 1.85 : 5.0;
         const maxD3 = midi < 42 ? 18.0 : midi < 45 ? 7.5 : inSpeechBand ? 2.35 : 6.0;
         const maxD4 = midi < 42 ? 20.0 : midi < 45 ? 8.5 : inSpeechBand ? 2.9 : 6.5;
@@ -3723,9 +4940,15 @@ export class PolyphonicPianoTracker {
             this.maxRunD1[idx] = 0;
 
             // Skip arming speechCooldown ONLY during initial percussive piano hammer-attack transient
-            // (35ms vocal ramps rise ~1.15-1.25x/frame; 6ms piano hammers surge >1.38x/frame!)
+            // (on 8192-sample windows the attack ramp spans ~4-5 frames with >1.24x energy rise while
+            // pitch settles gently <=4.5c/frame; vocal ramps rise gently or glide wide during steady/decay!)
             const inNoteAttack =
-              this.candidateFrames[idx] <= 3 && prevSmE > 0 && smE > prevSmE * 1.38;
+              (this.candidateFrames[idx] <= 3 && prevSmE > 0 && smE > prevSmE * 1.38) ||
+              (this.candidateFrames[idx] <= 5 &&
+                prevSmE > 0 &&
+                smE > prevSmE * 1.24 &&
+                d1Now <= 4.5 &&
+                Math.abs(det.cents) <= 28);
             const isCleanGlide =
               rejectVoice &&
               !inNoteAttack &&
@@ -3775,32 +4998,71 @@ export class PolyphonicPianoTracker {
             anyHeldPiano &&
             d1Now <= 1.6 &&
             det.harmonicSpreadCents <= (det.verifiedPair ? 8.5 : 6.5) &&
+            (Math.abs(det.cents) <= 28 || (det.fundRatio ?? 0) >= 0.12) &&
+            ((det.cleanHarmonics ?? 0) >= 3 || (det.fundRatio ?? 0) >= 0.25) &&
             (!isMonophonicOrOctave || Boolean(det.verifiedPair));
           const isSecondaryHigh = midi >= 80 && primaryScore > 0 && det.score < primaryScore * 0.7;
+          const isWeakSubBassTailBlip =
+            midi < 42 &&
+            frame.rms < minRms * 3.5 &&
+            (subBassSingleHarmBlip ||
+              (peakSnr < 7.5 && (det.fundRatio ?? 0) < 0.05 && det.harmonicSpreadCents > 8.5));
+          const isTransientSubBass =
+            midi < 42 &&
+            (det.harmonicSpreadCents > 8.5 ||
+              (det.cleanHarmonics ?? 0) <= 2 ||
+              Math.abs(det.cents) > 15 ||
+              (frame.rms < minRms * 3.5 && (det.fundRatio ?? 0) < 0.25));
           const highNoteNoiseGuard = !inSpeechBand
-            ? isSecondaryHigh
+            ? isSecondaryHigh || isWeakSubBassTailBlip
               ? 2
-              : midi >= 80 && peakSnr < 7.5
-                ? 2
-                : peakSnr < 9.0
-                  ? 1
-                  : 0
+              : isTransientSubBass
+                ? 1
+                : midi >= 80 && peakSnr < 7.5
+                  ? 2
+                  : peakSnr < 9.0
+                    ? 1
+                    : 0
             : 0;
+
+          const razorFast3 =
+            this.candidateFrames[idx] === 3 &&
+            this.stablePitchFrames[idx] >= Math.max(3, requiredFrames) &&
+            peakSnr >= 5.5 &&
+            ((det.cleanHarmonics ?? 0) >= 3 || peakSnr >= 7.5) &&
+            this.maxRunD1[idx] <= (midi < 45 ? 2.5 : 0.72) &&
+            d2Now <= (midi < 45 ? 3.2 : 0.85);
+          // Multi-harmonic razor-steady piano attack (<0.72c/frame over 3-4 frames) should never be
+          // delayed to 5 frames just because a single room-reflected dominant peak drifted during attack!
+          const crystalPianoAttack =
+            !noteGlided &&
+            (det.cleanHarmonics ?? 0) >= 5 &&
+            det.harmonicSpreadCents <= 9.5 &&
+            (razorFast3 ||
+              (this.stablePitchFrames[idx] >= 4 && this.maxRunD1[idx] <= 0.75 && d2Now <= 0.9));
 
           let strictLocked = false;
           if (!inSpeechBand || fastChordPartner) {
             strictLocked =
               this.stablePitchFrames[idx] >= Math.max(2, requiredFrames) + highNoteNoiseGuard;
-          } else if ((voiceActive || noteGlided) && this.isHeld[idx] === 0 && (!det.verifiedPair || isMonophonicOrOctave)) {
+          } else if (
+            (voiceActive || noteGlided) &&
+            this.isHeld[idx] === 0 &&
+            !crystalPianoAttack &&
+            (!det.verifiedPair || isMonophonicOrOctave)
+          ) {
             strictLocked = this.stablePitchFrames[idx] >= 5;
           } else if (this.isHeld[idx] === 1 && nowMs <= this.pendingReattackUntil[idx]) {
-            strictLocked = this.stablePitchFrames[idx] >= 2;
+            const heldBeatingBass =
+              midi < 60 &&
+              this.anchorFrames[idx] >= 2 &&
+              det.harmonicSpreadCents <= 11.5 &&
+              ((idx - 1 >= 0 && this.isHeld[idx - 1] === 1) ||
+                (idx + 1 < NUM_NOTES && this.isHeld[idx + 1] === 1) ||
+                (idx - 11 >= 0 && this.isHeld[idx - 11] === 1) ||
+                (idx + 11 < NUM_NOTES && this.isHeld[idx + 11] === 1));
+            strictLocked = this.stablePitchFrames[idx] >= 2 || heldBeatingBass;
           } else {
-            const razorFast3 =
-              this.candidateFrames[idx] === 3 &&
-              this.stablePitchFrames[idx] >= Math.max(3, requiredFrames) &&
-              this.maxRunD1[idx] <= (midi < 45 ? 2.5 : 0.72) &&
-              d2Now <= (midi < 45 ? 3.2 : 0.85);
             strictLocked = razorFast3 || this.stablePitchFrames[idx] >= 4;
           }
 
@@ -3928,19 +5190,27 @@ export class PolyphonicPianoTracker {
 
           const maxSpread = peakSnr < 8 ? 16 : 14;
           const isAcceleratingEntry = prevSmE > 0 && smE > prevSmE * 1.2;
+          const verifiedPairBeatingPartner =
+            Boolean(det.verifiedPair) &&
+            !(idx + 12 < NUM_NOTES && this.isHeld[idx + 12] === 1 && !det.verifiedRealBass) &&
+            anyHeldPiano &&
+            peakSnr >= 14 &&
+            det.harmonicSpreadCents <= 8.5 &&
+            (det.cleanHarmonics ?? 0) >= 3;
           const chordLocked =
             (!voiceActive || Boolean(det.verifiedPair)) &&
-            !noteGlided &&
+            (!noteGlided || verifiedPairBeatingPartner) &&
             !isAcceleratingEntry &&
-            clearPolyChord &&
+            (clearPolyChord || verifiedPairBeatingPartner) &&
             isCleanChordMember(det) &&
             this.anchorFrames[idx] >= Math.max(3, requiredFrames) &&
             f2 > 0 &&
-            d1Now <= 9.5 &&
+            d1Now <= (verifiedPairBeatingPartner ? 7.0 : 9.5) &&
             Math.abs(1200 * Math.log2(fNow / f2)) <= 6.5;
 
-          // Defer early attack-ramp overtones (e.g. C3+G3->C4@304ms) while a true lower bass fundamental
-          // is actively rising into the 8192-sample window center!
+          // Defer early attack-ramp overtones (e.g. C3+G3->C4, C2+Eb2->C3, C3+F3->C4, A2+E3->A3)
+          // while a true lower bass note is actively rising into the 8192-sample window center
+          // (supports BOTH audible fundamentals AND HPF-rolled-off bass via total energy fastRiseE)!
           const risingLowerBass =
             this.isHeld[idx] === 0 &&
             !det.verifiedPair &&
@@ -3948,8 +5218,13 @@ export class PolyphonicPianoTracker {
             prevSmE > 0 &&
             smE > prevSmE * 1.15 &&
             ((lowerOctIdx >= 0 &&
-              this.smoothFundE[lowerOctIdx] > this.bgRefArr[lowerOctIdx] * 1.2 &&
-              this.fastRiseFund[lowerOctIdx] >= 1.55) ||
+              ((this.smoothFundE[lowerOctIdx] > this.bgRefArr[lowerOctIdx] * 1.2 &&
+                this.fastRiseFund[lowerOctIdx] >= 1.55) ||
+                (anyHeldPiano &&
+                  midi <= 64 &&
+                  this.isHeld[lowerOctIdx] === 0 &&
+                  this.smoothE[lowerOctIdx] > this.bgRefArr[lowerOctIdx] * 1.5 &&
+                  this.fastRiseE[lowerOctIdx] >= 1.42))) ||
               (lowerFifthIdx >= 0 &&
                 this.smoothFundE[lowerFifthIdx] > this.bgRefArr[lowerFifthIdx] * 1.2 &&
                 this.fastRiseFund[lowerFifthIdx] >= 1.55));
@@ -3968,7 +5243,9 @@ export class PolyphonicPianoTracker {
           (lowerFifthIdx >= 0 && nowMs - this.lastActiveTime[lowerFifthIdx] < 320) ||
           (lowerTwoOctIdx >= 0 && nowMs - this.lastActiveTime[lowerTwoOctIdx] < 320) ||
           (lower17thIdx >= 0 && nowMs - this.lastActiveTime[lower17thIdx] < 320) ||
-          (lower7thHarmIdx >= 0 && nowMs - this.lastActiveTime[lower7thHarmIdx] < 320);
+          (lower31stIdx >= 0 && nowMs - this.lastActiveTime[lower31stIdx] < 320) ||
+          (lower7thHarmIdx >= 0 && nowMs - this.lastActiveTime[lower7thHarmIdx] < 320) ||
+          (lowerTripleOctIdx >= 0 && nowMs - this.lastActiveTime[lowerTripleOctIdx] < 320);
         const inOvertoneShadow = nowMs <= this.overtoneShadowUntil[idx];
         const isWeakFifthGhost =
           lowerP5Idx >= 0 &&
@@ -4092,12 +5369,14 @@ export class PolyphonicPianoTracker {
               this.pendingPeakE[idx] = 0;
               this.freshAttackUntil[idx] = -10000;
               this.overtoneShadowUntil[idx] = -10000;
+              this.earlyVerifiedPairTime[idx] = -10000;
+              this.recentReattackFluxUntil[idx] = -10000;
               this.shadowPeakE[idx] = 0;
               this.lastReleasePeak[idx] = 0;
               this.lastReleaseEnergy[idx] = 0;
               this.lastReleaseWasBurst[idx] = 0;
               // Clear premature freshAttack on upper overtones EXCEPT already-verified simultaneous partners!
-              for (const upOff of [12, 19, 24, 28, 34]) {
+              for (const upOff of [12, 19, 24, 28, 31, 34, 36]) {
                 const uIdx = idx + upOff;
                 if (uIdx < NUM_NOTES && this.isHeld[uIdx] === 0) {
                   const uDet = detectedByMidi.get(midi + upOff);
@@ -4142,12 +5421,17 @@ export class PolyphonicPianoTracker {
           smE < Math.max(this.peakSinceTrigger[idx] * 0.14, smBg * 1.2);
         if (this.absentMs[idx] >= 150 || cleanKeyUp) {
           if (this.isHeld[idx] === 1) {
+            this.lastHoldDurationMs[idx] = Math.max(
+              0,
+              nowMs - this.absentMs[idx] - this.lastTriggerTime[idx]
+            );
             this.lastReleaseTime[idx] = nowMs;
             this.lastReleasePeak[idx] = this.peakSinceTrigger[idx];
             this.lastReleaseEnergy[idx] = Math.max(this.preDropoutE[idx], smE);
             this.lastReleaseWasBurst[idx] = nowMs <= this.bgBurstUntil[idx] ? 1 : 0;
           }
           this.isHeld[idx] = 0;
+          this.recentReattackFluxUntil[idx] = -10000;
           this.peakSinceTrigger[idx] = 0;
           this.peakFundSinceTrigger[idx] = 0;
           this.minAfterPeak[idx] = 0;

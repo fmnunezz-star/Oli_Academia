@@ -27,6 +27,7 @@ import {
   getVisibleSustainedMidis,
   groupLessonTriggers,
   groupTriggerEvents,
+  isHarmonicAliasOfMidi,
   isWithinRhythmHitWindow,
   matchChordNotes,
   pickCoachingTargetMidi,
@@ -955,5 +956,11 @@ describe('lessonNoteLogic: Demo playback speed, audio-clock anchor & O(log N) cu
     expect(getEffectiveBpmAtBeat(expressiveSteps, 14, 175)).toBe(60);
     expect(getEffectiveBpmAtBeat(expressiveSteps, 17, 175)).toBe(60);
     expect(computeLessonDurationSec(expressiveSteps, 175)).toBeCloseTo(11.0, 6);
+  });
+
+  it('recognizes bass 6th-harmonic (+31) and triple-octave (+36) overtones as harmonic aliases', () => {
+    expect(isHarmonicAliasOfMidi(38 + 31, 38)).toBe(true); // D2 -> A4 (6th harmonic)
+    expect(isHarmonicAliasOfMidi(36 + 36, 36)).toBe(true); // C2 -> C5 (8th harmonic / triple-octave)
+    expect(isHarmonicAliasOfMidi(38 + 7, 38)).toBe(false); // D2 -> A2 (fifth is a distinct bass key)
   });
 });
