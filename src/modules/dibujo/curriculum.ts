@@ -36,9 +36,11 @@ import {
   ROBLOX_SCENE_LESSONS
 } from './lessons/robloxLine';
 import { P1_UPCOMING_VARIANTS } from './variants/p1Variants';
+import { P2_UPCOMING_VARIANTS } from './variants/p2Variants';
+import { P3_UPCOMING_VARIANTS } from './variants/p3Variants';
 import { R1_UPCOMING_VARIANTS } from './variants/r1Variants';
 import { R2_UPCOMING_VARIANTS } from './variants/r2Variants';
-import { R3_UPCOMING_VARIANTS } from './variants/r3Variants';
+import { R3_EXTRA_UPCOMING_VARIANTS } from './variants/r3ExtraVariants';
 import { R4_UPCOMING_VARIANTS } from './variants/r4Variants';
 import { R5_UPCOMING_VARIANTS } from './variants/r5Variants';
 import { R6_UPCOMING_VARIANTS } from './variants/r6Variants';
@@ -298,7 +300,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-rose-400/45',
     badgeTitle: 'Modista Real',
     badgeEmoji: '👗',
-    lessons: []
+    lessons: [],
+    upcomingVariants: P2_UPCOMING_VARIANTS
   },
   {
     id: 'nivel-princesas-coronas',
@@ -313,7 +316,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-amber-400/45',
     badgeTitle: 'Orfebre del Reino',
     badgeEmoji: '💎',
-    lessons: []
+    lessons: [],
+    upcomingVariants: P3_UPCOMING_VARIANTS
   },
   {
     id: 'nivel-princesas-peinados',
@@ -629,7 +633,7 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     badgeEmoji: '🗿',
     coverImage: './images/dibujo/realismo/loomis-tres-cuartos-paso-30.webp',
     lessons: REALISMO_CABEZA_LESSONS,
-    upcomingVariants: R3_UPCOMING_VARIANTS
+    upcomingVariants: R3_EXTRA_UPCOMING_VARIANTS
   },
   {
     id: 'nivel-realismo-cabello',

@@ -536,7 +536,8 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
     }
   });
 
-  it('leaves zero Próximamente placeholders on A1..A10, B1..B10, P1, and R1..R3, and keeps P2..P10 empty', () => {
+  it('leaves zero Próximamente placeholders on A1..A10, B1..B10, P1, and validates P2 (10), P3 (8), and P4..P10 empty', () => {
+    const publicDir = path.resolve(process.cwd(), 'public');
     const animeLevels = getLevelsForStyleLine('anime');
     expect(animeLevels.map((l) => l.code)).toEqual([
       'A1',
@@ -576,7 +577,39 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
     expect(princessLevel?.upcomingVariants ?? []).toHaveLength(0);
 
     const princessLevels = getLevelsForStyleLine('princesas');
-    for (const code of ['P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10']) {
+    const p2 = princessLevels.find((l) => l.code === 'P2');
+    expect(p2?.lessons).toHaveLength(0);
+    expect(p2?.upcomingVariants?.map((v) => v.code)).toEqual(
+      Array.from({ length: 10 }, (_, idx) => `P2-${idx + 1}`)
+    );
+
+    const p3 = princessLevels.find((l) => l.code === 'P3');
+    expect(p3?.lessons).toHaveLength(0);
+    expect(p3?.upcomingVariants?.map((v) => v.code)).toEqual([
+      'P3-1',
+      'P3-2',
+      'P3-3',
+      'P3-4',
+      'P3-5',
+      'P3-6',
+      'P3-9',
+      'P3-10'
+    ]);
+
+    for (const level of [p2!, p3!]) {
+      for (const variant of level.upcomingVariants ?? []) {
+        expect(variant.title.trim().length, `Empty title for ${variant.code}`).toBeGreaterThan(0);
+        expect(variant.emoji.trim().length, `Empty emoji for ${variant.code}`).toBeGreaterThan(0);
+        expect(variant.coverImage).toMatch(
+          /^\.\/images\/dibujo\/cuentos\/variants\/p([23])-([1-9]|10)\.webp$/
+        );
+        const absFile = path.join(publicDir, variant.coverImage.replace(/^\.\//, ''));
+        expect(fs.existsSync(absFile), `Missing variant image: ${absFile}`).toBe(true);
+        expect(fs.statSync(absFile).size, `Empty variant image: ${absFile}`).toBeGreaterThan(0);
+      }
+    }
+
+    for (const code of ['P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10']) {
       const level = princessLevels.find((l) => l.code === code);
       expect(level, `Missing level ${code}`).toBeDefined();
       expect(level!.lessons).toHaveLength(0);
@@ -584,7 +617,8 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
     }
   });
 
-  it('defines Línea Realismo sections R1..R10 with R1..R3 complete and zero upcomingVariants remaining', () => {
+  it('defines Línea Realismo sections R1..R10 and validates all 95 total upcoming variant WebP assets on disk', () => {
+    const publicDir = path.resolve(process.cwd(), 'public');
     const realismoLevels = getLevelsForStyleLine('realismo');
     expect(realismoLevels.map((l) => l.code)).toEqual([
       'R1',
@@ -600,15 +634,50 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
     ]);
 
     expect(realismoLevels.find((l) => l.code === 'R1')?.lessons).toHaveLength(10);
+    expect(realismoLevels.find((l) => l.code === 'R1')?.upcomingVariants ?? []).toHaveLength(0);
     expect(realismoLevels.find((l) => l.code === 'R2')?.lessons).toHaveLength(9);
+    expect(realismoLevels.find((l) => l.code === 'R2')?.upcomingVariants ?? []).toHaveLength(0);
     expect(realismoLevels.find((l) => l.code === 'R3')?.lessons).toHaveLength(3);
+    expect(realismoLevels.find((l) => l.code === 'R3')?.upcomingVariants?.map((v) => v.code)).toEqual([
+      'R3-2',
+      'R3-4',
+      'R3-6',
+      'R3-7',
+      'R3-8',
+      'R3-9',
+      'R3-10'
+    ]);
+
     for (const code of ['R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10']) {
-      expect(realismoLevels.find((l) => l.code === code)?.lessons).toHaveLength(0);
+      const level = realismoLevels.find((l) => l.code === code);
+      expect(level?.lessons).toHaveLength(0);
+      expect(level?.upcomingVariants?.map((v) => v.code)).toEqual(
+        Array.from({ length: 10 }, (_, idx) => `${code}-${idx + 1}`)
+      );
     }
 
-    for (const level of realismoLevels) {
-      expect(level.upcomingVariants ?? [], `Expected empty upcomingVariants on ${level.code}`).toHaveLength(0);
+    const seenCodes = new Set<string>();
+    let totalUpcomingVariants = 0;
+
+    for (const level of DRAWING_LEVELS) {
+      for (const variant of level.upcomingVariants ?? []) {
+        expect(variant.code).toMatch(new RegExp(`^${level.code}-([1-9]|10)$`));
+        expect(seenCodes.has(variant.code), `Duplicate variant code: ${variant.code}`).toBe(false);
+        seenCodes.add(variant.code);
+        expect(variant.title.trim().length, `Empty title for ${variant.code}`).toBeGreaterThan(0);
+        expect(variant.emoji.trim().length, `Empty emoji for ${variant.code}`).toBeGreaterThan(0);
+        expect(variant.coverImage).toMatch(
+          /^\.\/images\/dibujo\/(cuentos|realismo)\/variants\/[pr]([1-9]|10)-([1-9]|10)\.webp$/
+        );
+        const absFile = path.join(publicDir, variant.coverImage.replace(/^\.\//, ''));
+        expect(fs.existsSync(absFile), `Missing variant image: ${absFile}`).toBe(true);
+        expect(fs.statSync(absFile).size, `Empty variant image: ${absFile}`).toBeGreaterThan(0);
+        totalUpcomingVariants++;
+      }
     }
+
+    expect(totalUpcomingVariants).toBe(95);
+    expect(seenCodes.size).toBe(95);
   });
 
   it('keeps lightweight curriculumManifest in 1:1 parity with active non-empty DRAWING_LEVELS', () => {
