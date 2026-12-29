@@ -643,6 +643,7 @@ export const NoteGame: React.FC<NoteGameProps> = ({
           sustainedHitMidis={sustainedHitMidis}
           wrongMidis={wrongFlash}
           octaveLenient={settings.octaveLenient}
+          kassiaIceFire={settings.kassiaIceFire ?? true}
           keyEffectId={keyEffectId}
           sparkleNotes={sparkleNotes}
           showNoteNames={level === 'basico'}

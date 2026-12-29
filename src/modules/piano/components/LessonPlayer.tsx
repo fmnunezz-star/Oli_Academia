@@ -35,9 +35,11 @@ import { midiToSolfege } from '../music/noteUtils';
 import { CatMascot } from './CatMascot';
 import { CelebrationOverlay } from './CelebrationOverlay';
 import { FallingNotesView } from './FallingNotesView';
+import { KassiaIceFireCanvas } from './KassiaIceFireCanvas';
 import { MicLevelMeter } from './MicLevelMeter';
 import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
+import { getFallingContactMidis } from './iceFirePhysics';
 import {
   ChordHit,
   DEMO_AUDIO_LOOKAHEAD_SEC,
@@ -55,6 +57,7 @@ import {
   computeAnchoredBeat,
   computeDemoLeadInBeat,
   computePedalBarDurSec,
+  computeVisualWrongMidis,
   extractUnprocessedTriggers,
   filterOctaveLenientHarmonicGhosts,
   findFirstStepIndexAtOrAfter,
@@ -197,6 +200,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const [sustainedHitMidis, setSustainedHitMidis] = useState<number[]>([]);
   const [wrongFlashMidis, setWrongFlashMidis] = useState<number[]>([]);
   const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
+  const [pressedMidis, setPressedMidis] = useState<number[]>(EMPTY_MIDIS);
+  const [fallingContactMidis, setFallingContactMidis] = useState<number[]>(EMPTY_MIDIS);
+  const [extraIceBurstNotes, setExtraIceBurstNotes] = useState<Record<number, number>>({});
   const [streak, setStreak] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
   const [wrongAttempts, setWrongAttempts] = useState(0);
@@ -255,6 +261,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   );
   const lastStepAdvanceRef = useRef<number>(0);
   const lastMicAdvanceRef = useRef<number>(0);
+  const prevFallingContactRef = useRef<number[]>(EMPTY_MIDIS);
+  const prevPressedMidisRef = useRef<number[]>(EMPTY_MIDIS);
+  const lastSparkleMsRef = useRef<Map<number, number>>(new Map());
 
   liveActiveMidisRef.current = livePitch?.activeMidis ?? [];
   isPlayingAutoRef.current = isPlayingAuto;
@@ -414,6 +423,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         setDemoTailBlanking(false);
       }
       setSparkleNotes({});
+      prevFallingContactRef.current = EMPTY_MIDIS;
+      setFallingContactMidis(EMPTY_MIDIS);
+      setExtraIceBurstNotes({});
+      lastSparkleMsRef.current.clear();
       setStreak(0);
       setMaxStreak(0);
       maxStreakRef.current = 0;
@@ -517,6 +530,18 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     raf = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(raf);
   }, [activeStep, playMode, notifyBeat, syncBeatState]);
+
+  // Trigger strike bursts for Kassia grey-ice fire (demo note attacks & direct key presses)
+  const triggerExtraIceBursts = useCallback((midis: number[]) => {
+    if (midis.length === 0) return;
+    setExtraIceBurstNotes((prev) => {
+      const next = { ...prev };
+      for (const m of midis) {
+        next[m] = (next[m] ?? 0) + 1;
+      }
+      return next;
+    });
+  }, []);
 
   // Rhythm & Demo continuous playback loop:
   // - Audio-clock-anchored (AudioContext.currentTime with seamless wall-clock fallback)
@@ -757,14 +782,21 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
       if (playMode === 'demo') {
         let latestIdx = -1;
+        const attackedMidis: number[] = [];
         while (visualCursor < steps.length && steps[visualCursor].beat <= b) {
           latestIdx = visualCursor;
+          for (const n of steps[visualCursor].notes) {
+            attackedMidis.push(n.midi);
+          }
           visualCursor++;
         }
         if (latestIdx !== -1) {
           activeStepIndexRef.current = latestIdx;
           setActiveStepIndex(latestIdx);
           setHitFlashMidis(steps[latestIdx].notes.map((n) => n.midi));
+          if (attackedMidis.length > 0) {
+            triggerExtraIceBursts(attackedMidis);
+          }
         }
 
         if (b >= endBeat) {
@@ -868,6 +900,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     notifyBeat,
     playMode,
     syncBeatState,
+    triggerExtraIceBursts,
     triggerLessonComplete,
     updatePartialHits
   ]);
@@ -913,6 +946,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
   // Trigger sparkle bursts on specific MIDI keys
   const triggerKeySparkles = useCallback((midis: number[]) => {
+    const nowMs = performance.now();
+    for (const m of midis) {
+      lastSparkleMsRef.current.set(m, nowMs);
+    }
     setSparkleNotes((prev) => {
       const next = { ...prev };
       for (const m of midis) {
@@ -1237,6 +1274,128 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   );
   const isPlayingClock = isPlayingAuto && countIn === null;
   const stableHeardMidis = livePitch?.activeMidis ?? EMPTY_MIDIS;
+  const kassiaIceFire = settings.kassiaIceFire ?? true;
+
+  // Track live falling-note contact MIDIs from playbackClock in Demo/Rhythm mode (0 per-frame renders; clears when paused or in Wait mode)
+  useEffect(() => {
+    if (!isPlayingClock || (playMode !== 'demo' && playMode !== 'rhythm')) {
+      if (prevFallingContactRef.current.length > 0) {
+        prevFallingContactRef.current = EMPTY_MIDIS;
+        setFallingContactMidis(EMPTY_MIDIS);
+      }
+      return;
+    }
+
+    const syncContact = (liveBeat: number) => {
+      const next = getFallingContactMidis(lesson.steps, liveBeat).sort((a, b) => a - b);
+      const prev = prevFallingContactRef.current;
+      if (next.length === prev.length && next.every((m, idx) => m === prev[idx])) {
+        return;
+      }
+      const resolved = next.length > 0 ? next : EMPTY_MIDIS;
+      prevFallingContactRef.current = resolved;
+      setFallingContactMidis(resolved);
+    };
+
+    syncContact(playbackClock.getBeat());
+    return playbackClock.subscribe(syncContact);
+  }, [isPlayingClock, playMode, lesson.steps, playbackClock]);
+
+  const demoMidis = useMemo(
+    () => (playMode === 'demo' && isPlayingClock ? fallingContactMidis : EMPTY_MIDIS),
+    [playMode, isPlayingClock, fallingContactMidis]
+  );
+
+  const liveHeardMidis = useMemo(
+    () =>
+      livePitch?.activeMidis && livePitch.activeMidis.length > 0
+        ? livePitch.activeMidis
+        : livePitch
+          ? [livePitch.midi]
+          : EMPTY_MIDIS,
+    [livePitch]
+  );
+
+  const visualWrongSet = useMemo(() => {
+    if (playMode === 'demo') return new Set<number>();
+    if (wrongFlashMidis.length === 0 && liveHeardMidis.length === 0) {
+      return new Set<number>();
+    }
+    return computeVisualWrongMidis({
+      wrongMidi: null,
+      wrongMidis: wrongFlashMidis,
+      targetMidis: (activeStep?.notes ?? []).map((n) => n.midi),
+      heardMidis: liveHeardMidis,
+      hitMidis: highlightedHits,
+      sustainedHitMidis,
+      octaveLenient: settings.octaveLenient
+    });
+  }, [
+    playMode,
+    wrongFlashMidis,
+    liveHeardMidis,
+    activeStep,
+    highlightedHits,
+    sustainedHitMidis,
+    settings.octaveLenient
+  ]);
+
+  const iceFireActiveMidis = useMemo(() => {
+    if (!kassiaIceFire) return EMPTY_MIDIS;
+    const active = new Set<number>();
+    for (const m of pressedMidis) {
+      if (!visualWrongSet.has(m)) active.add(m);
+    }
+    if (playMode !== 'demo') {
+      for (const m of highlightedHits) active.add(m);
+      for (const m of sustainedHitMidis) active.add(m);
+    }
+    for (const m of demoMidis) active.add(m);
+    for (const m of liveHeardMidis) {
+      if (!visualWrongSet.has(m)) active.add(m);
+    }
+    if (isPlayingClock && (playMode === 'demo' || playMode === 'rhythm')) {
+      for (const m of fallingContactMidis) active.add(m);
+    }
+    return active.size > 0 ? Array.from(active).sort((a, b) => a - b) : EMPTY_MIDIS;
+  }, [
+    kassiaIceFire,
+    pressedMidis,
+    visualWrongSet,
+    playMode,
+    highlightedHits,
+    sustainedHitMidis,
+    demoMidis,
+    liveHeardMidis,
+    isPlayingClock,
+    fallingContactMidis
+  ]);
+
+  // Fire a crisp strike flare when pressing a non-wrong key on screen (skipping duplicate burst if triggerKeySparkles just fired on the same hit)
+  useEffect(() => {
+    const prevSet = new Set(prevPressedMidisRef.current);
+    prevPressedMidisRef.current = pressedMidis;
+    if (!kassiaIceFire || pressedMidis.length === 0) return;
+    const nowMs = performance.now();
+    const newlyPressed = pressedMidis.filter(
+      (m) =>
+        !prevSet.has(m) &&
+        !visualWrongSet.has(m) &&
+        nowMs - (lastSparkleMsRef.current.get(m) ?? -1000) > 80
+    );
+    if (newlyPressed.length > 0) {
+      triggerExtraIceBursts(newlyPressed);
+    }
+  }, [kassiaIceFire, pressedMidis, visualWrongSet, triggerExtraIceBursts]);
+
+  const iceFireBurstNotes = useMemo(() => {
+    const merged: Record<number, number> = { ...sparkleNotes };
+    for (const [key, count] of Object.entries(extraIceBurstNotes)) {
+      const midi = Number(key);
+      merged[midi] = (merged[midi] ?? 0) + count;
+    }
+    return merged;
+  }, [sparkleNotes, extraIceBurstNotes]);
 
   // Derive live CatMascot emotional state
   const catMood: CatMood = completionState
@@ -1954,28 +2113,45 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               showNoteNames={settings.showNoteNames}
               showFingerNumbers={settings.showFingerNumbers}
               colorizeNotes={settings.colorizeNotes}
+              kassiaIceFire={kassiaIceFire}
+              activeMidis={iceFireActiveMidis}
               heightClass={settings.viewMode === 'both' ? 'h-32 sm:h-36' : 'h-56 sm:h-64'}
             />
           )}
 
-          <PianoKeyboard
-            minMidi={kbMinMidi}
-            maxMidi={kbMaxMidi}
-            targetNotes={activeStep?.notes}
-            heardMidi={livePitch?.midi ?? null}
-            heardMidis={stableHeardMidis}
-            hitMidis={highlightedHits}
-            sustainedHitMidis={sustainedHitMidis}
-            wrongMidis={wrongFlashMidis}
-            octaveLenient={settings.octaveLenient}
-            keyEffectId={keyEffectId}
-            sparkleNotes={sparkleNotes}
-            showNoteNames={settings.showNoteNames}
-            showFingerNumbers={settings.showFingerNumbers}
-            colorizeNotes={settings.colorizeNotes}
-            heightClass={settings.viewMode === 'both' ? 'h-36 sm:h-40' : 'h-44 sm:h-48'}
-            onKeyPress={handleKeyboardKeyPress}
-          />
+          <div className="relative overflow-visible">
+            <KassiaIceFireCanvas
+              minMidi={kbMinMidi}
+              maxMidi={kbMaxMidi}
+              activeMidis={iceFireActiveMidis}
+              burstNotes={iceFireBurstNotes}
+              enabled={kassiaIceFire}
+              insetXClass="inset-x-1.5"
+              className="absolute inset-x-0 bottom-[calc(100%-16px)] h-32 sm:h-36 z-30"
+            />
+
+            <PianoKeyboard
+              minMidi={kbMinMidi}
+              maxMidi={kbMaxMidi}
+              targetNotes={activeStep?.notes}
+              heardMidi={livePitch?.midi ?? null}
+              heardMidis={stableHeardMidis}
+              hitMidis={playMode === 'demo' ? EMPTY_MIDIS : highlightedHits}
+              sustainedHitMidis={playMode === 'demo' ? EMPTY_MIDIS : sustainedHitMidis}
+              demoMidis={demoMidis}
+              wrongMidis={playMode === 'demo' ? EMPTY_MIDIS : wrongFlashMidis}
+              octaveLenient={settings.octaveLenient}
+              kassiaIceFire={kassiaIceFire}
+              onPressedMidisChange={setPressedMidis}
+              keyEffectId={keyEffectId}
+              sparkleNotes={kassiaIceFire && keyEffectId === 'sparkles' ? undefined : sparkleNotes}
+              showNoteNames={settings.showNoteNames}
+              showFingerNumbers={settings.showFingerNumbers}
+              colorizeNotes={settings.colorizeNotes}
+              heightClass={settings.viewMode === 'both' ? 'h-36 sm:h-40' : 'h-44 sm:h-48'}
+              onKeyPress={handleKeyboardKeyPress}
+            />
+          </div>
         </div>
       </main>
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Mic, Sparkles, Trash2 } from 'lucide-react';
 import { MicStatus } from '../audio/micListener';
 import { pianoSynth } from '../audio/pianoSynth';
@@ -12,6 +12,7 @@ import {
 } from '../types/music';
 import { getNoteColor, midiToAmerican, midiToSolfege } from '../music/noteUtils';
 import { CatMascot } from './CatMascot';
+import { KassiaIceFireCanvas } from './KassiaIceFireCanvas';
 import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
 import { extractUnprocessedTriggers, type TriggeredNotePacket } from './lessonNoteLogic';
@@ -30,6 +31,9 @@ interface FreePlayStageProps {
   onPetCat?: () => void;
 }
 
+const TAP_DECAY_MS = 280;
+const EMPTY_MIDIS: number[] = [];
+
 export const FreePlayStage: React.FC<FreePlayStageProps> = ({
   settings,
   micStatus,
@@ -44,36 +48,86 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
 }) => {
   const [playedSteps, setPlayedSteps] = useState<FreePlayStep[]>([]);
   const [sparkleNotes, setSparkleNotes] = useState<Record<number, number>>({});
+  const [pressedMidis, setPressedMidis] = useState<number[]>(EMPTY_MIDIS);
+  const [tapDecayMidis, setTapDecayMidis] = useState<number[]>(EMPTY_MIDIS);
   const [justPlayed, setJustPlayed] = useState(false);
   const lastSeqRef = useRef(lastTriggeredNote?.seq ?? -1);
   const happyTimerRef = useRef<number | null>(null);
+  const tapExpiryMapRef = useRef<Map<number, number>>(new Map());
+  const tapDecayTimerRef = useRef<number | null>(null);
 
-  const pushNotes = (events: FreePlayInput[]) => {
-    if (!events.length) return;
-
-    setPlayedSteps((prev) => appendFreePlayNotes(prev, events));
-    setJustPlayed(true);
-    if (happyTimerRef.current !== null) {
-      window.clearTimeout(happyTimerRef.current);
-    }
-    happyTimerRef.current = window.setTimeout(() => {
-      setJustPlayed(false);
-      happyTimerRef.current = null;
-    }, 900);
-
-    setSparkleNotes((prev) => {
-      const next = { ...prev };
-      for (const event of events) {
-        for (const m of event.midis) next[m] = (next[m] ?? 0) + 1;
+  const syncTapDecay = useCallback(() => {
+    const now = performance.now();
+    const active: number[] = [];
+    let earliestExpiry = Infinity;
+    for (const [midi, expiry] of tapExpiryMapRef.current.entries()) {
+      if (expiry <= now) {
+        tapExpiryMapRef.current.delete(midi);
+      } else {
+        active.push(midi);
+        if (expiry < earliestExpiry) earliestExpiry = expiry;
       }
-      return next;
-    });
-  };
+    }
+    active.sort((a, b) => a - b);
+    setTapDecayMidis((prev) =>
+      prev.length === active.length && prev.every((m, idx) => m === active[idx])
+        ? prev
+        : active.length > 0
+          ? active
+          : EMPTY_MIDIS
+    );
+    if (tapDecayTimerRef.current !== null) {
+      window.clearTimeout(tapDecayTimerRef.current);
+      tapDecayTimerRef.current = null;
+    }
+    if (earliestExpiry < Infinity) {
+      tapDecayTimerRef.current = window.setTimeout(() => {
+        tapDecayTimerRef.current = null;
+        syncTapDecay();
+      }, Math.max(16, Math.ceil(earliestExpiry - now)));
+    }
+  }, []);
+
+  const pushNotes = useCallback(
+    (events: FreePlayInput[]) => {
+      if (!events.length) return;
+
+      setPlayedSteps((prev) => appendFreePlayNotes(prev, events));
+      setJustPlayed(true);
+      if (happyTimerRef.current !== null) {
+        window.clearTimeout(happyTimerRef.current);
+      }
+      happyTimerRef.current = window.setTimeout(() => {
+        setJustPlayed(false);
+        happyTimerRef.current = null;
+      }, 900);
+
+      const expiryAt = performance.now() + TAP_DECAY_MS;
+      for (const event of events) {
+        for (const m of event.midis) {
+          tapExpiryMapRef.current.set(m, expiryAt);
+        }
+      }
+      syncTapDecay();
+
+      setSparkleNotes((prev) => {
+        const next = { ...prev };
+        for (const event of events) {
+          for (const m of event.midis) next[m] = (next[m] ?? 0) + 1;
+        }
+        return next;
+      });
+    },
+    [syncTapDecay]
+  );
 
   useEffect(() => {
     return () => {
       if (happyTimerRef.current !== null) {
         window.clearTimeout(happyTimerRef.current);
+      }
+      if (tapDecayTimerRef.current !== null) {
+        window.clearTimeout(tapDecayTimerRef.current);
       }
     };
   }, []);
@@ -83,19 +137,41 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
     const unseen = extractUnprocessedTriggers(lastTriggeredNote, lastSeqRef.current);
     lastSeqRef.current = lastTriggeredNote.seq;
     pushNotes(unseen);
-  }, [lastTriggeredNote]);
+  }, [lastTriggeredNote, pushNotes]);
+
+  const kassiaIceFire = settings.kassiaIceFire ?? true;
+  const kbMinMidi = settings.keyboardLayoutMode === 'auto' ? 48 : 36;
+  const kbMaxMidi = settings.keyboardLayoutMode === 'auto' ? 79 : 84;
 
   const currentBeat =
     playedSteps.length > 5 ? playedSteps[playedSteps.length - 1].beat - 5 : 0;
 
+  const liveHeardMidis = useMemo(
+    () =>
+      livePitch?.activeMidis && livePitch.activeMidis.length > 0
+        ? livePitch.activeMidis
+        : livePitch
+          ? [livePitch.midi]
+          : EMPTY_MIDIS,
+    [livePitch]
+  );
+
+  // Header badge remembers the last played note; fire & depressed keys only stay active while held/heard or during short tap decay
   const activeMidis =
-    livePitch?.activeMidis && livePitch.activeMidis.length > 0
-      ? livePitch.activeMidis
-      : livePitch
-        ? [livePitch.midi]
-        : playedSteps[playedSteps.length - 1]?.notes.map((note) => note.midi) ?? [];
+    liveHeardMidis.length > 0
+      ? liveHeardMidis
+      : playedSteps[playedSteps.length - 1]?.notes.map((note) => note.midi) ?? EMPTY_MIDIS;
   const activeMidi = activeMidis[0] ?? null;
   const activeColor = activeMidi !== null ? getNoteColor(activeMidi) : null;
+
+  const iceFireActiveMidis = useMemo(() => {
+    if (!kassiaIceFire) return EMPTY_MIDIS;
+    const set = new Set<number>();
+    for (const m of pressedMidis) set.add(m);
+    for (const m of liveHeardMidis) set.add(m);
+    for (const m of tapDecayMidis) set.add(m);
+    return set.size > 0 ? Array.from(set).sort((a, b) => a - b) : EMPTY_MIDIS;
+  }, [kassiaIceFire, pressedMidis, liveHeardMidis, tapDecayMidis]);
 
   const catMood: CatMood = justPlayed
     ? 'happy'
@@ -238,24 +314,38 @@ export const FreePlayStage: React.FC<FreePlayStageProps> = ({
           heardMidis={livePitch?.activeMidis ?? []}
         />
 
-        {/* Full Piano adapted to Oli's 49 keys (Do2..Do6) */}
-        <PianoKeyboard
-          minMidi={settings.keyboardLayoutMode === 'auto' ? 48 : 36}
-          maxMidi={settings.keyboardLayoutMode === 'auto' ? 79 : 84}
-          targetNotes={[]}
-          heardMidi={livePitch?.midi ?? null}
-          heardMidis={livePitch?.activeMidis ?? []}
-          hitMidis={activeMidis}
-          showNoteNames={true}
-          showFingerNumbers={false}
-          colorizeNotes={settings.colorizeNotes}
-          keyEffectId={keyEffectId}
-          sparkleNotes={sparkleNotes}
-          onKeyPress={(midi) => {
-            pianoSynth.playNote(midi, 0.95, 0.78, true);
-            pushNotes([{ midis: [midi], timestampMs: performance.now() }]);
-          }}
-        />
+        {/* Full Piano adapted to Oli's 49 keys (Do2..Do6) with Kassia grey-ice fire seam overlay */}
+        <div className="relative overflow-visible">
+          <KassiaIceFireCanvas
+            minMidi={kbMinMidi}
+            maxMidi={kbMaxMidi}
+            activeMidis={iceFireActiveMidis}
+            burstNotes={sparkleNotes}
+            enabled={kassiaIceFire}
+            insetXClass="inset-x-1.5"
+            className="absolute inset-x-0 bottom-[calc(100%-16px)] h-32 sm:h-36 z-30"
+          />
+
+          <PianoKeyboard
+            minMidi={kbMinMidi}
+            maxMidi={kbMaxMidi}
+            targetNotes={[]}
+            heardMidi={livePitch?.midi ?? null}
+            heardMidis={livePitch?.activeMidis ?? []}
+            hitMidis={tapDecayMidis}
+            showNoteNames={true}
+            showFingerNumbers={false}
+            colorizeNotes={settings.colorizeNotes}
+            kassiaIceFire={kassiaIceFire}
+            onPressedMidisChange={setPressedMidis}
+            keyEffectId={keyEffectId}
+            sparkleNotes={kassiaIceFire && keyEffectId === 'sparkles' ? undefined : sparkleNotes}
+            onKeyPress={(midi) => {
+              pianoSynth.playNote(midi, 0.95, 0.78, true);
+              pushNotes([{ midis: [midi], timestampMs: performance.now() }]);
+            }}
+          />
+        </div>
       </main>
     </div>
   );

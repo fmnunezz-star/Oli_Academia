@@ -1475,6 +1475,7 @@ export const TheoryClassModal: React.FC<TheoryClassModalProps> = ({
                 spotlightMidis={currentExercise.spotlightMidis}
                 wrongMidi={wrongMidi}
                 octaveLenient={octaveLenient}
+                kassiaIceFire={settings?.kassiaIceFire ?? true}
                 showNoteNames={currentExercise.showKeyNoteNames}
                 hideBlackKeyNames={currentExercise.hideBlackKeyNames}
                 showFingerNumbers={currentExercise.showFingerNumbers}
