@@ -1,6 +1,11 @@
 export type Hand = 'right' | 'left';
 export type ClefType = 'treble' | 'bass' | 'grand';
 export type PlayMode = 'wait' | 'rhythm' | 'demo';
+
+export interface PlaybackClock {
+  getBeat: () => number;
+  subscribe: (cb: (beat: number) => void) => () => void;
+}
 export type ViewMode = 'both' | 'sheet' | 'falling';
 export type SensitivityPreset = 'suave' | 'normal' | 'ruidoso';
 export type KeyboardLayoutMode = 'oli-49' | 'auto';

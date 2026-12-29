@@ -270,9 +270,23 @@ export class PianoMicListener {
   }
 
   public setPaused(paused: boolean) {
+    const wasPaused = this.isPaused;
     this.isPaused = paused;
     if (paused) {
       this.tracker.reset();
+      if (!wasPaused && this.calibrationSamples === null) {
+        if (this.rafId !== null) {
+          cancelAnimationFrame(this.rafId);
+          this.rafId = null;
+        }
+        this.lastEmittedKey = 'none';
+        this.callbacks.onPitchFrame?.(null, 0);
+        for (const sub of this.rmsSubscribers) sub(0);
+        for (const sub of this.detailSubscribers) sub(null, 0);
+      }
+    } else if (wasPaused && this.status === 'listening' && this.rafId === null) {
+      this.lastAnalysisTime = -Infinity;
+      this.startLoop();
     }
   }
 
@@ -673,6 +687,9 @@ export class PianoMicListener {
       this.calibrationSamples = [];
       this.calibrationEndTime = performance.now() + Math.max(250, durationMs);
       this.calibrationResolve = resolve;
+      if (this.status === 'listening' && this.rafId === null) {
+        this.startLoop();
+      }
     });
   }
 
@@ -713,6 +730,14 @@ export class PianoMicListener {
       }
 
       const now = performance.now();
+
+      // Skip all 8192-sample reads, RMS math, and rAF ticks while paused (e.g. Demo playback)
+      if (this.isPaused && this.calibrationSamples === null) {
+        this.rafId = null;
+        this.emitPitchFrame(null, 0, now);
+        return;
+      }
+
       const synthBlanking = pianoSynth.isRecentlyPlayingSound();
 
       if (this.isPaused || synthBlanking) {

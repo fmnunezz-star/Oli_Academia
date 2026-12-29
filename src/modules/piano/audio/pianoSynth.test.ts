@@ -193,4 +193,166 @@ describe('Acoustic Grand Piano Sampler (Salamander Yamaha C5)', () => {
     const bassBlank = computeBlankMicDurationMs(40, 0.9, 0.72);
     expect(bassBlank).toBeGreaterThan(c4Blank);
   });
+
+  it('schedules lookahead chords/clicks on exact AudioContext timestamps, cancels only future voices, damps repeats at incoming strike, and disconnects panner on end', () => {
+    const makeParam = () => ({
+      value: 0,
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+      cancelScheduledValues: vi.fn()
+    });
+    const makeNode = () => ({
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      gain: makeParam(),
+      frequency: makeParam(),
+      Q: makeParam(),
+      pan: makeParam(),
+      threshold: makeParam(),
+      knee: makeParam(),
+      ratio: makeParam(),
+      attack: makeParam(),
+      release: makeParam(),
+      type: ''
+    });
+
+    const bufferSources: Array<{
+      startedAt: number | null;
+      stoppedAt: number | null;
+      disconnected: boolean;
+      onended: (() => void) | null;
+    }> = [];
+    const panners: Array<ReturnType<typeof makeNode>> = [];
+    const gainNodes: Array<ReturnType<typeof makeNode>> = [];
+
+    class MockLookaheadCtx {
+      public currentTime = 2.0;
+      public sampleRate = 48000;
+      public state: AudioContextState = 'running';
+      public destination = makeNode();
+      public onstatechange: (() => void) | null = null;
+      resume = vi.fn(async () => {});
+      createDynamicsCompressor = () => makeNode();
+      createGain = () => {
+        const g = makeNode();
+        gainNodes.push(g);
+        return g;
+      };
+      createStereoPanner = () => {
+        const p = makeNode();
+        panners.push(p);
+        return p;
+      };
+      createConvolver = () => ({ ...makeNode(), buffer: null });
+      createBiquadFilter = () => makeNode();
+      createBuffer = (_ch: number, len: number, sr: number) => ({
+        sampleRate: sr,
+        length: len,
+        duration: len / sr,
+        getChannelData: () => new Float32Array(len)
+      });
+      createBufferSource = () => {
+        const rec = {
+          startedAt: null as number | null,
+          stoppedAt: null as number | null,
+          disconnected: false,
+          onended: null as (() => void) | null
+        };
+        bufferSources.push(rec);
+        return {
+          buffer: null,
+          playbackRate: makeParam(),
+          connect: vi.fn(),
+          disconnect: vi.fn(() => {
+            rec.disconnected = true;
+          }),
+          start: vi.fn((when?: number) => {
+            rec.startedAt = when ?? 0;
+          }),
+          stop: vi.fn((when?: number) => {
+            rec.stoppedAt = when ?? 0;
+          }),
+          set onended(fn: (() => void) | null) {
+            rec.onended = fn;
+          },
+          get onended() {
+            return rec.onended;
+          }
+        };
+      };
+      createOscillator = () => ({
+        type: 'sine',
+        frequency: makeParam(),
+        detune: makeParam(),
+        connect: vi.fn(),
+        disconnect: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+        onended: null as (() => void) | null
+      });
+    }
+
+    Object.defineProperty(globalThis, 'window', {
+      value: { AudioContext: MockLookaheadCtx },
+      configurable: true,
+      writable: true
+    });
+
+    const synthInternals = pianoSynth as unknown as {
+      ctx: MockLookaheadCtx | null;
+      decodedSamples: Map<number, { midi: number; buffer: AudioBuffer; attackOffsetSec: number }>;
+      activeVoiceOrder: unknown[];
+      activeVoicesByMidi: Map<number, unknown>;
+      scheduledClicks: unknown[];
+    };
+    const origDecoded = synthInternals.decodedSamples;
+    synthInternals.ctx = null;
+    synthInternals.activeVoiceOrder = [];
+    synthInternals.activeVoicesByMidi = new Map();
+    synthInternals.scheduledClicks = [];
+
+    const mockBuf = {
+      sampleRate: 48000,
+      length: 48000 * 3,
+      duration: 3,
+      getChannelData: () => new Float32Array(128)
+    } as unknown as AudioBuffer;
+    synthInternals.decodedSamples = new Map([[60, { midi: 60, buffer: mockBuf, attackOffsetSec: 0 }]]);
+
+    // 1. Trigger a running note at t=2.0 and a future lookahead chord on C4+E4 at t=2.10
+    pianoSynth.playNote(60, 0.5, 0.75, false, 0, 1, 2.0);
+    expect(pianoSynth.getRunningAudioTime()).toBe(2.0);
+    // Repeat C4 at t=2.10 should damp first C4 at 2.10 (NOT prematurely at 2.0!)
+    pianoSynth.playChord([60, 64], 0.4, 0.8, false, { startAt: 2.1 });
+    pianoSynth.playMetronomeClick(true, 2.1);
+
+    // Source 0 = first C4 (startedAt 2.0, damped at 2.10 + 0.045 + 0.015 = 2.16)
+    expect(bufferSources[0].startedAt).toBeCloseTo(2.0, 5);
+    expect(bufferSources[0].stoppedAt).toBeCloseTo(2.16, 4);
+    // Sources 1 & 2 = lookahead chord C4 (2.10) and E4 (2.10 + 0.0055 microRoll)
+    expect(bufferSources[1].startedAt).toBeCloseTo(2.1, 5);
+    expect(bufferSources[2].startedAt).toBeCloseTo(2.1055, 5);
+
+    // 2. Cancel future scheduled notes at cutoff=2.05 -> cancels lookahead C4, E4, and future click, keeps first C4
+    pianoSynth.cancelScheduledNotes(2.05);
+    expect(bufferSources[1].disconnected).toBe(true);
+    expect(bufferSources[2].disconnected).toBe(true);
+    expect(panners[1].disconnect).toHaveBeenCalled();
+    expect(panners[2].disconnect).toHaveBeenCalled();
+    expect(synthInternals.scheduledClicks).toHaveLength(0);
+
+    // 3. When first voice ends naturally, its StereoPanner is disconnected too (zero leak)
+    bufferSources[0].onended?.();
+    expect(panners[0].disconnect).toHaveBeenCalled();
+
+    // 4. stopAllNotes clears any active voices cleanly
+    pianoSynth.playNote(60, 0.5, 0.75, false, 0, 1, 2.0);
+    expect(synthInternals.activeVoiceOrder).toHaveLength(1);
+    pianoSynth.stopAllNotes();
+    expect(synthInternals.activeVoiceOrder).toHaveLength(0);
+
+    synthInternals.decodedSamples = origDecoded;
+    synthInternals.ctx = null;
+  });
 });

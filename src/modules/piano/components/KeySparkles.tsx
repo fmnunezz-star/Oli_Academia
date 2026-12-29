@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { KeyEffectId } from '../types/music';
 
 export interface KeySparklesProps {
@@ -128,7 +128,7 @@ function renderParticleShape(effectId: KeyEffectId, index: number, color: string
   }
 }
 
-export const KeySparkles: React.FC<KeySparklesProps> = ({
+export const KeySparkles: React.FC<KeySparklesProps> = React.memo(({
   effectId,
   triggerKey,
   className = ''
@@ -164,18 +164,20 @@ export const KeySparkles: React.FC<KeySparklesProps> = ({
     };
   }, [triggerKey]);
 
-  if (!activeBurst) return null;
+  const particles = useMemo<ParticleSpec[]>(() => {
+    const palette = EFFECT_COLORS[effectId] ?? EFFECT_COLORS.sparkles;
+    return PARTICLE_VECTORS.map((vec, i) => ({
+      id: i,
+      tx: vec.tx,
+      ty: vec.ty,
+      rot: vec.rot,
+      delayMs: vec.delayMs,
+      color: palette[i % palette.length],
+      scale: vec.scale
+    }));
+  }, [effectId]);
 
-  const palette = EFFECT_COLORS[effectId] ?? EFFECT_COLORS.sparkles;
-  const particles: ParticleSpec[] = PARTICLE_VECTORS.map((vec, i) => ({
-    id: i,
-    tx: vec.tx,
-    ty: vec.ty,
-    rot: vec.rot,
-    delayMs: vec.delayMs,
-    color: palette[i % palette.length],
-    scale: vec.scale
-  }));
+  if (!activeBurst) return null;
 
   return (
     <div
@@ -202,6 +204,6 @@ export const KeySparkles: React.FC<KeySparklesProps> = ({
       ))}
     </div>
   );
-};
+});
 
 export default KeySparkles;

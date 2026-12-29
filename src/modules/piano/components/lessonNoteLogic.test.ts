@@ -2,16 +2,25 @@ import { describe, expect, it } from 'vitest';
 import {
   MIC_CHORD_WINDOW_MS,
   MIC_CHORD_WINDOW_RHYTHM_MS,
+  MAX_PLAYBACK_SPEED,
+  MIN_PLAYBACK_SPEED,
   OCTAVE_LENIENT_GHOST_GUARD_MS,
   PARTIAL_CHORD_WRONG_GRACE_MS,
+  PLAYBACK_SPEED_PRESETS,
   POST_ADVANCE_WRONG_GRACE_MS,
   SUSTAINED_RELEASE_GRACE_MS,
   TriggeredNotePacket,
+  beatToAudioTime,
+  clampPlaybackClockJump,
+  clampPlaybackSpeed,
+  computeAnchoredBeat,
+  computeDemoLeadInBeat,
   computeLessonDurationSec,
   computeVisualWrongMidis,
   computePedalBarDurSec,
   extractUnprocessedTriggers,
   filterOctaveLenientHarmonicGhosts,
+  findFirstStepIndexAtOrAfter,
   findHeldWrongMidi,
   getEffectiveBpmAtBeat,
   getNextSustainedExpiryDelayMs,
@@ -21,6 +30,7 @@ import {
   isWithinRhythmHitWindow,
   matchChordNotes,
   pickCoachingTargetMidi,
+  reanchorPlaybackSpeed,
   recordSustainedHits,
   reconcileSustainedHits,
   retainChordHits,
@@ -865,6 +875,60 @@ describe('lessonNoteLogic: computePedalBarDurSec', () => {
     expect(computePedalBarDurSec(pickupSteps, 1, 3, 2, 1)).toBeCloseTo(1.5, 5);
     expect(computePedalBarDurSec(pickupSteps, 2, 3, 2, 1)).toBeCloseTo(0.5, 5);
   });
+});
+
+describe('lessonNoteLogic: Demo playback speed, audio-clock anchor & O(log N) cursor', () => {
+  it('supports 30%–200% playback speed range with 5% rounding and balanced slow-to-fast presets', () => {
+    expect(MIN_PLAYBACK_SPEED).toBe(0.3);
+    expect(MAX_PLAYBACK_SPEED).toBe(2.0);
+    expect(clampPlaybackSpeed(0.1)).toBe(0.3);
+    expect(clampPlaybackSpeed(2.5)).toBe(2.0);
+    expect(clampPlaybackSpeed(1.23)).toBe(1.25);
+    expect(clampPlaybackSpeed(1.52)).toBe(1.5);
+    expect(PLAYBACK_SPEED_PRESETS.some((p) => p.value === 1.0)).toBe(true);
+    expect(PLAYBACK_SPEED_PRESETS.some((p) => p.value >= 1.5)).toBe(true);
+    expect(PLAYBACK_SPEED_PRESETS.every((p) => p.value >= MIN_PLAYBACK_SPEED && p.value <= MAX_PLAYBACK_SPEED)).toBe(
+      true
+    );
+  });
+
+  it('re-anchors live tempo changes without any beat jump and maps beats to exact AudioContext timestamps', () => {
+    const start = { anchorSec: 10.0, anchorBeat: 0, beatsPerSec: 2.0 }; // 120 BPM @ 1.0x
+    expect(computeAnchoredBeat(start, 11.5)).toBeCloseTo(3.0, 6);
+    expect(beatToAudioTime(start, 3.0)).toBeCloseTo(11.5, 6);
+
+    // Live speed boost to 1.5x (3.0 beats/sec) at t = 11.5s -> beat stays exactly 3.0, then accelerates
+    const boosted = reanchorPlaybackSpeed(start, 11.5, 3.0);
+    expect(boosted.anchorBeat).toBeCloseTo(3.0, 6);
+    expect(computeAnchoredBeat(boosted, 11.5)).toBeCloseTo(3.0, 6);
+    expect(computeAnchoredBeat(boosted, 12.5)).toBeCloseTo(6.0, 6);
+    expect(beatToAudioTime(boosted, 4.5)).toBeCloseTo(12.0, 6);
+  });
+
+  it('clamps large background-tab clock jumps while leaving normal/dropped frames untouched', () => {
+    const anchor = { anchorSec: 5.0, anchorBeat: 0, beatsPerSec: 2.0 };
+    // Normal 16ms frame or 120ms hitch: unchanged (keeps hardware audio lock without drift!)
+    expect(clampPlaybackClockJump(anchor, 6.0, 6.016)).toBe(anchor);
+    expect(clampPlaybackClockJump(anchor, 6.0, 6.12)).toBe(anchor);
+
+    // 5-second background tab suspend: shifts anchorSec forward so playback resumes cleanly
+    const shifted = clampPlaybackClockJump(anchor, 6.0, 11.0);
+    expect(computeAnchoredBeat(shifted, 11.0)).toBeCloseTo(2.032, 3);
+  });
+
+  it('computes prompt capped Demo lead-in beats and binary-searches step cursors in O(log N)', () => {
+    // Slow 60 BPM song (1 bps): capped to 0.35s => -0.35 beats (not a sluggish -0.5s wait)
+    expect(computeDemoLeadInBeat(60, 1.0)).toBeCloseTo(-0.35, 2);
+    // Fast 180 BPM @ 1.5x (4.5 bps): capped to -0.5 beats
+    expect(computeDemoLeadInBeat(180, 1.5)).toBe(-0.5);
+
+    const steps = [{ beat: 0 }, { beat: 0.5 }, { beat: 1 }, { beat: 2.5 }, { beat: 4 }];
+    expect(findFirstStepIndexAtOrAfter(steps, -0.35)).toBe(0);
+    expect(findFirstStepIndexAtOrAfter(steps, 0)).toBe(0);
+    expect(findFirstStepIndexAtOrAfter(steps, 0.51)).toBe(2);
+    expect(findFirstStepIndexAtOrAfter(steps, 2.5)).toBe(3);
+    expect(findFirstStepIndexAtOrAfter(steps, 10)).toBe(5);
+  });
 
   it('resolves per-step tempo changes and integrates multi-section lesson duration accurately', () => {
     const constantSteps = [
@@ -887,7 +951,7 @@ describe('lessonNoteLogic: computePedalBarDurSec', () => {
     expect(getEffectiveBpmAtBeat(expressiveSteps, 0, 175)).toBe(120);
     expect(getEffectiveBpmAtBeat(expressiveSteps, 5.99, 175)).toBe(120);
     expect(getEffectiveBpmAtBeat(expressiveSteps, 6, 175)).toBe(180);
-    expect(getEffectiveBpmAtBeat(expressiveSteps, 12 - 1e-7, 175)).toBe(60);
+    expect(getEffectiveBpmAtBeat(expressiveSteps, 12 - 1e-7, 175)).toBe(60); // boundary tolerance
     expect(getEffectiveBpmAtBeat(expressiveSteps, 14, 175)).toBe(60);
     expect(getEffectiveBpmAtBeat(expressiveSteps, 17, 175)).toBe(60);
     expect(computeLessonDurationSec(expressiveSteps, 175)).toBeCloseTo(11.0, 6);

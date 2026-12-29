@@ -535,4 +535,29 @@ describe('PianoMicListener Web Audio graph, diagnostics & teardown', () => {
     listener.stop();
     expect(ctx.onstatechange).toBeNull();
   });
+
+  it('halts rAF polling and skips 8192-sample reads while paused (Demo mode) and resumes cleanly on unpause', async () => {
+    const mocks = setupAudioMocks({ supportsFloatTimeDomain: true, frameValue: 0.002 });
+    const listener = new PianoMicListener();
+    const rmsEvents: number[] = [];
+    listener.subscribeRms((rms) => rmsEvents.push(rms));
+
+    await listener.start();
+    const analyser = mocks.createdNodes.find((n) => n.kind === 'analyser')!;
+    expect(mocks.rafQueue).toHaveLength(1);
+
+    // Pause during Demo -> cancels rAF loop immediately and resets RMS meter to 0 once
+    listener.setPaused(true);
+    expect(mocks.rafQueue).toHaveLength(0);
+    expect(analyser.getFloatTimeDomainData).not.toHaveBeenCalled();
+    expect(rmsEvents[rmsEvents.length - 1]).toBe(0);
+
+    // Unpause -> restarts rAF loop and resumes analysis normally
+    listener.setPaused(false);
+    expect(mocks.rafQueue).toHaveLength(1);
+    mocks.flushFrame();
+    expect(analyser.getFloatTimeDomainData).toHaveBeenCalledTimes(1);
+
+    listener.stop();
+  });
 });

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Eye,
@@ -26,6 +26,7 @@ import {
   LessonRewardSummary,
   PitchDetection,
   PlayMode,
+  PlaybackClock,
   UserSettings,
   ViewMode
 } from '../types/music';
@@ -39,13 +40,24 @@ import { PianoKeyboard } from './PianoKeyboard';
 import { SheetMusicView } from './SheetMusicView';
 import {
   ChordHit,
+  DEMO_AUDIO_LOOKAHEAD_SEC,
+  MAX_PLAYBACK_SPEED,
   MIC_CHORD_WINDOW_MS,
   MIC_CHORD_WINDOW_RHYTHM_MS,
+  MIN_PLAYBACK_SPEED,
+  PLAYBACK_SPEED_PRESETS,
+  PlaybackTimeAnchor,
   SustainedHitEntry,
   TriggeredNotePacket,
+  beatToAudioTime,
+  clampPlaybackClockJump,
+  clampPlaybackSpeed,
+  computeAnchoredBeat,
+  computeDemoLeadInBeat,
   computePedalBarDurSec,
   extractUnprocessedTriggers,
   filterOctaveLenientHarmonicGhosts,
+  findFirstStepIndexAtOrAfter,
   findHeldWrongMidi,
   getEffectiveBpmAtBeat,
   getNextSustainedExpiryDelayMs,
@@ -54,6 +66,7 @@ import {
   isWithinRhythmHitWindow,
   matchChordNotes,
   pickCoachingTargetMidi,
+  reanchorPlaybackSpeed,
   recordSustainedHits,
   reconcileSustainedHits,
   retainChordHits,
@@ -126,21 +139,12 @@ const PRAISE_PHRASES = [
   '¡Miau-ravilloso!'
 ];
 
-const MIN_SPEED = 0.3;
-const MAX_SPEED = 1.2;
+const EMPTY_MIDIS: number[] = [];
 
-const SPEED_PRESETS = [
-  { value: 0.4, emoji: '🐢', label: 'Muy lento' },
-  { value: 0.6, emoji: '🐣', label: 'Lento' },
-  { value: 0.75, emoji: '🎵', label: 'Práctica' },
-  { value: 1.0, emoji: '🎹', label: 'Normal' },
-  { value: 1.15, emoji: '🚀', label: 'Rápido' }
-] as const;
-
-function clampSpeed(val: number): number {
-  const clamped = Math.max(MIN_SPEED, Math.min(MAX_SPEED, val));
-  return Math.round(clamped * 20) / 20;
-}
+const MIN_SPEED = MIN_PLAYBACK_SPEED;
+const MAX_SPEED = MAX_PLAYBACK_SPEED;
+const SPEED_PRESETS = PLAYBACK_SPEED_PRESETS;
+const clampSpeed = clampPlaybackSpeed;
 
 function normalizeRewardSummary(
   res: LessonRewardSummary | number
@@ -215,8 +219,22 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const lastSeqRef = useRef<number>(lastTriggeredNote?.seq ?? -1);
   const beatRef = useRef<number>(0);
   const targetBeatRef = useRef<number>(0);
-  const demoPlayedStepsRef = useRef<Set<string>>(new Set());
-  const lastMetronomeBeatRef = useRef<number>(-1);
+  const clockListenersRef = useRef<Set<(beat: number) => void>>(new Set());
+  const playbackClockRef = useRef<PlaybackClock | null>(null);
+  if (!playbackClockRef.current) {
+    playbackClockRef.current = {
+      getBeat: () => beatRef.current,
+      subscribe: (cb: (beat: number) => void) => {
+        clockListenersRef.current.add(cb);
+        return () => {
+          clockListenersRef.current.delete(cb);
+        };
+      }
+    };
+  }
+  const playbackClock = playbackClockRef.current;
+  const reanchorSpeedRef = useRef<((nextSpeed: number) => void) | null>(null);
+  const activeStepIndexRef = useRef<number>(activeStepIndex);
   const speedRef = useRef<number>(speed);
   const speedMenuRef = useRef<HTMLDivElement | null>(null);
   const maxStreakRef = useRef<number>(0);
@@ -227,6 +245,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const demoTailTimerRef = useRef<number | null>(null);
   const countInTimerRef = useRef<number | null>(null);
   const isPlayingAutoRef = useRef<boolean>(isPlayingAuto);
+  const metronomeEnabledRef = useRef<boolean>(settings.metronomeEnabled);
+  const micModalOpenRef = useRef<boolean>(micModalOpen);
   const sustainedEntriesRef = useRef<SustainedHitEntry[]>([]);
   const partialHitsRef = useRef<ChordHit[]>([]);
   const liveActiveMidisRef = useRef<number[]>(livePitch?.activeMidis ?? []);
@@ -238,8 +258,24 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
   liveActiveMidisRef.current = livePitch?.activeMidis ?? [];
   isPlayingAutoRef.current = isPlayingAuto;
+  activeStepIndexRef.current = activeStepIndex;
+  metronomeEnabledRef.current = settings.metronomeEnabled;
+  micModalOpenRef.current = micModalOpen;
   chordWindowMsRef.current =
     playMode === 'rhythm' ? MIC_CHORD_WINDOW_RHYTHM_MS : MIC_CHORD_WINDOW_MS;
+
+  const notifyBeat = useCallback((beat: number) => {
+    beatRef.current = beat;
+    clockListenersRef.current.forEach((cb) => cb(beat));
+  }, []);
+
+  const syncBeatState = useCallback(
+    (beat: number) => {
+      notifyBeat(beat);
+      setCurrentBeat(beat);
+    },
+    [notifyBeat]
+  );
 
   const updatePartialHits = useCallback((next: ChordHit[] | ((prev: ChordHit[]) => ChordHit[])) => {
     const resolved = typeof next === 'function' ? next(partialHitsRef.current) : next;
@@ -291,11 +327,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       if (countInTimerRef.current !== null) {
         window.clearTimeout(countInTimerRef.current);
       }
+      pianoSynth.stopAllNotes();
     };
   }, []);
 
   useEffect(() => {
     speedRef.current = speed;
+    reanchorSpeedRef.current?.(speed);
   }, [speed]);
 
   useEffect(() => {
@@ -317,7 +355,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   );
   const effectiveBpm = Math.max(20, Math.round(activeSectionBpm * speed));
   const speedPct = Math.round(speed * 100);
-  const speedEmoji = speed <= 0.55 ? '🐢' : speed < 0.95 ? '🐣' : speed > 1.05 ? '🚀' : '🎵';
+  const speedEmoji =
+    speed <= 0.55 ? '🐢' : speed < 0.95 ? '🐣' : speed >= 1.5 ? '🚀' : speed > 1.05 ? '⚡' : '🎹';
 
   const [kbMinMidi, kbMaxMidi] = resolveKeyboardRange(lesson.keyRange, settings.keyboardLayoutMode);
 
@@ -325,11 +364,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const resetLesson = useCallback(
     (nextMode?: PlayMode) => {
       const m = nextMode ?? playMode;
-      const stoppingDemo = playMode === 'demo' && isPlayingAutoRef.current && m !== 'demo';
+      const wasAutoPlaying = isPlayingAutoRef.current;
+      const stoppingDemo = playMode === 'demo' && wasAutoPlaying && m !== 'demo';
+      if (wasAutoPlaying) {
+        pianoSynth.stopAllNotes();
+      }
       setPlayMode(m);
+      activeStepIndexRef.current = 0;
       setActiveStepIndex(0);
-      setCurrentBeat(0);
-      beatRef.current = 0;
+      syncBeatState(0);
       targetBeatRef.current = 0;
       setStepStatuses({});
       updatePartialHits([]);
@@ -382,21 +425,25 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       setIsPlayingAuto(false);
       setCountIn(null);
       setCompletionState(null);
-      demoPlayedStepsRef.current = new Set();
-      lastMetronomeBeatRef.current = -1;
       startTimeRef.current = Date.now();
       micListener.resetTracker();
       micListener.setPaused(stoppingDemo);
     },
-    [playMode, updatePartialHits]
+    [playMode, syncBeatState, updatePartialHits]
   );
 
   useEffect(() => {
     resetLesson(initialPlayMode);
-    setShowTip(true);
     if (initialPlayMode === 'demo') {
       pianoSynth.unlock();
+      const openingBpm = getEffectiveBpmAtBeat(lesson.steps, 0, lesson.bpm);
+      const leadIn = computeDemoLeadInBeat(openingBpm, speedRef.current);
+      syncBeatState(leadIn);
+      setShowTip(false);
+      setFeedback({ text: 'Escuchá y mirá las teclas iluminadas 👀🎵', tone: 'info' });
       setIsPlayingAuto(true);
+    } else {
+      setShowTip(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.id, initialPlayMode]);
@@ -452,7 +499,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     [lesson.steps.length, onComplete]
   );
 
-  // Smooth Wait Mode glide animation
+  // Smooth Wait Mode glide animation (0 React re-renders per frame via playbackClock; syncs state on settle)
   useEffect(() => {
     if (playMode !== 'wait') return;
     targetBeatRef.current = activeStep ? activeStep.beat : beatRef.current;
@@ -461,91 +508,272 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     const animate = () => {
       const diff = targetBeatRef.current - beatRef.current;
       if (Math.abs(diff) > 0.005) {
-        beatRef.current += diff * 0.18;
-        setCurrentBeat(beatRef.current);
+        notifyBeat(beatRef.current + diff * 0.18);
         raf = requestAnimationFrame(animate);
       } else if (beatRef.current !== targetBeatRef.current) {
-        beatRef.current = targetBeatRef.current;
-        setCurrentBeat(beatRef.current);
+        syncBeatState(targetBeatRef.current);
       }
     };
     raf = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(raf);
-  }, [activeStep, playMode]);
+  }, [activeStep, playMode, notifyBeat, syncBeatState]);
 
-  // Rhythm & Demo continuous playback loop
+  // Rhythm & Demo continuous playback loop:
+  // - Audio-clock-anchored (AudioContext.currentTime with seamless wall-clock fallback)
+  // - 0 React setCurrentBeat re-renders/frame (notifies playbackClock subscribers directly)
+  // - O(1) audio lookahead cursor (120ms ahead) + O(1) visual playhead cursor
   useEffect(() => {
     if (!isPlayingAuto || (playMode !== 'rhythm' && playMode !== 'demo')) return;
     if (countIn !== null) return;
 
-    let raf = 0;
-    let lastTs = performance.now();
-    const lastStep = lesson.steps[lesson.steps.length - 1];
+    const steps = lesson.steps;
+    const lastStep = steps[steps.length - 1];
     const endBeat = lastStep ? lastStep.beat + lastStep.duration + 0.5 : 4;
+    const beatsPerBar = lesson.timeSignature[0] || 4;
+    const pickupBeats = lesson.pickupBeats ?? 0;
 
-    const tick = (now: number) => {
-      const dtSec = Math.min(0.1, (now - lastTs) / 1000);
-      lastTs = now;
-      const sectionBpm = getEffectiveBpmAtBeat(
-        lesson.steps,
-        Math.max(0, beatRef.current),
-        lesson.bpm
-      );
-      const beatsPerSec = (sectionBpm * speedRef.current) / 60;
-      beatRef.current += dtSec * beatsPerSec;
-      const b = beatRef.current;
-      setCurrentBeat(b);
+    const readClock = (): { kind: 'audio' | 'wall'; sec: number } => {
+      const audioSec = pianoSynth.getRunningAudioTime();
+      if (audioSec !== null) return { kind: 'audio', sec: audioSec };
+      return { kind: 'wall', sec: performance.now() / 1000 };
+    };
 
-      // Metronome click on integer beats (aligned to bar downbeats after any pickup/anacrusis)
-      const wholeBeat = Math.floor(b);
-      const beatsPerBarMet = lesson.timeSignature[0] || 4;
-      const pickupBeats = lesson.pickupBeats ?? 0;
-      if (
-        wholeBeat >= 0 &&
-        wholeBeat !== lastMetronomeBeatRef.current &&
-        settings.metronomeEnabled
-      ) {
-        lastMetronomeBeatRef.current = wholeBeat;
-        const metBeatInBar =
-          (((wholeBeat - pickupBeats) % beatsPerBarMet) + beatsPerBarMet) % beatsPerBarMet;
-        pianoSynth.playMetronomeClick(Math.abs(metBeatInBar) < 0.02);
+    const initialClock = readClock();
+    let clockKind: 'audio' | 'wall' = initialClock.kind;
+    let lastSampleSec = initialClock.sec;
+    const tempoEvents: Array<{ beat: number; bpm: number }> = [];
+    for (let i = 0; i < steps.length; i++) {
+      const t = steps[i].tempo;
+      if (typeof t === 'number' && Number.isFinite(t) && t > 0) {
+        tempoEvents.push({ beat: steps[i].beat, bpm: t });
+      }
+    }
+    const openingBpm = getEffectiveBpmAtBeat(steps, Math.max(0, beatRef.current), lesson.bpm);
+    let activeSpeed = speedRef.current;
+    let anchor: PlaybackTimeAnchor = {
+      anchorSec: initialClock.sec,
+      anchorBeat: beatRef.current,
+      beatsPerSec: (openingBpm * activeSpeed) / 60
+    };
+    let tempoCursor = findFirstStepIndexAtOrAfter(tempoEvents, beatRef.current + 1e-6);
+
+    const advanceTempoBoundaries = (nowSec: number) => {
+      while (tempoCursor < tempoEvents.length) {
+        const te = tempoEvents[tempoCursor];
+        const bNow = computeAnchoredBeat(anchor, nowSec);
+        if (bNow + 1e-6 < te.beat) break;
+        const boundarySec = beatToAudioTime(anchor, te.beat);
+        anchor = {
+          anchorSec: boundarySec,
+          anchorBeat: te.beat,
+          beatsPerSec: (te.bpm * activeSpeed) / 60
+        };
+        tempoCursor++;
+      }
+    };
+
+    const getBpsAtBeatFast = (targetBeat: number): number => {
+      if (tempoEvents.length === 0) return anchor.beatsPerSec;
+      let sectionBpm = openingBpm;
+      for (let i = 0; i < tempoEvents.length; i++) {
+        if (tempoEvents[i].beat > targetBeat + 1e-6) break;
+        sectionBpm = tempoEvents[i].bpm;
+      }
+      return (sectionBpm * activeSpeed) / 60;
+    };
+
+    const beatToScheduledTime = (targetBeat: number): number => {
+      if (tempoEvents.length === 0 || targetBeat <= anchor.anchorBeat) {
+        return beatToAudioTime(anchor, targetBeat);
+      }
+      let curBeat = anchor.anchorBeat;
+      let curSec = anchor.anchorSec;
+      let curBps = anchor.beatsPerSec;
+      for (let i = tempoCursor; i < tempoEvents.length; i++) {
+        const te = tempoEvents[i];
+        if (te.beat > targetBeat) break;
+        if (te.beat > curBeat) {
+          curSec += (te.beat - curBeat) / curBps;
+          curBeat = te.beat;
+        }
+        curBps = (te.bpm * activeSpeed) / 60;
+      }
+      return curSec + (targetBeat - curBeat) / curBps;
+    };
+
+    let audioCursor = findFirstStepIndexAtOrAfter(steps, beatRef.current);
+    let visualCursor = audioCursor;
+    let pendingAudioSteps: Array<{ idx: number; startAt: number }> = [];
+    let lastScheduledMetBeat = beatRef.current >= 0 ? Math.floor(beatRef.current) : -1;
+    let pendingMetClicks: Array<{ beat: number; startAt: number }> = [];
+    let finished = false;
+    let raf = 0;
+    let schedulerInterval: number | null = null;
+
+    const sampleClock = (): number => {
+      const cur = readClock();
+      if (cur.kind !== clockKind) {
+        const currentSectionBpm = getEffectiveBpmAtBeat(
+          steps,
+          Math.max(0, beatRef.current),
+          lesson.bpm
+        );
+        anchor = {
+          anchorSec: cur.sec,
+          anchorBeat: beatRef.current,
+          beatsPerSec: (currentSectionBpm * activeSpeed) / 60
+        };
+        tempoCursor = findFirstStepIndexAtOrAfter(tempoEvents, beatRef.current + 1e-6);
+        lastSampleSec = cur.sec;
+        clockKind = cur.kind;
+        return cur.sec;
+      }
+      anchor = clampPlaybackClockJump(anchor, lastSampleSec, cur.sec);
+      lastSampleSec = cur.sec;
+      advanceTempoBoundaries(cur.sec);
+      return cur.sec;
+    };
+
+    const scheduleAudio = (nowSec: number) => {
+      if (finished) return;
+      const b = computeAnchoredBeat(anchor, nowSec);
+      const lookaheadBeats =
+        clockKind === 'audio' ? DEMO_AUDIO_LOOKAHEAD_SEC * anchor.beatsPerSec : 0;
+      const horizonBeat = b + lookaheadBeats;
+
+      // Schedule metronome clicks aligned to bar downbeats after any pickup/anacrusis
+      if (metronomeEnabledRef.current) {
+        let nextMetBeat = Math.max(0, lastScheduledMetBeat + 1);
+        const maxMetBeat = Math.floor(horizonBeat);
+        while (nextMetBeat <= maxMetBeat && nextMetBeat < endBeat) {
+          const clickAt =
+            clockKind === 'audio' ? beatToScheduledTime(nextMetBeat) : undefined;
+          const metBeatInBar =
+            (((nextMetBeat - pickupBeats) % beatsPerBar) + beatsPerBar) % beatsPerBar;
+          pianoSynth.playMetronomeClick(Math.abs(metBeatInBar) < 0.02, clickAt);
+          if (clickAt !== undefined) {
+            pendingMetClicks.push({ beat: nextMetBeat, startAt: clickAt });
+          }
+          lastScheduledMetBeat = nextMetBeat;
+          nextMetBeat++;
+        }
+        if (pendingMetClicks.length > 8) {
+          pendingMetClicks = pendingMetClicks.filter((m) => m.startAt >= nowSec - 0.05);
+        }
+      } else {
+        lastScheduledMetBeat = Math.max(lastScheduledMetBeat, Math.floor(b));
       }
 
-      if (playMode === 'demo') {
-        for (let i = 0; i < lesson.steps.length; i++) {
-          const st = lesson.steps[i];
-          if (b >= st.beat - 0.04 && !demoPlayedStepsRef.current.has(st.id)) {
-            demoPlayedStepsRef.current.add(st.id);
-            setActiveStepIndex(i);
-            const beatsPerBar = lesson.timeSignature[0] || 4;
-            const stepBps =
-              (getEffectiveBpmAtBeat(lesson.steps, st.beat, lesson.bpm) * speedRef.current) / 60;
-            const barDurSec = beatsPerBar / stepBps;
-            const beatInBar =
-              (((st.beat - pickupBeats) % beatsPerBar) + beatsPerBar) % beatsPerBar;
-            const isDownbeat = Math.abs(beatInBar) < 0.02;
-            const durSec = Math.max(0.14, (st.duration / stepBps) * 0.94);
-            const expressiveVel = st.velocity ?? (isDownbeat ? 0.78 : 0.68);
-            const autoPedal =
-              st.pedal ?? (isDownbeat && st.notes.some((n) => n.midi < 57) && beatsPerBar === 3);
-            const pedalBarDurSec = autoPedal
-              ? computePedalBarDurSec(lesson.steps, i, beatsPerBar, stepBps, pickupBeats)
-              : barDurSec;
-            pianoSynth.playChord(
-              st.notes.map((n) => n.midi),
-              durSec,
-              expressiveVel,
-              false,
-              {
-                pedal: autoPedal,
-                staccato: st.staccato,
-                barDurSec: pedalBarDurSec
-              }
-            );
-            setHitFlashMidis(st.notes.map((n) => n.midi));
+      if (playMode !== 'demo') return;
+
+      // O(1) amortized audio lookahead scheduling for Demo notes
+      while (audioCursor < steps.length && steps[audioCursor].beat <= horizonBeat) {
+        const st = steps[audioCursor];
+        const stepBps = getBpsAtBeatFast(st.beat);
+        const barDurSec = beatsPerBar / stepBps;
+        const startAt = clockKind === 'audio' ? beatToScheduledTime(st.beat) : undefined;
+        const beatInBar =
+          (((st.beat - pickupBeats) % beatsPerBar) + beatsPerBar) % beatsPerBar;
+        const isDownbeat = Math.abs(beatInBar) < 0.02;
+        const durSec = Math.max(0.06, (st.duration / stepBps) * 0.94);
+        const expressiveVel = st.velocity ?? (isDownbeat ? 0.78 : 0.68);
+        const autoPedal =
+          st.pedal ?? (isDownbeat && st.notes.some((n) => n.midi < 57) && beatsPerBar === 3);
+        const pedalBarDurSec = autoPedal
+          ? computePedalBarDurSec(steps, audioCursor, beatsPerBar, stepBps, pickupBeats)
+          : barDurSec;
+        pianoSynth.playChord(
+          st.notes.map((n) => n.midi),
+          durSec,
+          expressiveVel,
+          false,
+          {
+            pedal: autoPedal,
+            staccato: st.staccato,
+            barDurSec: pedalBarDurSec,
+            startAt
+          }
+        );
+        if (startAt !== undefined) {
+          pendingAudioSteps.push({ idx: audioCursor, startAt });
+        }
+        audioCursor++;
+      }
+
+      if (pendingAudioSteps.length > 16) {
+        pendingAudioSteps = pendingAudioSteps.filter((item) => item.startAt >= nowSec - 0.05);
+      }
+    };
+
+    reanchorSpeedRef.current = (nextSpeed: number) => {
+      if (finished) return;
+      const nowSec = sampleClock();
+      const currentB = computeAnchoredBeat(anchor, nowSec);
+      activeSpeed = nextSpeed;
+      const sectionBpm = getEffectiveBpmAtBeat(steps, Math.max(0, currentB), lesson.bpm);
+      anchor = reanchorPlaybackSpeed(anchor, nowSec, (sectionBpm * activeSpeed) / 60);
+      notifyBeat(currentB);
+
+      if (clockKind === 'audio') {
+        const cutoff = nowSec + 0.005;
+        pianoSynth.cancelScheduledNotes(cutoff);
+
+        if (playMode === 'demo') {
+          let rewindIdx = audioCursor;
+          const kept: Array<{ idx: number; startAt: number }> = [];
+          for (const item of pendingAudioSteps) {
+            if (item.startAt >= cutoff) {
+              if (item.idx < rewindIdx) rewindIdx = item.idx;
+            } else {
+              kept.push(item);
+            }
+          }
+          pendingAudioSteps = kept;
+          audioCursor = rewindIdx;
+        }
+
+        let rewindMet = lastScheduledMetBeat;
+        const keptMet: Array<{ beat: number; startAt: number }> = [];
+        for (const m of pendingMetClicks) {
+          if (m.startAt >= cutoff) {
+            if (m.beat - 1 < rewindMet) rewindMet = m.beat - 1;
+          } else {
+            keptMet.push(m);
           }
         }
+        pendingMetClicks = keptMet;
+        lastScheduledMetBeat = rewindMet;
+
+        scheduleAudio(nowSec);
+      }
+    };
+
+    const tick = () => {
+      if (finished) return;
+      const nowSec = sampleClock();
+      const b = computeAnchoredBeat(anchor, nowSec);
+      notifyBeat(b);
+      scheduleAudio(nowSec);
+
+      if (playMode === 'demo') {
+        let latestIdx = -1;
+        while (visualCursor < steps.length && steps[visualCursor].beat <= b) {
+          latestIdx = visualCursor;
+          visualCursor++;
+        }
+        if (latestIdx !== -1) {
+          activeStepIndexRef.current = latestIdx;
+          setActiveStepIndex(latestIdx);
+          setHitFlashMidis(steps[latestIdx].notes.map((n) => n.midi));
+        }
+
         if (b >= endBeat) {
+          finished = true;
+          if (schedulerInterval !== null) {
+            window.clearInterval(schedulerInterval);
+            schedulerInterval = null;
+          }
+          syncBeatState(endBeat);
           setIsPlayingAuto(false);
           setHitFlashMidis([]);
           // Let the final pedaled Demo chord + concert-hall reverb finish decaying before unpausing mic
@@ -562,33 +790,44 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           return;
         }
       } else if (playMode === 'rhythm') {
-        // Advance missed steps if playhead moves > 0.65 beats past them
-        setActiveStepIndex((currIdx) => {
+        // Advance missed steps only when playhead actually moves > 0.65 beats past current step
+        const currIdx = activeStepIndexRef.current;
+        if (currIdx < steps.length && b > steps[currIdx].beat + 0.65) {
           let idx = currIdx;
-          while (idx < lesson.steps.length && b > lesson.steps[idx].beat + 0.65) {
-            const missedStep = lesson.steps[idx];
-            setStepStatuses((prev) =>
-              prev[missedStep.id] === 'hit' ? prev : { ...prev, [missedStep.id]: 'missed' }
-            );
-            setStreak(0);
-            setStepMissCount(0);
+          const missedIds: string[] = [];
+          while (idx < steps.length && b > steps[idx].beat + 0.65) {
+            missedIds.push(steps[idx].id);
             idx++;
           }
-          if (idx !== currIdx) {
-            updatePartialHits([]);
-            lastStepAdvanceRef.current = performance.now();
-            if (!micModalOpen) {
-              const nextStep = lesson.steps[idx];
-              micListener.setExpectedNotes(nextStep ? nextStep.notes.map((n) => n.midi) : null);
+          activeStepIndexRef.current = idx;
+          setActiveStepIndex(idx);
+          setStepStatuses((prev) => {
+            let changed = false;
+            const next = { ...prev };
+            for (const id of missedIds) {
+              if (next[id] !== 'hit' && next[id] !== 'missed') {
+                next[id] = 'missed';
+                changed = true;
+              }
             }
+            return changed ? next : prev;
+          });
+          setStreak(0);
+          setStepMissCount(0);
+          updatePartialHits([]);
+          lastStepAdvanceRef.current = performance.now();
+          if (!micModalOpenRef.current) {
+            const nextStep = steps[idx];
+            micListener.setExpectedNotes(nextStep ? nextStep.notes.map((n) => n.midi) : null);
           }
-          return idx;
-        });
+        }
 
         if (b >= endBeat) {
+          finished = true;
+          syncBeatState(endBeat);
           setStepStatuses((prev) => {
             const hits = Object.values(prev).filter((v) => v === 'hit').length;
-            const misses = lesson.steps.length - hits;
+            const misses = steps.length - hits;
             window.setTimeout(() => triggerLessonComplete(hits, misses, maxStreakRef.current), 50);
             return prev;
           });
@@ -599,8 +838,26 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       raf = requestAnimationFrame(tick);
     };
 
+    // Prime initial lookahead window and run backup audio scheduler during Demo so audio stays rock-solid
+    scheduleAudio(initialClock.sec);
+    if (playMode === 'demo') {
+      schedulerInterval = window.setInterval(() => {
+        if (finished) return;
+        const nowSec = sampleClock();
+        scheduleAudio(nowSec);
+      }, 40);
+    }
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+
+    return () => {
+      finished = true;
+      reanchorSpeedRef.current = null;
+      cancelAnimationFrame(raf);
+      if (schedulerInterval !== null) {
+        window.clearInterval(schedulerInterval);
+      }
+      pianoSynth.cancelScheduledNotes();
+    };
   }, [
     countIn,
     isPlayingAuto,
@@ -608,22 +865,23 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     lesson.pickupBeats,
     lesson.steps,
     lesson.timeSignature,
-    micModalOpen,
+    notifyBeat,
     playMode,
-    settings.metronomeEnabled,
+    syncBeatState,
     triggerLessonComplete,
     updatePartialHits
   ]);
 
-  // Start Rhythm or Demo with smooth count-in
+  // Start Rhythm or Demo with smooth lead-in / count-in
   const startAutoMode = (mode: 'rhythm' | 'demo') => {
     pianoSynth.unlock();
     resetLesson(mode);
     setShowTip(false);
 
     if (mode === 'demo') {
-      beatRef.current = -0.5;
-      setCurrentBeat(-0.5);
+      const openingBpm = getEffectiveBpmAtBeat(lesson.steps, 0, lesson.bpm);
+      const leadIn = computeDemoLeadInBeat(openingBpm, speedRef.current);
+      syncBeatState(leadIn);
       setIsPlayingAuto(true);
       setFeedback({ text: 'Escuchá y mirá las teclas iluminadas 👀🎵', tone: 'info' });
       return;
@@ -633,8 +891,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     const beatsCount = lesson.timeSignature[0] || 4;
     const openingBpm = getEffectiveBpmAtBeat(lesson.steps, 0, lesson.bpm);
     const beatMs = (60 / (openingBpm * speed)) * 1000;
-    beatRef.current = -beatsCount;
-    setCurrentBeat(-beatsCount);
+    syncBeatState(-beatsCount);
     setCountIn(beatsCount);
     setIsPlayingAuto(true);
 
@@ -648,8 +905,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       } else {
         countInTimerRef.current = null;
         setCountIn(null);
-        beatRef.current = -0.15;
-        setCurrentBeat(-0.15);
+        syncBeatState(-0.15);
       }
     };
     runCount();
@@ -802,6 +1058,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           micListener.setExpectedNotes(nextStep ? nextStep.notes.map((n) => n.midi) : null);
         }
         if (nextIndex >= lesson.steps.length) {
+          activeStepIndexRef.current = nextIndex;
           setActiveStepIndex(nextIndex);
           if (playMode === 'wait') {
             window.setTimeout(
@@ -810,6 +1067,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             );
           }
         } else {
+          activeStepIndexRef.current = nextIndex;
           setActiveStepIndex(nextIndex);
         }
       } else {
@@ -904,16 +1162,18 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     [evaluatePlayedMidis]
   );
 
-  const handleKeyboardKeyPress = useCallback(
-    (midi: number) => {
-      pianoSynth.unlock();
-      if (settings.enableGuidePianoOnTouch) {
-        pianoSynth.playNote(midi, 0.9, 0.76, true);
-      }
-      evaluatePlayedMidi(midi, 'touch');
-    },
-    [settings.enableGuidePianoOnTouch, evaluatePlayedMidi]
-  );
+  const evaluatePlayedMidiRef = useRef(evaluatePlayedMidi);
+  const enableGuidePianoRef = useRef(settings.enableGuidePianoOnTouch);
+  evaluatePlayedMidiRef.current = evaluatePlayedMidi;
+  enableGuidePianoRef.current = settings.enableGuidePianoOnTouch;
+
+  const handleKeyboardKeyPress = useCallback((midi: number) => {
+    pianoSynth.unlock();
+    if (enableGuidePianoRef.current) {
+      pianoSynth.playNote(midi, 0.9, 0.76, true);
+    }
+    evaluatePlayedMidiRef.current(midi, 'touch');
+  }, []);
 
   // React to live microphone / MIDI note triggers (drains queued batches so rapid/chord triggers are never dropped)
   useEffect(() => {
@@ -956,17 +1216,27 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [evaluatePlayedMidi]);
 
-  const highlightedHits = partialHits.length
-    ? partialHits.flatMap((hit) => [hit.targetMidi, hit.playedMidi])
-    : hitFlashMidis;
-  const progressPct = Math.min(
-    100,
-    Math.round(
-      (Object.values(stepStatuses).filter((s) => s === 'hit').length /
-        Math.max(1, lesson.steps.length)) *
-        100
-    )
+  const highlightedHits = useMemo(
+    () =>
+      partialHits.length
+        ? partialHits.flatMap((hit) => [hit.targetMidi, hit.playedMidi])
+        : hitFlashMidis,
+    [partialHits, hitFlashMidis]
   );
+  const progressPct = useMemo(
+    () =>
+      Math.min(
+        100,
+        Math.round(
+          (Object.values(stepStatuses).filter((s) => s === 'hit').length /
+            Math.max(1, lesson.steps.length)) *
+            100
+        )
+      ),
+    [stepStatuses, lesson.steps.length]
+  );
+  const isPlayingClock = isPlayingAuto && countIn === null;
+  const stableHeardMidis = livePitch?.activeMidis ?? EMPTY_MIDIS;
 
   // Derive live CatMascot emotional state
   const catMood: CatMood = completionState
@@ -1231,8 +1501,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 <div className="space-y-1">
                   <input
                     type="range"
-                    min={30}
-                    max={120}
+                    min={Math.round(MIN_SPEED * 100)}
+                    max={Math.round(MAX_SPEED * 100)}
                     step={5}
                     value={speedPct}
                     onChange={(e) => setSpeed(clampSpeed(Number(e.target.value) / 100))}
@@ -1244,13 +1514,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     style={{ color: 'var(--text-muted)' }}
                   >
                     <span>🐢 30%</span>
-                    <span>60%</span>
                     <span>100%</span>
-                    <span>120% 🚀</span>
+                    <span>150%</span>
+                    <span>200% 🚀</span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-3 gap-1.5">
                   {SPEED_PRESETS.map((preset) => {
                     const active = Math.abs(speed - preset.value) < 0.01;
                     return (
@@ -1261,7 +1531,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                           setSpeed(preset.value);
                           setSpeedMenuOpen(false);
                         }}
-                        className={`py-2 px-1 rounded-xl text-center border transition-all ${
+                        className={`py-2 px-1.5 rounded-xl text-center border transition-all ${
                           active ? 'text-white shadow-md' : ''
                         }`}
                         style={
@@ -1280,6 +1550,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                         <div className="text-sm leading-none">{preset.emoji}</div>
                         <div className="text-[11px] font-display font-bold mt-1">
                           {Math.round(preset.value * 100)}%
+                        </div>
+                        <div className="text-[9px] font-semibold opacity-75 leading-tight mt-0.5">
+                          {preset.label}
                         </div>
                       </button>
                     );
@@ -1631,15 +1904,18 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
         {/* Interactive Sheet Music */}
         {(settings.viewMode === 'sheet' || settings.viewMode === 'both') && (() => {
-          const heldWrongMidi = findHeldWrongMidi({
-            targetMidis: (activeStep?.notes ?? []).map((n) => n.midi),
-            heardMidis: livePitch?.activeMidis ?? [],
-            hitMidis: highlightedHits,
-            sustainedHitMidis,
-            octaveLenient: settings.octaveLenient,
-            lastStepAdvanceMs: lastStepAdvanceRef.current,
-            nowMs: performance.now()
-          });
+          const heldWrongMidi =
+            playMode === 'demo'
+              ? null
+              : findHeldWrongMidi({
+                  targetMidis: (activeStep?.notes ?? []).map((n) => n.midi),
+                  heardMidis: stableHeardMidis,
+                  hitMidis: highlightedHits,
+                  sustainedHitMidis,
+                  octaveLenient: settings.octaveLenient,
+                  lastStepAdvanceMs: lastStepAdvanceRef.current,
+                  nowMs: performance.now()
+                });
           return (
             <SheetMusicView
               steps={lesson.steps}
@@ -1648,13 +1924,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               timeSignature={lesson.timeSignature}
               pickupBeats={lesson.pickupBeats}
               currentBeat={currentBeat}
+              playbackClock={playbackClock}
+              isPlaying={isPlayingClock}
               activeStepIndex={activeStepIndex}
               stepStatuses={stepStatuses}
               showNoteNames={settings.showNoteNames}
               showFingerNumbers={settings.showFingerNumbers}
               colorizeNotes={settings.colorizeNotes}
               heardMidi={livePitch?.midi ?? null}
-              heardMidis={livePitch?.activeMidis ?? []}
+              heardMidis={stableHeardMidis}
               wrongMidi={wrongFlashMidis[0] ?? heldWrongMidi}
               compact={settings.viewMode === 'both'}
             />
@@ -1669,6 +1947,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               minMidi={kbMinMidi}
               maxMidi={kbMaxMidi}
               currentBeat={currentBeat}
+              playbackClock={playbackClock}
+              isPlaying={isPlayingClock}
               activeStepIndex={activeStepIndex}
               stepStatuses={stepStatuses}
               showNoteNames={settings.showNoteNames}
@@ -1683,7 +1963,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             maxMidi={kbMaxMidi}
             targetNotes={activeStep?.notes}
             heardMidi={livePitch?.midi ?? null}
-            heardMidis={livePitch?.activeMidis}
+            heardMidis={stableHeardMidis}
             hitMidis={highlightedHits}
             sustainedHitMidis={sustainedHitMidis}
             wrongMidis={wrongFlashMidis}

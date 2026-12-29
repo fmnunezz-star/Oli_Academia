@@ -766,6 +766,102 @@ export function computePedalBarDurSec(
   return fullBarDurSec;
 }
 
+/** Supported Demo & Rhythm playback speed bounds (30% .. 200%). */
+export const MIN_PLAYBACK_SPEED = 0.3;
+export const MAX_PLAYBACK_SPEED = 2.0;
+
+export const PLAYBACK_SPEED_PRESETS = [
+  { value: 0.5, emoji: '🐢', label: 'Muy lento' },
+  { value: 0.75, emoji: '🐣', label: 'Práctica' },
+  { value: 1.0, emoji: '🎹', label: 'Normal' },
+  { value: 1.25, emoji: '⚡', label: 'Ágil' },
+  { value: 1.5, emoji: '🚀', label: 'Rápido' },
+  { value: 2.0, emoji: '🌟', label: 'Turbo' }
+] as const;
+
+export function clampPlaybackSpeed(val: number): number {
+  const clamped = Math.max(MIN_PLAYBACK_SPEED, Math.min(MAX_PLAYBACK_SPEED, val));
+  return Math.round(clamped * 20) / 20;
+}
+
+export interface PlaybackTimeAnchor {
+  anchorSec: number;
+  anchorBeat: number;
+  beatsPerSec: number;
+}
+
+/** Lookahead window (seconds) for scheduling Demo notes & metronome ticks onto AudioContext.currentTime. */
+export const DEMO_AUDIO_LOOKAHEAD_SEC = 0.12;
+
+/** Maximum inter-frame gap (seconds) before shifting anchor forward (protects against tab-background jumps). */
+export const PLAYBACK_MAX_FRAME_JUMP_SEC = 0.35;
+
+export function computeAnchoredBeat(anchor: PlaybackTimeAnchor, nowSec: number): number {
+  return anchor.anchorBeat + Math.max(0, nowSec - anchor.anchorSec) * anchor.beatsPerSec;
+}
+
+export function beatToAudioTime(anchor: PlaybackTimeAnchor, beat: number): number {
+  if (anchor.beatsPerSec <= 0) return anchor.anchorSec;
+  return anchor.anchorSec + (beat - anchor.anchorBeat) / anchor.beatsPerSec;
+}
+
+export function reanchorPlaybackSpeed(
+  anchor: PlaybackTimeAnchor,
+  nowSec: number,
+  nextBeatsPerSec: number
+): PlaybackTimeAnchor {
+  return {
+    anchorSec: nowSec,
+    anchorBeat: computeAnchoredBeat(anchor, nowSec),
+    beatsPerSec: nextBeatsPerSec
+  };
+}
+
+/**
+ * Shift anchor forward when the browser tab was backgrounded/suspended (> maxGapSec) so
+ * playback resumes smoothly from where it left off instead of bursting missed notes.
+ */
+export function clampPlaybackClockJump(
+  anchor: PlaybackTimeAnchor,
+  lastSampleSec: number,
+  nowSec: number,
+  maxGapSec = PLAYBACK_MAX_FRAME_JUMP_SEC
+): PlaybackTimeAnchor {
+  const gap = nowSec - lastSampleSec;
+  if (gap <= maxGapSec) return anchor;
+  return {
+    ...anchor,
+    anchorSec: anchor.anchorSec + (gap - 0.016)
+  };
+}
+
+/**
+ * Compute a brief, consistent Demo lead-in (in negative beats) capped to ~0.35s so slow
+ * songs start promptly while fast songs still give a smooth visual approach into beat 0.
+ */
+export function computeDemoLeadInBeat(bpm: number, speed: number): number {
+  const bps = Math.max(0.2, (bpm * speed) / 60);
+  const leadBeats = Math.min(0.5, bps * 0.35);
+  return -Math.round(leadBeats * 100) / 100;
+}
+
+/**
+ * O(log N) binary search for the first step index with `step.beat >= targetBeat`.
+ */
+export function findFirstStepIndexAtOrAfter(
+  steps: ReadonlyArray<{ beat: number }>,
+  targetBeat: number
+): number {
+  let lo = 0;
+  let hi = steps.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (steps[mid].beat < targetBeat) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /**
  * Return the active BPM at `beat`: the latest valid `step.tempo` (`> 0`) with
  * `step.beat <= beat + 1e-6`, falling back to `defaultBpm`.

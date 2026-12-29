@@ -194,6 +194,7 @@ export const CatMascot: React.FC<CatMascotProps> = React.memo(({
   const svgContent = (
     <div
       className={`relative inline-flex items-center justify-center select-none ${SIZE_CLASSES[size]} ${className}`}
+      style={{ contain: interactive ? 'layout style' : 'layout style paint' }}
     >
       {/* Floating pet hearts when tapped */}
       {interactive && petCount > 0 && (
