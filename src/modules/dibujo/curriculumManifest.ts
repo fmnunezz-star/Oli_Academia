@@ -1,7 +1,7 @@
 /**
  * Lightweight manifest of active (non-empty) Oli Dibuja levels and lesson IDs
  * so the Academy Hub renders accurate level progress bars and star totals
- * without eagerly bundling 223 × 30 step instruction objects (~2.3 MB) on boot.
+ * without eagerly bundling 254 × 30 step instruction objects (~2.6 MB) on boot.
  *
  * Parity with `DRAWING_LEVELS` and `ALL_DRAWING_LESSONS` is enforced by `curriculum.test.ts`.
  */
@@ -187,7 +187,16 @@ export const ACTIVE_DRAWING_LEVEL_MANIFEST: readonly DrawingLevelManifestEntry[]
       'cuentos-castillo-nubes',
       'cuentos-hada-flores',
       'cuentos-unicornio-cuento',
-      'cuentos-princesa-gatito'
+      'cuentos-princesa-gatito',
+      'cuentos-princesa-luna',
+      'cuentos-princesa-bailarina',
+      'cuentos-princesa-arcoiris',
+      'cuentos-princesa-flores',
+      'cuentos-princesa-sol',
+      'cuentos-princesa-lectura',
+      'cuentos-princesa-conejito',
+      'cuentos-princesa-te',
+      'cuentos-princesa-sonadora'
     ]
   },
   {
@@ -337,6 +346,43 @@ export const ACTIVE_DRAWING_LEVEL_MANIFEST: readonly DrawingLevelManifestEntry[]
       'roblox-escena-heladeria-camion-pastel',
       'roblox-escena-parque-cerezo-puente',
       'roblox-escena-islas-flotantes-puentes'
+    ]
+  },
+  {
+    id: 'nivel-realismo-base',
+    lessonIds: [
+      'realismo-esfera-luz-sombra',
+      'realismo-escala-tonal-hb-6b',
+      'realismo-cubo-perspectiva',
+      'realismo-cilindro-sombra',
+      'realismo-cono-claroscuro',
+      'realismo-pliegues-tela',
+      'realismo-bodegon-formas',
+      'realismo-cabeza-loomis-frontal',
+      'realismo-mano-bloques',
+      'realismo-masas-cabello'
+    ]
+  },
+  {
+    id: 'nivel-realismo-rasgos',
+    lessonIds: [
+      'realismo-ojo-frontal-detallado',
+      'realismo-ojo-tres-cuartos',
+      'realismo-nariz-frontal-planos',
+      'realismo-nariz-tres-cuartos',
+      'realismo-labios-entreabiertos',
+      'realismo-labios-cerrados',
+      'realismo-oreja-anatomica',
+      'realismo-ceja-realista',
+      'realismo-ojo-mirando-arriba'
+    ]
+  },
+  {
+    id: 'nivel-realismo-cabeza',
+    lessonIds: [
+      'realismo-loomis-tres-cuartos',
+      'realismo-cabeza-mirando-arriba',
+      'realismo-luz-rembrandt'
     ]
   }
 ];

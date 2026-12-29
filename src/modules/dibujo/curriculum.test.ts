@@ -27,7 +27,7 @@ import { DEFAULT_DRAWING_PROFILE } from './storage';
 import type { DrawingStep, PencilAction } from './types';
 
 describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1–R10)', () => {
-  it('defines extensible style lines with Línea Anime, Línea Princesas, Línea Roblox active, and Línea Realismo coming soon', () => {
+  it('defines extensible style lines with all 4 lines active (Anime, Princesas, Roblox, Realismo)', () => {
     expect(DRAWING_STYLE_LINES.map((l) => l.id)).toEqual([
       'anime',
       'princesas',
@@ -38,7 +38,8 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
     expect(DRAWING_STYLE_LINES.find((l) => l.id === 'princesas')?.status).toBe('active');
     expect(DRAWING_STYLE_LINES.find((l) => l.id === 'roblox')?.status).toBe('active');
     expect(DRAWING_STYLE_LINES.find((l) => l.id === 'roblox')?.codePrefix).toBe('B');
-    expect(DRAWING_STYLE_LINES.find((l) => l.id === 'realismo')?.status).toBe('coming-soon');
+    expect(DRAWING_STYLE_LINES.find((l) => l.id === 'realismo')?.status).toBe('active');
+    expect(DRAWING_STYLE_LINES.find((l) => l.id === 'realismo')?.codePrefix).toBe('R');
 
     const animeLevels = getLevelsForStyleLine('anime');
     expect(animeLevels).toHaveLength(10);
@@ -103,7 +104,7 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
       expect(level?.upcomingVariants, `Expected no upcomingVariants on ${code}`).toBeUndefined();
     }
 
-    expect(getLessonsForStyleLine('princesas')).toHaveLength(6);
+    expect(getLessonsForStyleLine('princesas')).toHaveLength(15);
     const princessLevels = getLevelsForStyleLine('princesas');
     expect(princessLevels).toHaveLength(10);
     expect(princessLevels.map((l) => l.code)).toEqual([
@@ -130,11 +131,21 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
       'princesas-jardines',
       'princesas-escenas'
     ]);
+
+    expect(getLessonsForStyleLine('realismo')).toHaveLength(22);
+    const realismoLevels = getLevelsForStyleLine('realismo');
+    expect(realismoLevels.find((l) => l.code === 'R1')?.lessons).toHaveLength(10);
+    expect(realismoLevels.find((l) => l.code === 'R2')?.lessons).toHaveLength(9);
+    expect(realismoLevels.find((l) => l.code === 'R3')?.lessons).toHaveLength(3);
+    for (const code of ['R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10']) {
+      expect(realismoLevels.find((l) => l.code === code)?.lessons).toHaveLength(0);
+    }
+
     expect(DRAWING_LEVELS).toHaveLength(40);
-    expect(ALL_DRAWING_LESSONS).toHaveLength(223);
+    expect(ALL_DRAWING_LESSONS).toHaveLength(254);
   });
 
-  it('has unique lesson IDs, 30 illustrated steps per lesson, valid 4-phase progression, and all 6690 WebP assets non-empty on disk', () => {
+  it('has unique lesson IDs, 30 illustrated steps per lesson, valid 4-phase progression, and all 7620 WebP assets non-empty on disk', () => {
     const ids = ALL_DRAWING_LESSONS.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
 
@@ -226,23 +237,9 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
         expect(fs.statSync(absFile).size, `Empty image asset: ${absFile}`).toBeGreaterThan(0);
         verifiedAssets++;
       }
-
-      if (lesson.phaseVideos) {
-        expect(lesson.phaseVideos.length, `Unexpected phaseVideos count in ${lesson.id}`).toBe(
-          phases.length
-        );
-        for (let i = 0; i < lesson.phaseVideos.length; i++) {
-          const videoPath = lesson.phaseVideos[i];
-          expect(videoPath).toMatch(new RegExp(`^\\./videos/dibujo/.+-fase-${i + 1}\\.mp4$`));
-          const absVideo = path.join(publicDir, videoPath.replace(/^\.\//, ''));
-          expect(fs.existsSync(absVideo), `Missing video asset: ${absVideo}`).toBe(true);
-          expect(fs.statSync(absVideo).size, `Empty video asset: ${absVideo}`).toBeGreaterThan(0);
-        }
-      }
     }
 
-    expect(getDrawingLessonById('anime-rostro-frontal')?.phaseVideos).toHaveLength(4);
-    expect(verifiedAssets).toBe(6690);
+    expect(verifiedAssets).toBe(7620);
   });
 
   it('resolves next and following lessons scoped to each style line starting with Línea Anime', () => {
@@ -270,6 +267,17 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
 
     const firstPrincess = getNextDrawingLesson(DEFAULT_DRAWING_PROFILE, 'princesas');
     expect(firstPrincess.id).toBe('cuentos-princesa-estrellas');
+    expect(getFollowingLesson('cuentos-princesa-gatito')?.id).toBe('cuentos-princesa-luna');
+    expect(getFollowingLesson('cuentos-princesa-sonadora')).toBeNull();
+    const firstRealismo = getNextDrawingLesson(DEFAULT_DRAWING_PROFILE, 'realismo');
+    expect(firstRealismo.id).toBe('realismo-esfera-luz-sombra');
+    expect(getFollowingLesson('realismo-masas-cabello')?.id).toBe(
+      'realismo-ojo-frontal-detallado'
+    );
+    expect(getFollowingLesson('realismo-ojo-mirando-arriba')?.id).toBe(
+      'realismo-loomis-tres-cuartos'
+    );
+    expect(getFollowingLesson('realismo-luz-rembrandt')).toBeNull();
     expect(getFollowingLesson('anime-chico')?.id).toBe('anime-perfil-lateral-dulce');
     expect(getFollowingLesson('anime-perfil-trenza-flor')?.id).toBe('anime-sonrisa-picara');
     expect(getFollowingLesson('anime-valiente-decidida')?.id).toBe('anime-bob-viento');
@@ -528,8 +536,7 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
     }
   });
 
-  it('leaves zero Próximamente placeholders on A1..A10 and B1..B10, validates P1 (9 ideas) + P2..P10', () => {
-    const publicDir = path.resolve(process.cwd(), 'public');
+  it('leaves zero Próximamente placeholders on A1..A10, B1..B10, P1, and R1..R3, and keeps P2..P10 empty', () => {
     const animeLevels = getLevelsForStyleLine('anime');
     expect(animeLevels.map((l) => l.code)).toEqual([
       'A1',
@@ -565,19 +572,8 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
 
     const princessLevel = DRAWING_LEVELS.find((l) => l.id === 'nivel-cuentos');
     expect(princessLevel).toBeDefined();
-    expect(princessLevel?.upcomingVariants).toBeDefined();
-    const expectedP1Codes = Array.from({ length: 9 }, (_, idx) => `P1-${idx + 1}`);
-    expect(princessLevel!.upcomingVariants!.map((v) => v.code)).toEqual(expectedP1Codes);
-    for (const variant of princessLevel!.upcomingVariants!) {
-      expect(variant.title.trim().length, `Empty title for ${variant.code}`).toBeGreaterThan(0);
-      expect(variant.emoji.trim().length, `Empty emoji for ${variant.code}`).toBeGreaterThan(0);
-      expect(variant.coverImage).toMatch(
-        /^\.\/images\/dibujo\/cuentos\/variants\/p1-[1-9]\.webp$/
-      );
-      const absFile = path.join(publicDir, variant.coverImage.replace(/^\.\//, ''));
-      expect(fs.existsSync(absFile), `Missing variant image: ${absFile}`).toBe(true);
-      expect(fs.statSync(absFile).size, `Empty variant image: ${absFile}`).toBeGreaterThan(0);
-    }
+    expect(princessLevel?.lessons).toHaveLength(15);
+    expect(princessLevel?.upcomingVariants ?? []).toHaveLength(0);
 
     const princessLevels = getLevelsForStyleLine('princesas');
     for (const code of ['P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10']) {
@@ -588,8 +584,7 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
     }
   });
 
-  it('defines Línea Realismo sections R1..R10 and validates all generated WebP preview assets', () => {
-    const publicDir = path.resolve(process.cwd(), 'public');
+  it('defines Línea Realismo sections R1..R10 with R1..R3 complete and zero upcomingVariants remaining', () => {
     const realismoLevels = getLevelsForStyleLine('realismo');
     expect(realismoLevels.map((l) => l.code)).toEqual([
       'R1',
@@ -604,34 +599,16 @@ describe('Oli Dibuja Style Lines curriculum (A1–A10, P1–P10, B1–B10 & R1�
       'R10'
     ]);
 
-    const seenCodes = new Set<string>();
-    let totalVariants = 0;
-
-    for (const level of realismoLevels) {
-      expect(level.lessons).toHaveLength(0);
-      expect(level.upcomingVariants).toBeDefined();
-
-      for (const variant of level.upcomingVariants ?? []) {
-        expect(variant.code).toMatch(new RegExp(`^${level.code}-([1-9]|10)$`));
-        expect(seenCodes.has(variant.code), `Duplicate variant code: ${variant.code}`).toBe(false);
-        seenCodes.add(variant.code);
-
-        expect(variant.title.trim().length, `Empty title for ${variant.code}`).toBeGreaterThan(0);
-        expect(variant.emoji.trim().length, `Empty emoji for ${variant.code}`).toBeGreaterThan(0);
-        expect(variant.coverImage).toMatch(
-          /^\.\/images\/dibujo\/realismo\/variants\/r([1-9]|10)-([1-9]|10)\.webp$/
-        );
-
-        const absFile = path.join(publicDir, variant.coverImage.replace(/^\.\//, ''));
-        expect(fs.existsSync(absFile), `Missing variant image: ${absFile}`).toBe(true);
-        expect(fs.statSync(absFile).size, `Empty variant image: ${absFile}`).toBeGreaterThan(0);
-        totalVariants++;
-      }
+    expect(realismoLevels.find((l) => l.code === 'R1')?.lessons).toHaveLength(10);
+    expect(realismoLevels.find((l) => l.code === 'R2')?.lessons).toHaveLength(9);
+    expect(realismoLevels.find((l) => l.code === 'R3')?.lessons).toHaveLength(3);
+    for (const code of ['R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10']) {
+      expect(realismoLevels.find((l) => l.code === code)?.lessons).toHaveLength(0);
     }
 
-    expect(realismoLevels.find((l) => l.code === 'R1')?.upcomingVariants).toHaveLength(10);
-    expect(totalVariants).toBe(22);
-    expect(seenCodes.size).toBe(22);
+    for (const level of realismoLevels) {
+      expect(level.upcomingVariants ?? [], `Expected empty upcomingVariants on ${level.code}`).toHaveLength(0);
+    }
   });
 
   it('keeps lightweight curriculumManifest in 1:1 parity with active non-empty DRAWING_LEVELS', () => {

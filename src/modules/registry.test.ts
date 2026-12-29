@@ -48,10 +48,10 @@ describe('ACADEMY_MODULES registry', () => {
       }
     }
 
-    // Oli Dibuja levelProgress should only include active non-empty levels (21), not 19 empty coming-soon placeholders
+    // Oli Dibuja levelProgress should only include active non-empty levels (24), not 16 empty coming-soon placeholders
     const dibujoProgress = getModuleById('dibujo')!.getProgress!();
     expect(dibujoProgress).not.toBeNull();
-    expect(dibujoProgress!.levelProgress).toHaveLength(21);
-    expect(dibujoProgress!.totalLessons).toBe(223);
+    expect(dibujoProgress!.levelProgress).toHaveLength(24);
+    expect(dibujoProgress!.totalLessons).toBe(254);
   });
 });

@@ -19,6 +19,11 @@ import {
 } from './lessons/animeLine';
 import { PRINCESS_STORYBOOK_LESSONS } from './lessons/princessStorybook';
 import {
+  REALISMO_BASE_LESSONS,
+  REALISMO_CABEZA_LESSONS,
+  REALISMO_RASGOS_LESSONS
+} from './lessons/realismoLine';
+import {
   ROBLOX_ACCESSORY_LESSONS,
   ROBLOX_AVATAR_LESSONS,
   ROBLOX_BOY_LESSONS,
@@ -92,11 +97,13 @@ export const DRAWING_STYLE_LINES: DrawingStyleLine[] = [
     codePrefix: 'R',
     title: 'Línea Realismo',
     shortTitle: 'Realismo',
-    subtitle: 'Luces, sombras a grafito, retratos y naturaleza realista paso a paso (¡próximamente!)',
+    subtitle: 'Estructura geométrica, rasgos faciales, cabeza Loomis, luces y sombras a grafito paso a paso',
     emoji: '✏️',
-    status: 'coming-soon',
-    gradient: 'from-sky-500/15 via-indigo-400/10 to-violet-500/15',
-    accentBorder: 'border-sky-400/35'
+    status: 'active',
+    gradient: 'from-sky-500/20 via-indigo-400/15 to-violet-500/20',
+    accentBorder: 'border-sky-400/50',
+    coverImage: './images/dibujo/realismo/esfera-luz-sombra-paso-30.webp',
+    stepLegend: ['1–6. Guías celestes', '7–24. Boceto y grafito', '25–30. Luz y sombra']
   }
 ];
 
@@ -586,7 +593,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-slate-400/45',
     badgeTitle: 'Maestra de Sombras',
     badgeEmoji: '⚪',
-    lessons: [],
+    coverImage: './images/dibujo/realismo/esfera-luz-sombra-paso-30.webp',
+    lessons: REALISMO_BASE_LESSONS,
     upcomingVariants: R1_UPCOMING_VARIANTS
   },
   {
@@ -602,7 +610,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-sky-400/45',
     badgeTitle: 'Detalle Anatómico',
     badgeEmoji: '👁️',
-    lessons: [],
+    coverImage: './images/dibujo/realismo/ojo-frontal-detallado-paso-30.webp',
+    lessons: REALISMO_RASGOS_LESSONS,
     upcomingVariants: R2_UPCOMING_VARIANTS
   },
   {
@@ -618,7 +627,8 @@ export const DRAWING_LEVELS: DrawingLevel[] = [
     accentBorder: 'border-indigo-400/45',
     badgeTitle: 'Escultora de Luz',
     badgeEmoji: '🗿',
-    lessons: [],
+    coverImage: './images/dibujo/realismo/loomis-tres-cuartos-paso-30.webp',
+    lessons: REALISMO_CABEZA_LESSONS,
     upcomingVariants: R3_UPCOMING_VARIANTS
   },
   {
