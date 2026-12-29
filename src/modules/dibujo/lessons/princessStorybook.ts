@@ -1,4 +1,13 @@
 import type { DrawingLesson } from '../types';
+import { P1G_LESSON } from './princess/p1gPrincesaLuna';
+import { P1H_LESSON } from './princess/p1hPrincesaBailarina';
+import { P1I_LESSON } from './princess/p1iPrincesaArcoiris';
+import { P1J_LESSON } from './princess/p1jPrincesaFlores';
+import { P1K_LESSON } from './princess/p1kPrincesaSol';
+import { P1L_LESSON } from './princess/p1lPrincesaLectura';
+import { P1M_LESSON } from './princess/p1mPrincesaConejito';
+import { P1N_LESSON } from './princess/p1nPrincesaTe';
+import { P1O_LESSON } from './princess/p1oPrincesaSonadora';
 
 function cuentoSteps(slug: string): { coverImage: string; stepImages: string[] } {
   const base = `./images/dibujo/cuentos/${slug}`;
@@ -1370,5 +1379,14 @@ export const PRINCESS_STORYBOOK_LESSONS: DrawingLesson[] = [
       }
     ],
     strokes: []
-  }
+  },
+  P1G_LESSON,
+  P1H_LESSON,
+  P1I_LESSON,
+  P1J_LESSON,
+  P1K_LESSON,
+  P1L_LESSON,
+  P1M_LESSON,
+  P1N_LESSON,
+  P1O_LESSON
 ];
